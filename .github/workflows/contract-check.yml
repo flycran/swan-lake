@@ -1,0 +1,19 @@
+name: contract-check
+# 检查蓝湖api真实响应结构是否符合预期
+on:
+  schedule:
+    # 每日一次，避开整点高峰
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: bun run check:api-contract
+        env:
+          LANHU_COOKIE: ${{ secrets.LANHU_COOKIE }}
+          CONTRACT_CHECK_PROJECT_ID: ${{ secrets.CONTRACT_CHECK_PROJECT_ID }}

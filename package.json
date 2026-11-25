@@ -1,0 +1,41 @@
+{
+  "name": "@flycran/swan-lake",
+  "version": "0.1.0",
+  "description": "蓝湖 (Lanhu) MCP server",
+  "type": "module",
+  "main": "./dist/index.js",
+  "bin": {
+    "swan-lake": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "bun run src/index.ts",
+    "build": "bun build src/index.ts --outdir dist --target bun",
+    "prepublishOnly": "bun run build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "check": "biome check .",
+    "gen:api": "bun run scripts/gen-api.ts",
+    "check:api-contract": "bun run scripts/api-contract/check-contract.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "ajv": "^8.20.0",
+    "quick-lru": "^8.0.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@hey-api/openapi-ts": "^0.99.0",
+    "@types/bun": "^1.4.5",
+    "typescript": "6",
+    "vitest": "^5.1.1"
+  }
+}

@@ -1,0 +1,140 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import projectImages from '../../mocks/project_images.json';
+import type { EnvelopeOfProjectImages } from '../api';
+import { listProjectImages } from '../api';
+import { createServer } from '../server';
+
+vi.mock('../api', () => ({
+  listProjectImages: vi.fn(),
+}));
+
+const mockedApi = vi.mocked({ listProjectImages });
+
+/** mock 数据的完整输出，不含分页裁剪 */
+const allImages = projectImages.data.images.map((e) => ({
+  name: e.name,
+  id: e.id,
+  url: e.url,
+  width: e.width,
+  height: e.height,
+  update_time: e.update_time,
+}));
+
+function mockSuccess(): void {
+  mockedApi.listProjectImages.mockResolvedValue({
+    data: projectImages as unknown as EnvelopeOfProjectImages,
+  } as never);
+}
+
+/** 通过内存传输把 client 连到被测 server */
+async function connectClient(): Promise<Client> {
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const server = createServer();
+  const client = new Client({ name: 'test-client', version: '0.0.0' });
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  return client;
+}
+
+let client: Client;
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  mockSuccess();
+  client = await connectClient();
+});
+
+function callTool(args: Record<string, unknown>): Promise<any> {
+  return client.callTool({ name: 'listProjectImages', arguments: args });
+}
+
+function payloadOf(result: any): any {
+  expect(result.content).toHaveLength(1);
+  expect(result.content[0].type).toBe('text');
+  return JSON.parse(result.content[0].text);
+}
+
+describe('listProjectImagesTool', () => {
+  it('返回项目名、画板总数与全量画板字段', async () => {
+    const payload = payloadOf(await callTool({ project_id: projectImages.data.id }));
+
+    expect(payload.name).toBe('swan-lake');
+    expect(payload.total).toBe(projectImages.data.images.length);
+    expect(payload.images).toEqual(allImages);
+    expect(mockedApi.listProjectImages).toHaveBeenCalledWith({
+      query: { project_id: projectImages.data.id },
+    });
+  });
+
+  it('按 limit/offset 分页', async () => {
+    const payload = payloadOf(
+      await callTool({
+        project_id: projectImages.data.id,
+        limit: 2,
+        offset: 1,
+      }),
+    );
+
+    expect(payload.total).toBe(projectImages.data.images.length);
+    expect(payload.images).toEqual(allImages.slice(1, 3));
+  });
+
+  it('search 只保留名称命中的画板，total 仍为总数', async () => {
+    const payload = payloadOf(
+      await callTool({
+        project_id: projectImages.data.id,
+        search: 'Typography',
+      }),
+    );
+
+    expect(payload.total).toBe(projectImages.data.images.length);
+    expect(payload.images.map((e: any) => e.name)).toEqual([
+      'Typography (desktop)',
+      'Typography (mobile)',
+    ]);
+  });
+
+  it('search 无命中时返回空数组', async () => {
+    const payload = payloadOf(
+      await callTool({
+        project_id: projectImages.data.id,
+        search: '不存在的名字',
+      }),
+    );
+
+    expect(payload.images).toEqual([]);
+  });
+
+  it('text_offset 跳过开头的字符且不再返回 JSON 结构', async () => {
+    const full = payloadOf(await callTool({ project_id: projectImages.data.id }));
+    const raw = JSON.stringify(full);
+    const truncated = await callTool({
+      project_id: projectImages.data.id,
+      team_id: projectImages.data.id,
+      text_offset: 10,
+    });
+
+    expect(truncated.content[0].text).toBe(raw.slice(10));
+  });
+
+  it('业务码非 00000 时返回 msg 文本', async () => {
+    mockedApi.listProjectImages.mockResolvedValue({
+      data: { code: '10009', msg: '画板不存在' },
+    } as never);
+
+    const result = await callTool({
+      project_id: projectImages.data.id,
+    });
+    expect(result.content[0].text).toBe('画板不存在');
+  });
+
+  it('请求错误时返回错误文本', async () => {
+    mockedApi.listProjectImages.mockResolvedValue({ error: new Error('boom') } as never);
+
+    const result = await callTool({
+      project_id: projectImages.data.id,
+    });
+    expect(result.content[0].text).toContain('boom');
+  });
+});

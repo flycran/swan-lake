@@ -1,0 +1,77 @@
+import QuickLRU from 'quick-lru';
+
+export const DEFAULT_CACHE_TTL_MS = 10 * 60_000;
+export const DEFAULT_CACHE_MAX_ENTRIES = 200;
+/** 不缓存过大的响应，避免设计大 JSON 撑爆内存 */
+export const DEFAULT_MAX_RESPONSE_BYTES = 1 * 1024 * 1024;
+
+export interface CachedFetchOptions {
+  ttlMs?: number;
+  maxEntries?: number;
+  maxResponseBytes?: number;
+  /** 参与缓存 key 的请求头，用于隔离不同账号 */
+  varyHeaders?: readonly string[];
+  /** 自定义底层 fetch，便于测试或替换实现 */
+  fetch?: typeof fetch;
+}
+
+interface CachedResponse {
+  body: ArrayBuffer;
+  status: number;
+  statusText: string;
+  headers: [string, string][];
+}
+
+/**
+ * 在 fetch 层缓存 GET 响应。
+ */
+export function createCachedFetch(options: CachedFetchOptions = {}): typeof fetch {
+  const doFetch = options.fetch ?? globalThis.fetch;
+  const cache = new QuickLRU<string, CachedResponse>({
+    maxSize: options.maxEntries ?? DEFAULT_CACHE_MAX_ENTRIES,
+    maxAge: options.ttlMs ?? DEFAULT_CACHE_TTL_MS,
+  });
+  const maxResponseBytes = options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
+  const varyHeaders = (options.varyHeaders ?? ['cookie', 'authorization']).map((name) =>
+    name.toLowerCase(),
+  );
+
+  return async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+
+    // 只缓存 GET
+    if (request.method !== 'GET') {
+      return doFetch(request);
+    }
+
+    // 不同 Cookie / Authorization 视为不同缓存，避免账号串数据
+    const vary = varyHeaders.map((name) => `${name}=${request.headers.get(name) ?? ''}`).join('&');
+    const key = `${request.url}#${vary}`;
+
+    const hit = cache.get(key);
+    if (hit) {
+      return new Response(hit.body, {
+        status: hit.status,
+        statusText: hit.statusText,
+        headers: hit.headers,
+      });
+    }
+
+    const response = await doFetch(request);
+
+    // 只缓存成功的 GET；204/205 无 body，构造带 body 的 Response 会抛错
+    if (response.ok && response.status !== 204 && response.status !== 205) {
+      const body = await response.clone().arrayBuffer();
+      if (body.byteLength <= maxResponseBytes) {
+        cache.set(key, {
+          body,
+          status: response.status,
+          statusText: response.statusText,
+          headers: [...response.headers],
+        });
+      }
+    }
+
+    return response;
+  };
+}

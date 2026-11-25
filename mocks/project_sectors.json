@@ -1,0 +1,19 @@
+{
+    "code": "00000",
+    "msg": "success",
+    "data": {
+        "order_type": "drag",
+        "sectors": [
+            {
+                "id": "0b218cc3-cdda-460d-99b7-bcab0d809123",
+                "parent_id": "",
+                "name": "Typography",
+                "order": 0,
+                "images": [
+                    "3aa158b0-3e93-4645-952b-7ed32fb627f3",
+                    "83dedfad-71c2-466b-beaa-d74688f4ea07"
+                ]
+            }
+        ]
+    }
+}
