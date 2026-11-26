@@ -31,7 +31,7 @@ export const paginateSlice = <T extends unknown[] | undefined>(
   offset: number | undefined = 0,
 ): T => {
   if (!list) return list;
-  if (limit == undefined) {
+  if (limit === undefined) {
     return list.slice(offset) as T;
   }
   return list.slice(offset, offset + limit) as T;

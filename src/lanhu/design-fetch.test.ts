@@ -10,7 +10,7 @@ vi.mock('../utils/cache', () => ({
   createCachedFetch: () => fetchMock,
 }));
 
-import { fetchDesignSource } from './design-source';
+import { fetchDesignSource } from './design-fetch';
 
 const doc = { meta: { device: 'Web @1x' }, assets: [], artboard: { layers: [] } };
 

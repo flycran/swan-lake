@@ -1,0 +1,7 @@
+[
+  {
+    "name": "mock-figma-1.2.27",
+    "path": "mocks/figma_json.json",
+    "note": "入库样本（导出器 plugin 1.2.27），离线可用。测试一律使用本样本，不抓取线上企业数据。"
+  }
+]

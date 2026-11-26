@@ -21,12 +21,18 @@
     "format": "biome format --write .",
     "check": "biome check .",
     "gen:api": "bun run scripts/gen-api.ts",
-    "check:api-contract": "bun run scripts/api-contract/check-contract.ts"
+    "check:api-contract": "bun run scripts/api-contract/check-contract.ts",
+    "reverse:build-golden": "bun run scripts/reverse/build-golden.ts",
+    "reverse:fetch-fixtures": "bun run scripts/reverse/fetch-fixtures.ts",
+    "reverse:generate-expected": "bun run scripts/reverse/generate-expected.ts",
+    "reverse:diff": "bun run scripts/reverse/diff.ts",
+    "test:golden": "RUN_GOLDEN=1 vitest run --config scripts/reverse/vitest.golden.config.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@modelcontextprotocol/server": "^2.4.0",
     "ajv": "^8.20.0",
+    "linkedom": "^0.18.15",
     "quick-lru": "^8.0.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"

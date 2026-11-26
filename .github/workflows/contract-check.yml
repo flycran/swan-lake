@@ -1,13 +1,14 @@
 name: contract-check
-# 检查蓝湖api真实响应结构是否符合预期
+# 上游漂移探测：蓝湖 API 响应结构 / 蓝湖前端转换语义，二者都不是本仓库的代码问题
 on:
   schedule:
     # 每日一次，避开整点高峰
-    - cron: '17 3 * * *'
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 jobs:
   check:
+    # 检查蓝湖 api 真实响应结构是否符合 OpenAPI 契约
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,3 +18,24 @@ jobs:
         env:
           LANHU_COOKIE: ${{ secrets.LANHU_COOKIE }}
           CONTRACT_CHECK_PROJECT_ID: ${{ secrets.CONTRACT_CHECK_PROJECT_ID }}
+
+  converter-drift:
+    # 重新拉取蓝湖前端 bundle、重建黑盒转换器，与自研实现逐值对拍。
+    # 失败含义：蓝湖改了转换语义（不是本仓库代码错），需要按新黑盒重新移植。
+    # 只覆盖 d2c-figma 链路（样本仅有该链路，见 scripts/reverse/fixtures.json）。
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - name: 发现并下载蓝湖 chunk → webcrack 拆包 → 组装黑盒
+        run: bun run reverse:build-golden --force
+      - name: 同步样本（入库样本复制 + 线上样本下载）
+        run: bun run reverse:fetch-fixtures
+      - name: 用黑盒生成期望输出
+        run: bun run reverse:generate-expected
+      - name: 与自研转换器逐值对拍
+        run: bun run reverse:diff --impl src/lanhu/design-convert.ts:convertDesignSource

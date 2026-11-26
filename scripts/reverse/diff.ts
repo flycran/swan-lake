@@ -1,0 +1,82 @@
+// 差分验证：对每个 fixture，运行被测实现并与黑盒期望输出 deep-equal。
+//
+// 用法：
+//   bun run scripts/reverse/diff.ts --impl <实现模块路径>:<导出名>
+// 示例：
+//   bun run scripts/reverse/diff.ts --impl src/lanhu/design-convert.ts:convertDesignSource
+//   bun run scripts/reverse/diff.ts --impl golden     # 黑盒自指对拍（验证管道本身）
+//
+// 实现模块需导出与蓝湖调用一致的签名：convert(doc, "d2c-figma", options) → 内部模型
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { deepDiff, EXPECTED_DIR, FIXTURES_DIR, loadGoldenConverter, normalizeJSON } from './lib';
+
+type Convert = (doc: unknown, kind: string, options?: unknown) => unknown;
+
+function arg(name: string): string | undefined {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : undefined;
+}
+
+const implArg = arg('impl');
+if (!implArg) {
+  console.error(
+    '缺少 --impl <模块路径>:<导出名>。差分验证针对被测实现；--impl golden 可用黑盒自指对拍验证管道。',
+  );
+  process.exit(1);
+}
+
+// 解析实现：golden = 黑盒自指；否则 import 用户模块
+let convert: Convert;
+if (implArg === 'golden') {
+  convert = loadGoldenConverter() as Convert;
+} else {
+  const [modPath = '', exportName = 'convert'] = implArg.split(':');
+  const abs = resolve(modPath);
+  const mod = (await import(abs)) as Record<string, unknown>;
+  const fn = mod[exportName];
+  if (typeof fn !== 'function') {
+    console.error(`模块 ${abs} 未导出函数 ${exportName}`);
+    process.exit(1);
+  }
+  convert = fn as Convert;
+}
+
+const OPTIONS = { expandD2cSliceChildren: false };
+
+const fixtures = readdirSync(FIXTURES_DIR).filter((f) => f.endsWith('.json'));
+if (fixtures.length === 0) {
+  console.error('fixtures 目录为空');
+  process.exit(1);
+}
+
+let failed = 0;
+for (const file of fixtures) {
+  const name = basename(file, '.json');
+  const expectedPath = join(EXPECTED_DIR, `${name}.json`);
+  if (!existsSync(expectedPath)) {
+    console.log(`SKIP  ${name}: 无期望输出（先跑 generate-expected）`);
+    continue;
+  }
+  const doc = JSON.parse(readFileSync(join(FIXTURES_DIR, file), 'utf8'));
+  const expected = JSON.parse(readFileSync(expectedPath, 'utf8'));
+  let actual: unknown;
+  try {
+    actual = normalizeJSON(convert(doc, 'd2c-figma', OPTIONS));
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.log(`FAIL  ${name}: 实现抛错 — ${msg}`);
+    failed++;
+    continue;
+  }
+  const diffs = deepDiff(expected, actual);
+  if (diffs.length === 0) {
+    console.log(`PASS  ${name}`);
+  } else {
+    failed++;
+    console.log(`FAIL  ${name}: ${diffs.length} 处差异${diffs.length >= 20 ? '（截断）' : ''}`);
+    for (const d of diffs.slice(0, 10)) console.log(`      ${d}`);
+  }
+}
+
+process.exit(failed > 0 ? 1 : 0);

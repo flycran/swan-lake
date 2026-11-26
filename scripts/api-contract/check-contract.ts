@@ -13,7 +13,7 @@ if (res.error) {
   throw new Error(`${endpoint} 请求失败：${String(res.error)}`);
 }
 const payload = res.data;
-if (!payload || payload.code !== '00000') {
+if (payload?.code !== '00000') {
   throw new Error(`${endpoint} 返回业务错误，无法校验契约：${payload?.msg ?? '无响应体'}`);
 }
 

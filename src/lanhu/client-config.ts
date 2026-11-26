@@ -1,7 +1,7 @@
 import type { CreateClientConfig } from '../api/client.gen';
 import { createCachedFetch } from '../utils/cache';
 
-let cookie: string | undefined = process.env.LANHU_COOKIE;
+const cookie: string | undefined = process.env.LANHU_COOKIE;
 
 /** 全局 GET 响应缓存：所有 SDK 函数（含 DDS）自动生效，无需逐个包装 */
 const cachedFetch = createCachedFetch();

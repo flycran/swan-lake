@@ -2,15 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import { listProjectImages, listProjectSectors } from '../api';
 import { FormatContent, paginateSlice, textOffsetSlice } from '../utils';
-import {
-  limit,
-  offset,
-  project_id,
-  search,
-  sector_id,
-  team_id,
-  text_offset,
-} from '../utils/schema';
+import { isBusinessSuccess, isFailureResult } from '../utils/request-result-helpers';
+import { limit, offset, project_id, search, sector_id, text_offset } from '../utils/schema';
 
 const inputSchema = z.object({
   project_id,
@@ -37,14 +30,14 @@ export function listProjectImagesTool(server: McpServer) {
         },
       });
 
-      if (listProjectImagesRes.error) {
+      if (isFailureResult(listProjectImagesRes)) {
         return FormatContent.text(String(listProjectImagesRes.error));
       }
-      if (listProjectImagesRes.data?.code !== '00000') {
-        return FormatContent.text(listProjectImagesRes.data?.msg!);
+      if (!isBusinessSuccess(listProjectImagesRes)) {
+        return FormatContent.text(listProjectImagesRes.data.msg);
       }
 
-      let images = listProjectImagesRes.data.data!.images;
+      let images = listProjectImagesRes.data.data.images;
 
       if (sector_id) {
         const listProjectSectorsRes = await listProjectSectors({
@@ -52,13 +45,13 @@ export function listProjectImagesTool(server: McpServer) {
             project_id,
           },
         });
-        if (listProjectSectorsRes.error) {
+        if (isFailureResult(listProjectSectorsRes)) {
           return FormatContent.text(String(listProjectSectorsRes.error));
         }
-        if (listProjectSectorsRes.data?.code !== '00000') {
-          return FormatContent.text(listProjectSectorsRes.data?.msg!);
+        if (!isBusinessSuccess(listProjectSectorsRes)) {
+          return FormatContent.text(listProjectSectorsRes.data.msg);
         }
-        const sector = listProjectSectorsRes.data.data!.sectors.find((e) => e.id === sector_id);
+        const sector = listProjectSectorsRes.data.data.sectors.find((e) => e.id === sector_id);
         if (!sector) {
           return FormatContent.text('分组不存在');
         }
@@ -67,7 +60,7 @@ export function listProjectImagesTool(server: McpServer) {
       }
 
       const output = {
-        name: listProjectImagesRes.data.data!.name,
+        name: listProjectImagesRes.data.data.name,
         total: images.length,
         images: paginateSlice(
           search ? images.filter((e) => e.name.includes(search)) : images,
