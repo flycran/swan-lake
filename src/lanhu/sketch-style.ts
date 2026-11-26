@@ -355,7 +355,9 @@ export function convertNodeStyle(
   const radius = convertBorderRadius(node.radius, ctx, result.unrepresented);
   if (radius) style['border-radius'] = radius;
 
-  if (node.fills && node.fills.length > 0) {
+  // 官方 webPlCode（Lo9p.js:520-531）仅 shape（或无类型）把 fills 写入 background；
+  // text 节点的填充由文本专属路径输出 color/background，避免与字体色同源双写
+  if (!node.font && node.fills && node.fills.length > 0) {
     style['background'] = convertShapeBackground(node.fills);
   }
 

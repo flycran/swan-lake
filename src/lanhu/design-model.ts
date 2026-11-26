@@ -193,6 +193,8 @@ export interface SketchNodeInfo {
   shadow?: SketchShadow[];
   blur?: SketchBlur[];
   font?: SketchFont;
+  /** 矢量几何（蓝湖标注不消费该字段，预览需要它以 svg 形状还原） */
+  paths?: SketchPath[];
   id?: string;
   componentData?: SketchComponentData;
   /**
@@ -206,6 +208,26 @@ export interface SketchNodeInfo {
   _varWidthName?: SketchVarName;
   _varHeightName?: SketchVarName;
   _varBorderLeftName?: SketchVarName;
+}
+
+/** 层矢量几何；源数据当前仅 rect / ellipse 两种基本形，frame 为相对层的坐标框 */
+export interface SketchPath {
+  /** rect / ellipse（源枚举；带贝塞尔 d 的矢量路径尚未出现） */
+  type?: string;
+  frame?: {
+    left?: number;
+    top?: number;
+    width?: number;
+    height?: number;
+  };
+  /** 源圆角形态透传（统一值或四角） */
+  radius?: {
+    value?: number;
+    topLeft?: number;
+    topRight?: number;
+    bottomRight?: number;
+    bottomLeft?: number;
+  };
 }
 
 export interface SketchDocument {

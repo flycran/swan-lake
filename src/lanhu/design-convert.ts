@@ -139,6 +139,9 @@ interface SourceRadius {
 }
 
 interface SourcePath {
+  /** rect / ellipse 等基本形（当前源数据无贝塞尔 d 路径） */
+  type?: string;
+  frame?: SourceFrame;
   radius?: SourceRadius;
 }
 
@@ -722,6 +725,9 @@ function convertLayer(
   if (parent) node.ownParentID = (parent as unknown as { web_id?: number }).web_id;
 
   applyGeometry(node, layer, kind);
+
+  // 矢量几何透传：蓝湖标注不消费该字段，预览需要它以 svg 形状还原
+  if (layer.paths?.length) node.paths = layer.paths;
 
   if (layer.hasExportImage) {
     node.image = {
