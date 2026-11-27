@@ -14,7 +14,11 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: bun install --frozen-lockfile
       - run: bun run test
       - run: bun run typecheck
-      - run: bun run build
+      - name: 构建产物并冒烟（Node 下完成 MCP 握手）
+        run: bun run check:dist

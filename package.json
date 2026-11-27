@@ -13,6 +13,7 @@
   "scripts": {
     "dev": "bun run src/index.ts",
     "build": "bun build src/index.ts --outdir dist --target node",
+    "check:dist": "bun run scripts/check-dist.ts",
     "prepublishOnly": "bun run build",
     "test": "vitest run",
     "test:watch": "vitest",
