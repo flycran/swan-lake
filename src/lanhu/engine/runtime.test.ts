@@ -36,6 +36,20 @@ describe('执行层', () => {
     expect(logs[0]).toEqual(['object', true]);
   });
 
+  it('用户代码可读取解算后的坐标', () => {
+    const { logs, error } = runScript(
+      build(),
+      `
+      const first = root.children[0];
+      console.log(first.layout.position, typeof first.layout.left, first.css.transform);
+    `,
+    );
+    expect(error).toBeUndefined();
+    expect(logs[0]?.[0]).toBe('absolute');
+    expect(logs[0]?.[1]).toBe('number');
+    expect(String(logs[0]?.[2])).toMatch(/^translate\(/);
+  });
+
   it('console 各级别输出统一收集', () => {
     const { logs } = runScript(build(), `console.warn('w'); console.error('e');`);
     expect(logs).toEqual([['w'], ['e']]);

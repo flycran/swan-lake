@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import figmaJson from '../../../mocks/figma_json.json';
 import { convertDesignSource } from '../design-convert';
-import { buildLayerTree, flattenLayerTree } from '../design-tree';
+import { buildLayerTree, flattenLayerTree, type SketchLayerNode } from '../design-tree';
 import { convertNodeStyle } from '../sketch-style';
 import { buildVirtualDOM, type LanhuElement, serialize } from './vdom';
 
@@ -43,9 +43,42 @@ describe('虚拟 DOM 层', () => {
     const target = views[1] as LanhuElement;
     const node = target.data;
     if (!node) throw new Error('WeakMap 数据挂载丢失');
-    expect(target.css).toEqual(convertNodeStyle(node).style);
+    expect(target.css).toEqual(convertNodeStyle(node, { layout: target.layout }).style);
     expect(target.css).toBe(target.css);
     expect(target.hasAttribute('style')).toBe(false);
+  });
+
+  it('layout：根画板为 relative 包含块，子层相对父级解算全局坐标', () => {
+    expect(root.layout).toEqual({ position: 'relative' });
+
+    const findEl = (el: LanhuElement, node: SketchLayerNode): LanhuElement | null => {
+      if (el.data === node) return el;
+      for (const child of Array.from(el.children) as LanhuElement[]) {
+        const found = findEl(child, node);
+        if (found) return found;
+      }
+      return null;
+    };
+
+    // 取坐标非零的非画板父层，确保验证的是相对父级而非相对画板原点
+    const parent = flattenLayerTree(sourceTree).find(
+      (node) => node.level > 0 && node.children.length > 0 && (node.left ?? 0) !== 0,
+    );
+    if (!parent) throw new Error('fixture 中缺少坐标非零的父层');
+    const child = parent.children[0];
+    if (!child) throw new Error('父层没有子层');
+    const parentEl = findEl(root, parent);
+    const childEl = findEl(root, child);
+    if (!parentEl || !childEl) throw new Error('层树节点未映射到虚拟元素');
+
+    const expected = {
+      position: 'absolute',
+      left: (child.left ?? 0) - (parent.left ?? 0),
+      top: (child.top ?? 0) - (parent.top ?? 0),
+    } as const;
+    expect(childEl.layout).toEqual(expected);
+    expect(childEl.css.position).toBe('absolute');
+    expect(childEl.css.transform).toBe(`translate(${expected.left}px, ${expected.top}px)`);
   });
 
   it('serialize：默认纯结构，inlineStyle 落盘懒样式', () => {

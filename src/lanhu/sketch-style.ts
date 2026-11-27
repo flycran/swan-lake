@@ -30,7 +30,20 @@ export interface StyleOptions {
    * 蓝湖按用户选择传入，这里默认 1（按源尺寸输出）。
    */
   scale?: number;
+  /**
+   * 预览布局：虚拟 DOM 层沿层树解算好的相对定位。
+   * 官方 Web 代码面板不输出定位，缺省时不计入 style。
+   */
+  layout?: NodeLayout;
 }
+
+/**
+ * 预览布局：相对最近父级原点的定位结果。
+ * 根节点（画板）为 relative 包含块，其余节点以 absolute + 相对偏移落位。
+ */
+export type NodeLayout =
+  | { position: 'relative' }
+  | { position: 'absolute'; left: number; top: number };
 
 type StyleMap = Record<string, string | number>;
 
@@ -361,6 +374,15 @@ export function convertNodeStyle(
 
   if (node.width !== undefined) style['width'] = `${ctx.model(node.width)}${ctx.dem}`;
   if (node.height !== undefined) style['height'] = `${ctx.model(node.height)}${ctx.dem}`;
+
+  // 定位由虚拟 DOM 层解算后传入，偏移保持设计稿原值（与预览底图同一坐标系）
+  const { layout } = options;
+  if (layout) {
+    style['position'] = layout.position;
+    if (layout.position === 'absolute') {
+      style['transform'] = `translate(${layout.left}px, ${layout.top}px)`;
+    }
+  }
 
   const radius = convertBorderRadius(node.radius, ctx, result.unrepresented);
   if (radius) style['border-radius'] = radius;
