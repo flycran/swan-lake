@@ -11,6 +11,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { cac } from 'cac';
 import { type BrowserContext, chromium, type Page } from 'playwright';
 import { getDesignImageInfo } from '../../src/api';
 import { convertDesignSource, type DesignSourceKind } from '../../src/lanhu/design-convert';
@@ -36,36 +37,31 @@ interface Options {
   source?: string;
 }
 
-function parseArgs(argv: string[]): Options {
-  const flags = new Map<string, string | true>();
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (!arg || !arg.startsWith('--')) continue;
-    const [key = '', inline] = arg.slice(2).split('=');
-    if (inline !== undefined) {
-      flags.set(key, inline);
-      continue;
-    }
-    const next = argv[i + 1];
-    if (next && !next.startsWith('--')) {
-      flags.set(key, next);
-      i += 1;
-    } else {
-      flags.set(key, true);
-    }
+function parseOptions(): Options {
+  const cli = cac('compare:design');
+  cli
+    .option('--project <id>', '项目 id，默认 env CONTRACT_CHECK_PROJECT_ID')
+    .option('--image <id>', '画板 id，默认 env CONTRACT_CHECK_IMAGE_ID')
+    .option('--state <path>', 'playwright 登录态存储路径')
+    .option('--out <dir>', '对比结果输出目录')
+    .option('--headed', '有头模式执行（可观察浏览器）')
+    .option('--source <path>', '本地设计源 JSON，跳过接口拉取')
+    .help();
+  const opts = cli.parse().options;
+  if (opts.help) process.exit(0);
+
+  const projectId = (opts.project as string | undefined) ?? process.env.CONTRACT_CHECK_PROJECT_ID;
+  const imageId = (opts.image as string | undefined) ?? process.env.CONTRACT_CHECK_IMAGE_ID;
+  if (!projectId || !imageId) {
+    throw new Error('缺少 --project / --image（或 env CONTRACT_CHECK_PROJECT_ID / CONTRACT_CHECK_IMAGE_ID）');
   }
-  const value = (key: string, fallback?: string): string => {
-    const got = (flags.get(key) as string | undefined) ?? fallback;
-    if (!got) throw new Error(`缺少 --${key}`);
-    return got;
-  };
   return {
-    projectId: value('project', process.env.CONTRACT_CHECK_PROJECT_ID),
-    imageId: value('image', process.env.CONTRACT_CHECK_IMAGE_ID),
-    statePath: (flags.get('state') as string | undefined) ?? DEFAULT_STATE,
-    outDir: (flags.get('out') as string | undefined) ?? DEFAULT_OUT,
-    headed: flags.get('headed') === true,
-    source: flags.get('source') as string | undefined,
+    projectId,
+    imageId,
+    statePath: (opts.state as string | undefined) ?? DEFAULT_STATE,
+    outDir: (opts.out as string | undefined) ?? DEFAULT_OUT,
+    headed: opts.headed === true,
+    source: opts.source as string | undefined,
   };
 }
 
@@ -372,7 +368,7 @@ async function openBrowser(options: Options): Promise<{
 }
 
 async function main(): Promise<void> {
-  const options = parseArgs(process.argv.slice(2));
+  const options = parseOptions();
   mkdirSync(options.outDir, { recursive: true });
 
   const doc = await loadDesignDocument(options);

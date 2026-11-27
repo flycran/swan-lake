@@ -10,6 +10,7 @@
 // fixtures 按清单（fixtures.json）驱动，每条目指定 kind。
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { cac } from 'cac';
 import {
   deepDiff,
   EXPECTED_DIR,
@@ -27,16 +28,16 @@ interface FixtureEntry {
   kind: string;
 }
 
-function arg(name: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`);
-  return i > 0 ? process.argv[i + 1] : undefined;
-}
-
-const implArg = arg('impl');
+const cli = cac('reverse:diff');
+cli
+  .option('--impl <spec>', '被测实现 <模块路径>:<导出名>；golden = 黑盒自指对拍（验证管道本身）')
+  .help();
+// cac 输出 help 后不会自动退出，直接执行的脚本需自行终止
+const { help, impl } = cli.parse().options;
+if (help) process.exit(0);
+const implArg = impl as string | undefined;
 if (!implArg) {
-  console.error(
-    '缺少 --impl <模块路径>:<导出名>。差分验证针对被测实现；--impl golden 可用黑盒自指对拍验证管道。',
-  );
+  console.error('缺少 --impl <模块路径>:<导出名>');
   process.exit(1);
 }
 

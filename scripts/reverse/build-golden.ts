@@ -3,6 +3,7 @@
 //   --force 重新发现/下载 chunk 并重新拆包（蓝湖发版后用）
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { cac } from 'cac';
 import {
   collectClosure,
   ensureBundles,
@@ -12,7 +13,11 @@ import {
   locateConverterModule,
 } from './lib';
 
-const force = process.argv.includes('--force');
+const cli = cac('reverse:build-golden');
+cli.option('--force', '重新发现/下载 chunk 并重新拆包（蓝湖发版后用）').help();
+const { help, force: forceFlag } = cli.parse().options;
+if (help) process.exit(0);
+const force = forceFlag === true;
 const chunks = await ensureBundles(force);
 await ensureWebcrack(force);
 
