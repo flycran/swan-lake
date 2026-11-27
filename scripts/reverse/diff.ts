@@ -6,12 +6,26 @@
 //   bun run scripts/reverse/diff.ts --impl src/lanhu/design-convert.ts:convertDesignSource
 //   bun run scripts/reverse/diff.ts --impl golden     # 黑盒自指对拍（验证管道本身）
 //
-// 实现模块需导出与蓝湖调用一致的签名：convert(doc, "d2c-figma", options) → 内部模型
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
-import { deepDiff, EXPECTED_DIR, FIXTURES_DIR, loadGoldenConverter, normalizeJSON } from './lib';
+// 实现模块需导出与蓝湖调用一致的签名：convert(doc, kind, options) → 内部模型。
+// fixtures 按清单（fixtures.json）驱动，每条目指定 kind。
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import {
+  deepDiff,
+  EXPECTED_DIR,
+  FIXTURES_DIR,
+  loadGoldenConverter,
+  normalizeJSON,
+  ROOT,
+} from './lib';
 
 type Convert = (doc: unknown, kind: string, options?: unknown) => unknown;
+
+interface FixtureEntry {
+  name: string;
+  path: string;
+  kind: string;
+}
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -44,37 +58,43 @@ if (implArg === 'golden') {
 
 const OPTIONS = { expandD2cSliceChildren: false };
 
-const fixtures = readdirSync(FIXTURES_DIR).filter((f) => f.endsWith('.json'));
-if (fixtures.length === 0) {
-  console.error('fixtures 目录为空');
+const entries = JSON.parse(
+  readFileSync(join(ROOT, 'scripts/reverse/fixtures.json'), 'utf8'),
+) as FixtureEntry[];
+if (entries.length === 0) {
+  console.error('fixtures.json 清单为空');
   process.exit(1);
 }
 
 let failed = 0;
-for (const file of fixtures) {
-  const name = basename(file, '.json');
-  const expectedPath = join(EXPECTED_DIR, `${name}.json`);
+for (const entry of entries) {
+  const expectedPath = join(EXPECTED_DIR, `${entry.name}.json`);
   if (!existsSync(expectedPath)) {
-    console.log(`SKIP  ${name}: 无期望输出（先跑 generate-expected）`);
+    console.log(`SKIP  ${entry.name}: 无期望输出（先跑 generate-expected）`);
     continue;
   }
-  const doc = JSON.parse(readFileSync(join(FIXTURES_DIR, file), 'utf8'));
+  const fixturePath = join(FIXTURES_DIR, `${entry.name}.json`);
+  if (!existsSync(fixturePath)) {
+    console.log(`SKIP  ${entry.name}: 无样本（先跑 generate-expected）`);
+    continue;
+  }
+  const doc = JSON.parse(readFileSync(fixturePath, 'utf8'));
   const expected = JSON.parse(readFileSync(expectedPath, 'utf8'));
   let actual: unknown;
   try {
-    actual = normalizeJSON(convert(doc, 'd2c-figma', OPTIONS));
+    actual = normalizeJSON(convert(doc, entry.kind, OPTIONS));
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    console.log(`FAIL  ${name}: 实现抛错 — ${msg}`);
+    console.log(`FAIL  ${entry.name}: 实现抛错 — ${msg}`);
     failed++;
     continue;
   }
   const diffs = deepDiff(expected, actual);
   if (diffs.length === 0) {
-    console.log(`PASS  ${name}`);
+    console.log(`PASS  ${entry.name}`);
   } else {
     failed++;
-    console.log(`FAIL  ${name}: ${diffs.length} 处差异${diffs.length >= 20 ? '（截断）' : ''}`);
+    console.log(`FAIL  ${entry.name}: ${diffs.length} 处差异${diffs.length >= 20 ? '（截断）' : ''}`);
     for (const d of diffs.slice(0, 10)) console.log(`      ${d}`);
   }
 }

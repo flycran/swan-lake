@@ -22,7 +22,7 @@ jobs:
   converter-drift:
     # 重新拉取蓝湖前端 bundle、重建黑盒转换器，与自研实现逐值对拍。
     # 失败含义：蓝湖改了转换语义（不是本仓库代码错），需要按新黑盒重新移植。
-    # 只覆盖 d2c-figma 链路（样本仅有该链路，见 scripts/reverse/fixtures.json）。
+    # 覆盖 d2c-figma / d2c-master 链路（清单见 scripts/reverse/fixtures.json）。
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -33,9 +33,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: 发现并下载蓝湖 chunk → webcrack 拆包 → 组装黑盒
         run: bun run reverse:build-golden --force
-      - name: 同步样本（入库样本复制 + 线上样本下载）
-        run: bun run reverse:fetch-fixtures
-      - name: 用黑盒生成期望输出
+      - name: 按清单同步样本 → 用黑盒生成期望输出
         run: bun run reverse:generate-expected
       - name: 与自研转换器逐值对拍
         run: bun run reverse:diff --impl src/lanhu/design-convert.ts:convertDesignSource

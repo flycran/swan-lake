@@ -7,13 +7,11 @@
 | 路径                                      | 入库 | 内容                                     |
 | ----------------------------------------- | ---- | ---------------------------------------- |
 | `scripts/reverse/`                        | ✅   | 流水线脚本（下载→拆包→定位→提闭包→差分） |
-| `scripts/reverse/golden.test.ts`          | ✅   | 门控差分测试（独立配置，CI 不加载）      |
-| `scripts/reverse/vitest.golden.config.ts` | ✅   | 该测试专用配置：主测试集不含它           |
 | `docs/reverse-runbook.md`                 | ✅   | 本文档                                   |
 | `.reverse/bundle/`                        | ❌   | 蓝湖 chunk 原文（编译产物，禁止入库）    |
 | `.reverse/webcrack/`                      | ❌   | 拆包结果                                 |
 | `.reverse/golden/`                        | ❌   | 黑盒闭包 + `MANIFEST.json`               |
-| `scripts/reverse/fixtures.json`           | ✅   | 样本清单（路径/URL，不含内容）           |
+| `scripts/reverse/fixtures.json`           | ✅   | 样本清单（仓库路径，不含内容）           |
 | `.reverse/fixtures/`                      | ❌   | FigmaJSON 样本（同步产物）               |
 | `.reverse/expected/`                      | ❌   | 黑盒输出的期望值                         |
 
@@ -28,19 +26,10 @@ bun run reverse:build-golden      # 发现 chunk → 下载 → webcrack 拆包 
 产物是 `.reverse/golden/*.cjs`，入口 `loadGoldenConverter()`，等价于蓝湖前端调用
 `c(doc, "d2c-figma", { expandD2cSliceChildren: false })`。
 
-## 抓样本
+## 样本
 
-样本清单在 `scripts/reverse/fixtures.json` 入库（只存路径/URL，不存内容）。
-
-**样本策略：只允许使用入库样本**（当前仅 `mocks/figma_json.json`，导出器 1.2.27）。
-蓝湖线上直链指向企业生产设计数据且免认证可下载——**禁止**把生产数据的 URL 或内容
-写入仓库、fixtures 清单或测试。
-
-```bash
-bun run reverse:fetch-fixtures              # 按清单同步样本到 .reverse/fixtures/
-# 单个直链抓取仅限本地分析，不得写入 fixtures.json：
-bun run reverse:fetch-fixtures --url "https://assets.lanhuapp.com/FigmaJSONxxx.json" --name <画板id>
-```
+样本清单在 `scripts/reverse/fixtures.json` 入库（只存仓库路径，不存内容）。
+`generate-expected` 运行时按清单自动把入库样本复制到 `.reverse/fixtures/`。
 
 ## 生成期望 + 差分
 
@@ -52,17 +41,6 @@ bun run reverse:diff --impl src/lanhu/design-convert.ts:convertDesignSource
 
 被测实现签名必须与蓝湖一致：`convert(doc, "d2c-figma", options) → 内部模型`。
 输出做 JSON 往返规范化后 deep-equal（对象键序无关、数组顺序敏感）。
-
-## 门控测试（不进 CI）
-
-```bash
-bun run test:golden                                        # 默认实现路径
-GOLDEN_IMPL=golden bun run test:golden                     # 黑盒自检
-GOLDEN_IMPL=.reverse/impls/x.ts:convertDesignSource bun run test:golden
-```
-
-主配置 `vitest.config.ts` 的 include 不含该文件，所以 `bun run test` / CI 完全不会加载它。
-未设 `RUN_GOLDEN=1` → 整体 skip；设了但 fixtures/expected/实现缺失 → 直接失败并给出待执行命令。
 
 ## 蓝湖发版后
 
@@ -84,16 +62,15 @@ chunk 文件名带内容 hash，但**不需要手改常量**：`discoverChunks()
 
 ```
 build-golden --force   → 重新发现/下载 chunk → webcrack 拆包 → 组装黑盒
-fetch-fixtures         → 按 fixtures.json 同步样本
-generate-expected      → 黑盒生成期望
+generate-expected      → 按 fixtures.json 同步样本 → 黑盒生成期望
 diff --impl src/lanhu/design-convert.ts:convertDesignSource
 ```
 
 **失败含义是"蓝湖改了转换语义"**，不是本仓库代码有 bug：要按新黑盒重新移植转换器。
 无需 secret；webcrack 版本固定在 `lib.ts` 的 `WEBCRACK_VERSION`。
 
-覆盖边界：只有 `d2c-figma` 链路有样本（1 个入库画板），其余四个 kind 的分支不参与对拍。
-样本不含企业生产数据，converter-drift 不会因线上直链失效而变红。
+覆盖边界：只有 `d2c-figma` / `d2c-master` 链路有样本（各 1 个入库画板，MasterGo 与
+Figma 同 schema，转换仅字重分支不同），其余 kind 的分支不参与对拍。
 
 ## diff 语义：包含而非全等
 
@@ -112,10 +89,10 @@ diff --impl src/lanhu/design-convert.ts:convertDesignSource
 | 源格式      | kind                | 转换器分支               | 样本                   | 验证状态                            |
 | ----------- | ------------------- | ------------------------ | ---------------------- | ----------------------------------- |
 | Figma       | d2c-figma           | 主体                     | 6 个（2 个导出器版本） | ✅ 差分对拍 + 建树一致率 100%       |
-| MasterGo    | d2c-master          | 字重分支                 | 无                     | 未验证（照抄源码语义）              |
+| MasterGo    | d2c-master          | 字重分支                 | 1 个（导出器 1.2.23）  | ✅ 差分对拍                         |
 | Photoshop   | d2c-ps / d2c-ps-uxp | 层序翻转、ddsType        | 无                     | 未验证（照抄源码语义）              |
 | Adobe XD    | d2c-xd              | 行高来源分支             | 无                     | 未验证（照抄源码语义）              |
-| Sketch 上传 | 无标记（直通）      | 无转换（文档即内部模型） | 无                     | 透传；文档带 parentID，建树路径同上 |
+| Sketch 上传 | 无标记（直通）      | 无转换（文档即内部模型） | 无                     | 透传；上传入口仅 Mac 插件，无黑盒可对拍 |
 
 ## 层级树（design-tree.ts）
 
@@ -135,5 +112,5 @@ diff --impl src/lanhu/design-convert.ts:convertDesignSource
 - **依赖闭包**：webpack 跨 chunk 共享模块。webcrack 标 `missing` 的依赖从原始 chunk 提取，
   按模块定义文本 + mini webpack runtime 包装。模块形参名必须保留（`NLly` 用 `(e,t,n)`、
   vendors helper 用 `(t,e)`），包装时按提取到的形参传参。
-- **黑盒产物是 CJS**：项目 `"type": "module"`，故用 `.cjs` + `createRequire`，bun / node / vitest 通吃。
+- **黑盒产物是 CJS**：项目 `"type": "module"`，故用 `.cjs` + `createRequire`，bun / node 通吃。
 - **只覆盖转换器语义**：黑盒输出是蓝湖内部模型（`sketchPlugin` 格式），与源格式 JSON 是两个 schema。

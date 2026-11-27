@@ -1,7 +1,13 @@
 [
   {
-    "name": "mock-figma-1.2.27",
+    "name": "mock-figma",
     "path": "mocks/figma_json.json",
-    "note": "入库样本（导出器 plugin 1.2.27），离线可用。测试一律使用本样本，不抓取线上企业数据。"
+    "kind": "d2c-figma"
+  },
+  {
+    "name": "mock-mastergo",
+    "path": "mocks/mastergo_json.json",
+    "kind": "d2c-master",
+    "note": "MasterGo 与 Figma 同 schema，转换仅字重分支不同。"
   }
 ]
