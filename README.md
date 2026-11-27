@@ -4,14 +4,14 @@
 
 ## 客户端接入（stdio）
 
-蓝湖 Cookie 经 `LANHU_COOKIE` 环境变量注入。
+需要 Node 20+。蓝湖 Cookie 经 `LANHU_COOKIE` 环境变量注入。
 
 ```json
 {
   "mcpServers": {
     "swan-lake": {
-      "command": "bun",
-      "args": ["run", "/path/to/swan-lake/src/index.ts"],
+      "command": "npx",
+      "args": ["-y", "@swan-lake/mcp"],
       "env": {
         "LANHU_COOKIE": "<your-cookie>"
       }
@@ -19,6 +19,8 @@
   }
 }
 ```
+
+Windows 下 `command` 需改为 `cmd`，`args` 前置 `/c npx`。
 
 ## 验证样本
 
