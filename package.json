@@ -1,5 +1,5 @@
 {
-  "name": "@flycran/swan-lake",
+  "name": "@swan-lake/mcp",
   "version": "0.1.0",
   "description": "蓝湖 (Lanhu) MCP server",
   "type": "module",
@@ -22,11 +22,11 @@
     "check": "biome check .",
     "gen:api": "bun run scripts/gen-api.ts",
     "check:api-contract": "bun run scripts/api-contract/check-contract.ts",
+    "compare:design": "bun run scripts/design-compare/run.ts",
     "reverse:build-golden": "bun run scripts/reverse/build-golden.ts",
-    "reverse:fetch-fixtures": "bun run scripts/reverse/fetch-fixtures.ts",
     "reverse:generate-expected": "bun run scripts/reverse/generate-expected.ts",
     "reverse:diff": "bun run scripts/reverse/diff.ts",
-    "test:golden": "RUN_GOLDEN=1 vitest run --config scripts/reverse/vitest.golden.config.ts"
+    "preview": "bun run --watch src/lanhu/engine/preview/index.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -41,6 +41,7 @@
     "@biomejs/biome": "2.6.8",
     "@hey-api/openapi-ts": "^0.99.0",
     "@types/bun": "^1.4.5",
+    "playwright": "^1.65.1",
     "typescript": "6",
     "vitest": "^5.1.1"
   }
