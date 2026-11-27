@@ -193,17 +193,22 @@ function convertBorder(
   if (!border) return {};
   const thickness = ctx.model(border.thickness);
 
-  if (border.type === 'gradient' && border.gradient) {
-    if (border.gradient.type !== 'linear' && border.gradient.type !== 'radial') {
-      unrepresented.push(`渐变边框类型 "${border.gradient.type}" 无 border-image 方案`);
-      return {};
+  // 官方非 color 边框恒输出无色 border，渐变子类型再追加 border-image
+  if (border.type && border.type !== 'color') {
+    const result: Record<string, string> = { border: `${thickness}${ctx.dem} solid` };
+    if (border.type === 'gradient' && border.gradient) {
+      if (border.gradient.type !== 'linear' && border.gradient.type !== 'radial') {
+        unrepresented.push(`渐变边框类型 "${border.gradient.type}" 无 border-image 方案`);
+        return result;
+      }
+      const colors = border.gradient.colorStops.map((stop) => colorFormat(stop.color)).join(', ');
+      const image =
+        border.gradient.type === 'linear'
+          ? `linear-gradient(${gradientDeg(border.gradient.from, border.gradient.to)}deg, ${colors})`
+          : `radial-gradient(circle, ${colors})`;
+      result['border-image'] = `${image} ${thickness} ${thickness}`;
     }
-    const colors = border.gradient.colorStops.map((stop) => colorFormat(stop.color)).join(', ');
-    const image =
-      border.gradient.type === 'linear'
-        ? `linear-gradient(${gradientDeg(border.gradient.from, border.gradient.to)}deg, ${colors})`
-        : `radial-gradient(circle, ${colors})`;
-    return { 'border-image': `${image} ${thickness} ${thickness}` };
+    return result;
   }
   if (border.type === 'color' && border.color) {
     return { border: `${thickness}${ctx.dem} solid ${colorFormat(border.color)}` };
@@ -226,17 +231,18 @@ function convertBlur(node: SketchNodeInfo, unrepresented: string[]): Record<stri
   return { filter: `blur(${gaussian.radius ?? 0}px)` };
 }
 
-/** 字体名双段输出："Roboto-Medium" → "Roboto-Medium, Roboto"；"PingFangSC" → "PingFang SC" */
+/** 字体名双段输出，字重后缀剥离后两段相同："Roboto-Medium" → "Roboto, Roboto"；"PingFangSC" → "PingFang SC" */
 function convertFontFamily(fontName: string | undefined): string | undefined {
   if (!fontName) return undefined;
-  let family = fontName.replaceAll('.', '');
+  // 官方 replace('.', '') 只去第一个点
+  let family = fontName.replace('.', '');
   const dash = family.lastIndexOf('-');
   if (dash > -1) {
     family = family.substring(0, dash);
     if (family === 'PingFangSC') {
       family = `${family.substring(0, family.length - 2)} ${family.substring(family.length - 2)}`;
     }
-    return `${fontName}, ${family}`;
+    return `${family}, ${family}`;
   }
   return family;
 }
@@ -251,6 +257,8 @@ function convertFontWeight(
   return getFontWeight(fontName.substring(fontName.lastIndexOf('-') + 1));
 }
 
+const TEXT_TRANSFORM: Record<number, string> = { 0: 'none', 1: 'uppercase', 2: 'lowercase' };
+
 /**
  * 文本样式（官方 webPlFontCode）。入参拆成字段而非整节点，供顶层快照与富文本 run
  * 两条路径复用（官方 onlyFont 模式同样复用此逻辑）。
@@ -262,6 +270,9 @@ function convertTextStyles(
     line?: number;
     spacing?: number;
     color: SketchFont['color'];
+    align?: string;
+    transform?: number;
+    style?: string;
   },
   d2cWeight: SketchFont['d2cFontWeight'],
   ctx: Ctx,
@@ -280,6 +291,10 @@ function convertTextStyles(
   // 官方 letter-spacing：parseInt 取整且恒 px，不随 scale 缩放，仅正值输出
   const spacing = Number.parseInt(String(font.spacing ?? ''), 10);
   if (spacing > 0) style['letter-spacing'] = `${spacing}px`;
+  if (font.align) style['text-align'] = font.align;
+  // 官方 font-style / text-transform 恒输出，无对应数据时取默认值
+  style['font-style'] = font.style === 'italic' ? 'italic' : 'normal';
+  style['text-transform'] = TEXT_TRANSFORM[font.transform ?? 0] ?? 'none';
   return style;
 }
 
@@ -326,13 +341,8 @@ function convertTextRuns(font: SketchFont, ctx: Ctx): StyleMap[] {
   if (runs.length <= 1) return [];
   // 官方 run 级的 d2cFontWeight 读取落在字符串属性上恒 undefined，实际只有字体名后缀查表
   return runs.map((run: SketchTextStyle) => {
-    const style = convertTextStyles(
-      { font: run.font, size: run.size, line: run.line, spacing: run.spacing, color: run.color },
-      undefined,
-      ctx,
-    );
-    if (run.style === 'italic') style['font-style'] = 'italic';
-    return style;
+    // 官方 run 级的 d2cFontWeight 读取落在字符串属性上恒 undefined，实际只有字体名后缀查表
+    return convertTextStyles(run, undefined, ctx);
   });
 }
 
@@ -370,14 +380,25 @@ export function convertNodeStyle(
   const boxShadow = convertBoxShadow(node, ctx, result.unrepresented);
   if (boxShadow) style['box-shadow'] = boxShadow;
 
-  // 官方 opacity 字段存在即输出（"100.00"/100 === 1 也会输出 opacity: 1）
-  if (node.opacity !== undefined) style['opacity'] = Number(node.opacity) / 100;
+  // 官方 truthy 且 ≠100 才输出（1 与 0 都省略）
+  if (node.opacity !== undefined) {
+    const opacity = Number(node.opacity) / 100;
+    if (opacity && opacity !== 1) style['opacity'] = opacity;
+  }
 
   Object.assign(style, convertBorder(node, ctx, result.unrepresented));
   Object.assign(style, convertBlur(node, result.unrepresented));
 
   if (node.font) {
-    Object.assign(style, convertTextStyles(node.font, node.font.d2cFontWeight, ctx));
+    Object.assign(
+      style,
+      // 顶层快照的 font-style 取首个 run（官方 font 对象本身不带 style）
+      convertTextStyles(
+        { ...node.font, style: node.font.styles[0]?.style },
+        node.font.d2cFontWeight,
+        ctx,
+      ),
+    );
     Object.assign(style, convertTextExtras(node, ctx));
     result.textRuns = convertTextRuns(node.font, ctx);
   }

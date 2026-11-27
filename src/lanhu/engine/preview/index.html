@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <title>画板预览</title>
+    <style>
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+    #canvas {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      /* 灰白棋盘格表示透明区域 */
+      background-color: #fff;
+      background-image:
+        linear-gradient(45deg, #e8e8e8 25%, transparent 25%, transparent 75%, #e8e8e8 75%),
+        linear-gradient(45deg, #e8e8e8 25%, transparent 25%, transparent 75%, #e8e8e8 75%);
+      background-size: 16px 16px;
+      background-position:
+        0 0,
+        8px 8px;
+      cursor: default;
+      user-select: none;
+    }
+    /* 画板外空白区才显示抓手；平移实际在任何位置都可触发 */
+    #canvas.can-pan {
+      cursor: grab;
+    }
+    #canvas.dragging,
+    #canvas.dragging.can-pan {
+      cursor: grabbing;
+    }
+    #stage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+    }
+    #overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .hover-box {
+      position: absolute;
+      display: none;
+      box-sizing: border-box;
+      border: 1px dashed rgb(0 0 0 / 35%);
+    }
+    /* 已有选中元素时，悬浮框切换为蓝色实线，表示与选中元素的关系对象 */
+    .hover-box.against-selection {
+      border: 1px solid #2f80ed;
+      background: rgb(47 128 237 / 8%);
+    }
+    .dist-line {
+      position: absolute;
+      background: #ff2d55;
+    }
+    /* 距离线远端补到悬浮元素的连接虚线，与悬浮框同色 */
+    .dist-connector {
+      position: absolute;
+      box-sizing: border-box;
+    }
+    .sel-box {
+      position: absolute;
+      box-sizing: border-box;
+      border: 1px solid #ff2d55;
+    }
+    .sel-tag {
+      position: absolute;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #ff2d55;
+      color: #fff;
+      font:
+        11px / 1.5 system-ui,
+        sans-serif;
+      white-space: nowrap;
+    }
+    #zoom {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      padding: 4px 10px;
+      border: 1px solid rgb(0 0 0 / 12%);
+      border-radius: 6px;
+      background: rgb(255 255 255 / 92%);
+      color: rgb(0 0 0 / 70%);
+      font:
+        12px / 1.4 system-ui,
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+    /* 悬浮样式面板：不占布局空间，覆盖在画布右侧 */
+    #panel {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      bottom: 16px;
+      width: 300px;
+      overflow-y: auto;
+      border: 1px solid rgb(0 0 0 / 8%);
+      border-radius: 8px;
+      background: rgb(255 255 255 / 96%);
+      box-shadow: 0 4px 24px rgb(0 0 0 / 12%);
+      font:
+        12px / 1.6 ui-monospace,
+        sfmono-regular,
+        menlo,
+        monospace;
+    }
+    .panel-empty {
+      padding: 16px 12px;
+      color: #9aa0a6;
+    }
+    .panel-head {
+      padding: 12px;
+      border-bottom: 1px solid #eee;
+    }
+    .panel-name {
+      font:
+        600 13px / 1.4 system-ui,
+        sans-serif;
+      color: #202124;
+      word-break: break-all;
+    }
+    .panel-meta {
+      margin-top: 4px;
+      color: #80868b;
+      font:
+        11px / 1.5 system-ui,
+        sans-serif;
+      word-break: break-all;
+    }
+    .panel-size {
+      padding: 8px 12px;
+      color: #5f6368;
+      border-bottom: 1px solid #eee;
+    }
+    .panel-section {
+      padding: 8px 12px 4px;
+      color: #9aa0a6;
+      font:
+        11px / 1.5 system-ui,
+        sans-serif;
+    }
+    .style-row {
+      padding: 2px 12px;
+      word-break: break-all;
+      user-select: text;
+    }
+    .style-key {
+      color: #0b7285;
+    }
+    .style-val {
+      color: #c92a2a;
+    }
+    .panel-note {
+      margin: 8px 12px;
+      padding: 6px 8px;
+      border-radius: 4px;
+      background: #fff4e5;
+      color: #b26a00;
+      font:
+        11px / 1.5 system-ui,
+        sans-serif;
+    }
+    </style>
+  </head>
+  <body>
+    <div id="canvas">
+      <div id="stage"><div id="preview"></div></div>
+      <div id="overlay"><div class="hover-box"></div></div>
+      <div id="zoom"></div>
+    </div>
+    <aside id="panel"></aside>
+    <script src="./client.ts"></script>
+  </body>
+</html>

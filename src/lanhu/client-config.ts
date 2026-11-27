@@ -13,7 +13,9 @@ const cachedFetch = createCachedFetch();
 export const createClientConfig: CreateClientConfig = (config) => ({
   ...config,
   baseUrl: 'https://lanhuapp.com',
-  fetch: cachedFetch,
+  // gen 文件的 fetch 标注为 typeof fetch（bun 类型下要求静态 preconnect）；
+  // 运行时只做调用，cast 为调用形态别名，且 gen:api 再生成时不可改动 gen 文件
+  fetch: cachedFetch as typeof fetch,
   headers: {
     Accept: 'application/json, text/plain, */*',
     Referer: 'https://lanhuapp.com/web/',

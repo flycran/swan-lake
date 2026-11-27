@@ -1,5 +1,8 @@
 import QuickLRU from 'quick-lru';
 
+/** fetch 的调用签名；bun 类型下的 typeof fetch 额外要求静态 preconnect，这里只约束调用形态 */
+type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
 export const DEFAULT_CACHE_TTL_MS = 10 * 60_000;
 export const DEFAULT_CACHE_MAX_ENTRIES = 200;
 /** 不缓存过大的响应，避免设计大 JSON 撑爆内存 */
@@ -12,7 +15,7 @@ export interface CachedFetchOptions {
   /** 参与缓存 key 的请求头，用于隔离不同账号 */
   varyHeaders?: readonly string[];
   /** 自定义底层 fetch，便于测试或替换实现 */
-  fetch?: typeof fetch;
+  fetch?: FetchLike;
 }
 
 interface CachedResponse {
@@ -25,7 +28,7 @@ interface CachedResponse {
 /**
  * 在 fetch 层缓存 GET 响应。
  */
-export function createCachedFetch(options: CachedFetchOptions = {}): typeof fetch {
+export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
   const doFetch = options.fetch ?? globalThis.fetch;
   const cache = new QuickLRU<string, CachedResponse>({
     maxSize: options.maxEntries ?? DEFAULT_CACHE_MAX_ENTRIES,
