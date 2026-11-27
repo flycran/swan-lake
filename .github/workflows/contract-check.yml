@@ -1,5 +1,6 @@
 name: contract-check
-# 上游漂移探测：蓝湖 API 响应结构 / 蓝湖前端转换语义，二者都不是本仓库的代码问题
+# 上游漂移探测：蓝湖 API 响应结构 / 蓝湖前端转换语义
+# 由于依赖第三方实现，这些检测不随CI执行，而是固定一段时间执行一次
 on:
   schedule:
     # 每日一次，避开整点高峰
@@ -20,8 +21,7 @@ jobs:
           CONTRACT_CHECK_PROJECT_ID: ${{ secrets.CONTRACT_CHECK_PROJECT_ID }}
 
   converter-drift:
-    # 重新拉取蓝湖前端 bundle、重建黑盒转换器，与自研实现逐值对拍。
-    # 失败含义：蓝湖改了转换语义（不是本仓库代码错），需要按新黑盒重新移植。
+    # 拉取蓝湖前端 bundle、重建黑盒转换器，与自研实现逐值对拍。
     # 覆盖 d2c-figma / d2c-master 链路（清单见 scripts/reverse/fixtures.json）。
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -31,9 +31,5 @@ jobs:
         with:
           bun-version: 1.4.2
       - run: bun install --frozen-lockfile
-      - name: 发现并下载蓝湖 chunk → webcrack 拆包 → 组装黑盒
-        run: bun run reverse:build-golden --force
-      - name: 按清单同步样本 → 用黑盒生成期望输出
-        run: bun run reverse:generate-expected
-      - name: 与自研转换器逐值对拍
-        run: bun run reverse:diff --impl src/lanhu/design-convert.ts:convertDesignSource
+      - name: 自动构建黑盒与自研转换器逐值对拍
+        run: bun run reverse:diff

@@ -23,9 +23,8 @@
     "gen:api": "bun run scripts/gen-api.ts",
     "check:api-contract": "bun run scripts/api-contract/check-contract.ts",
     "compare:design": "bun run scripts/design-compare/run.ts",
-    "reverse:build-golden": "bun run scripts/reverse/build-golden.ts",
+    "reverse:prepare": "bun run scripts/reverse/prepare.ts",
     "reverse:diff": "bun run scripts/reverse/diff.ts",
-    "reverse:generate-expected": "bun run scripts/reverse/generate-expected.ts",
     "preview": "bun run --watch src/lanhu/engine/preview/index.ts"
   },
   "dependencies": {
@@ -42,6 +41,7 @@
     "@hey-api/openapi-ts": "^0.99.0",
     "@types/bun": "^1.4.5",
     "cac": "^7.1.1",
+    "oxc-parser": "^0.160.0",
     "playwright": "^1.65.1",
     "typescript": "6",
     "vitest": "^5.1.1"

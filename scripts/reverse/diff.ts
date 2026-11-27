@@ -1,67 +1,39 @@
-// 差分验证：对每个 fixture，运行被测实现并与黑盒期望输出 deep-equal。
+// 差分验证：以蓝湖黑盒官方转换器的现跑输出为基准，与自研转换器逐值对拍。
 //
 // 用法：
-//   bun run scripts/reverse/diff.ts --impl <实现模块路径>:<导出名>
-// 示例：
-//   bun run scripts/reverse/diff.ts --impl src/lanhu/design-convert.ts:convertDesignSource
-//   bun run scripts/reverse/diff.ts --impl golden     # 黑盒自指对拍（验证管道本身）
+//   bun run reverse:diff
 //
-// 实现模块需导出与蓝湖调用一致的签名：convert(doc, kind, options) → 内部模型。
-// fixtures 按清单（fixtures.json）驱动，每条目指定 kind。
-import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+// 黑盒自动就绪：Wakaru 产物缺失时自动构建（发现/下载 chunk → 解包 → 定位转换器），
+// 经 bun plugin 兼容层直接加载原始产物。基准不落盘：黑盒是纯函数，现跑现拍。
+// 样本按清单（fixtures.json）驱动，每条目指定 kind 与仓库内样本路径。
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { cac } from 'cac';
 import {
+  convertDesignSource,
+  type ConvertOptions,
+  type DesignSourceKind,
+} from '../../src/lanhu/design-convert';
+import {
   deepDiff,
-  EXPECTED_DIR,
-  FIXTURES_DIR,
-  loadGoldenConverter,
+  ensureBlackbox,
+  loadConverter,
   normalizeJSON,
   ROOT,
 } from './lib';
 
-type Convert = (doc: unknown, kind: string, options?: unknown) => unknown;
-
-interface FixtureEntry {
-  name: string;
-  path: string;
-  kind: string;
-}
-
 const cli = cac('reverse:diff');
-cli
-  .option('--impl <spec>', '被测实现 <模块路径>:<导出名>；golden = 黑盒自指对拍（验证管道本身）')
-  .help();
+cli.help();
 // cac 输出 help 后不会自动退出，直接执行的脚本需自行终止
-const { help, impl } = cli.parse().options;
-if (help) process.exit(0);
-const implArg = impl as string | undefined;
-if (!implArg) {
-  console.error('缺少 --impl <模块路径>:<导出名>');
-  process.exit(1);
-}
+if (cli.parse().options.help) process.exit(0);
 
-// 解析实现：golden = 黑盒自指；否则 import 用户模块
-let convert: Convert;
-if (implArg === 'golden') {
-  convert = loadGoldenConverter() as Convert;
-} else {
-  const [modPath = '', exportName = 'convert'] = implArg.split(':');
-  const abs = resolve(modPath);
-  const mod = (await import(abs)) as Record<string, unknown>;
-  const fn = mod[exportName];
-  if (typeof fn !== 'function') {
-    console.error(`模块 ${abs} 未导出函数 ${exportName}`);
-    process.exit(1);
-  }
-  convert = fn as Convert;
-}
-
-const OPTIONS = { expandD2cSliceChildren: false };
+const converterPath = await ensureBlackbox();
+const convertGolden = await loadConverter(converterPath);
+const OPTIONS: ConvertOptions = { expandD2cSliceChildren: false };
 
 const entries = JSON.parse(
-  readFileSync(join(ROOT, 'scripts/reverse/fixtures.json'), 'utf8'),
-) as FixtureEntry[];
+  readFileSync(resolve(ROOT, 'scripts/reverse/fixtures.json'), 'utf8'),
+) as Array<{ name: string; path: string; kind: DesignSourceKind }>;
 if (entries.length === 0) {
   console.error('fixtures.json 清单为空');
   process.exit(1);
@@ -69,27 +41,25 @@ if (entries.length === 0) {
 
 let failed = 0;
 for (const entry of entries) {
-  const expectedPath = join(EXPECTED_DIR, `${entry.name}.json`);
-  if (!existsSync(expectedPath)) {
-    console.log(`SKIP  ${entry.name}: 无期望输出（先跑 generate-expected）`);
-    continue;
-  }
-  const fixturePath = join(FIXTURES_DIR, `${entry.name}.json`);
-  if (!existsSync(fixturePath)) {
-    console.log(`SKIP  ${entry.name}: 无样本（先跑 generate-expected）`);
-    continue;
-  }
-  const doc = JSON.parse(readFileSync(fixturePath, 'utf8'));
-  const expected = JSON.parse(readFileSync(expectedPath, 'utf8'));
-  let actual: unknown;
-  try {
-    actual = normalizeJSON(convert(doc, entry.kind, OPTIONS));
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    console.log(`FAIL  ${entry.name}: 实现抛错 — ${msg}`);
-    failed++;
-    continue;
-  }
+  const doc = JSON.parse(readFileSync(resolve(ROOT, entry.path), 'utf8'));
+
+  const run = (convert: typeof convertGolden, label: string): unknown => {
+    try {
+      return normalizeJSON(convert(doc, entry.kind, OPTIONS));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.log(`FAIL  ${entry.name}: ${label}抛错 — ${msg}`);
+      failed++;
+      return undefined;
+    }
+  };
+
+  // 黑盒基准现跑现拍；黑盒抛错说明管道/黑盒损坏（而非自研实现问题）
+  const expected = run(convertGolden, '黑盒');
+  if (expected === undefined) continue;
+  const actual = run(convertDesignSource, '自研实现');
+  if (actual === undefined) continue;
+
   const diffs = deepDiff(expected, actual);
   if (diffs.length === 0) {
     console.log(`PASS  ${entry.name}`);

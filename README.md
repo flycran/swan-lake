@@ -27,6 +27,8 @@
 
 ## 开发
 
+> 项目依赖`Bun`运行时，纯`NodeJs`无法正常开发
+
 ```bash
 bun install
 
