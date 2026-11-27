@@ -20,6 +20,11 @@
 }
 ```
 
+## 验证样本
+
+- `demo.fig` — 项目验证用的设计图案例：可导入 Figma，再用 Figma 插件推送蓝湖。
+- `mocks/` — 测试与差分验证用的样本（设计源 JSON、API 响应样本）。
+
 ## 开发
 
 ```bash
@@ -32,3 +37,8 @@ bun run typecheck  # 类型检查
 bun run check      # biome lint + format 检查
 bun run format     # biome 格式化
 ```
+
+深入文档：
+
+- 蓝湖前端逆向差分流水线：`docs/reverse-runbook.md`
+- 标注文本对比脚本：`scripts/design-compare/README.md`
