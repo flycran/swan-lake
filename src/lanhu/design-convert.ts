@@ -175,6 +175,12 @@ interface SourceLayer {
   image?: { imageUrl?: string; svgUrl?: string };
   hasExportImage?: boolean;
   layers?: SourceLayer[];
+  /** auto-layout 子项间距与内边距 */
+  itemSpacing?: number;
+  paddingLeft?: number;
+  paddingTop?: number;
+  paddingRight?: number;
+  paddingBottom?: number;
 }
 
 interface SourceArtboard extends SourceLayer {
@@ -263,6 +269,21 @@ const SLICE_CAPABLE_TYPES = ['bitmap', 'frame', 'layer-group'];
 const SLICE_AWARE_KINDS = ['d2c-figma', 'd2c-master'];
 
 const CORNER_SLOTS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'];
+
+/** auto-layout 间距字段：源侧存在即原样透传 */
+const LAYOUT_SPACING_FIELDS = [
+  'itemSpacing',
+  'paddingLeft',
+  'paddingTop',
+  'paddingRight',
+  'paddingBottom',
+] as const;
+
+/** MasterGo 链路把根画板固定为该 id，子层据此挂载 */
+const MASTER_ROOT_ARTBOARD_ID = 'master-root-artboard';
+
+/** MasterGo 层缺失 id 时的生成序号 */
+let masterLayerIdSeq = 0;
 
 type Rec = Record<string, unknown>;
 type SpacingValue = { value?: number; unit?: string } | undefined;
@@ -623,6 +644,13 @@ function applyGeometry(node: SketchNodeInfo, layer: SourceLayer, kind: DesignSou
   if (radius) node.radius = radius;
 }
 
+/** auto-layout 间距与内边距 */
+function applyLayoutSpacing(node: SketchNodeInfo, source: SourceLayer): void {
+  for (const field of LAYOUT_SPACING_FIELDS) {
+    if (source[field] !== undefined) node[field] = source[field];
+  }
+}
+
 /** 层上所有样式：填充、边框、阴影、模糊 */
 function applyStyle(node: SketchNodeInfo, layer: SourceLayer): void {
   const style = layer.style;
@@ -719,8 +747,10 @@ function convertLayer(
   // parentID 指向最近的存活祖先：纯分组节点提升后其原节点不在 info 中，
   // 子层若引用它会失去挂载点（该语义即 HTML 渲染所需的视觉父）
   node.parentID = emitParentId;
-  // id 全量写出：parentID 的挂载索引依赖它（黑盒只在组件节点上写 id，其余为补全）
-  node.id = layer.id;
+  // id 全量写出：parentID 的挂载索引依赖它（黑盒只在组件节点上写 id，其余为补全）；
+  // MasterGo 缺失源 id 时按黑盒规则生成
+  node.id = kind === 'd2c-master' ? layer.id || `mg-layer-${++masterLayerIdSeq}` : layer.id;
+  applyLayoutSpacing(node, layer);
   if (insideSlice) node.insideD2cSlice = true;
   if (parent) node.ownParentID = (parent as unknown as { web_id?: number }).web_id;
 
@@ -768,7 +798,7 @@ function convertLayer(
       ? { ...node.componentData, type: 'parent', id: layer.id as string }
       : null;
     // 本层未输出（纯分组）时，子层的存活祖先是本层的存活祖先
-    const childEmitParentId = emitted && layer.id ? (layer.id as string) : emitParentId;
+    const childEmitParentId = emitted && node.id ? node.id : emitParentId;
     for (const child of children) {
       convertLayer(
         doc,
@@ -846,7 +876,7 @@ export function convertDesignSource(
 
   const artboardNode: SketchNodeInfo = {
     parentID: null,
-    id: artboard.id,
+    id: kind === 'd2c-master' ? MASTER_ROOT_ARTBOARD_ID : artboard.id,
     height: artboard.frame?.height,
     position_y: artboard.frame?.top,
     width: artboard.frame?.width,
@@ -858,6 +888,7 @@ export function convertDesignSource(
     realFrame: artboard.realFrame,
     type: mapLayerType(artboard.type),
   };
+  applyLayoutSpacing(artboardNode, artboard);
   applyNodeVars(artboard, artboardNode);
 
   // 画板自身的样式只在 style.isEnabled 时生效（与层节点的处理不同）
@@ -882,7 +913,16 @@ export function convertDesignSource(
 
   for (const layer of artboard.layers ?? []) {
     // 画板的直接子层的存活祖先即画板
-    convertLayer(doc, layer, kind, null, artboard, false, expandSliceChildren, artboard.id ?? null);
+    convertLayer(
+      doc,
+      layer,
+      kind,
+      null,
+      artboard,
+      false,
+      expandSliceChildren,
+      artboardNode.id ?? null,
+    );
   }
   return doc;
 }

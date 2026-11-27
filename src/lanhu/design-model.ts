@@ -195,6 +195,12 @@ export interface SketchNodeInfo {
   font?: SketchFont;
   /** 矢量几何（蓝湖标注不消费该字段，预览需要它以 svg 形状还原） */
   paths?: SketchPath[];
+  /** auto-layout 子项间距与内边距，源侧存在即透传 */
+  itemSpacing?: number;
+  paddingLeft?: number;
+  paddingTop?: number;
+  paddingRight?: number;
+  paddingBottom?: number;
   id?: string;
   componentData?: SketchComponentData;
   /**
