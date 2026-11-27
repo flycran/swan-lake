@@ -1,23 +1,17 @@
 // 蓝湖前端逆向流水线公共库：chunk 发现/按需下载、Wakaru 解包、bun plugin 兼容层、差分比较。
 // 逆向产物一律落在 .reverse/wakaru/<target>/（gitignore，不入库）。
 import { spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync, Visitor } from 'oxc-parser';
-import {
-  type ConvertOptions,
-  type DesignSourceKind,
-} from '../../src/lanhu/design-convert';
+import { type ConvertOptions, type DesignSourceKind } from '../../src/lanhu/design-convert';
 
-type Convert = (doc: { meta: unknown }, kind: DesignSourceKind, options?: ConvertOptions) => unknown;
+type Convert = (
+  doc: { meta: unknown },
+  kind: DesignSourceKind,
+  options?: ConvertOptions,
+) => unknown;
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const REVERSE_DIR = join(ROOT, '.reverse');
@@ -120,8 +114,7 @@ export async function ensureChunks(
     chunks = CHUNKS;
   }
   for (const key of TARGET_CHUNK_KEYS[target]) {
-    const file =
-      chunks[key] ?? Object.entries(chunks).find(([k]) => k.startsWith(`${key}.`))?.[1];
+    const file = chunks[key] ?? Object.entries(chunks).find(([k]) => k.startsWith(`${key}.`))?.[1];
     if (!file) throw new Error(`chunk 名单中未找到 ${key}`);
     const dest = join(BUNDLE_DIR, file);
     if (!existsSync(dest)) {
@@ -139,9 +132,7 @@ export async function ensureUnpacked(target: ReverseTarget = 'd2c', force = fals
   if (!force && unpacked) return;
   const chunks = await ensureChunks(target, force);
   const inputs = Object.entries(chunks)
-    .filter(([key]) =>
-      TARGET_CHUNK_KEYS[target].some((k) => key === k || key.startsWith(`${k}.`)),
-    )
+    .filter(([key]) => TARGET_CHUNK_KEYS[target].some((k) => key === k || key.startsWith(`${k}.`)))
     .map(([, file]) => join(BUNDLE_DIR, file));
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
@@ -157,7 +148,9 @@ export async function ensureUnpacked(target: ReverseTarget = 'd2c', force = fals
     throw new Error(`Wakaru 解包失败（无产物，exit=${res.status}）`);
   }
   if (res.status !== 0) {
-    console.warn(`[wakaru] 解包存在报错（exit=${res.status}），但已产出 ${produced.length} 个模块，继续`);
+    console.warn(
+      `[wakaru] 解包存在报错（exit=${res.status}），但已产出 ${produced.length} 个模块，继续`,
+    );
   }
 }
 
