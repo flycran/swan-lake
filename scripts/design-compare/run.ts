@@ -1,6 +1,10 @@
 /**
  * 本地标注文本对比：在登录后的蓝湖标注页逐个点击图层，读取右侧面板的
- * 「位置 / 大小 / 代码」文本，与引擎输出逐行文本对比。
+ * 「位置 / 大小 / 代码」文本，与引擎虚拟 DOM 的输出逐行文本对比。
+ *
+ * 引擎侧只读虚拟 DOM 元素的公开面：位置由 layout 沿父链累加回画板全局坐标
+ * （官方「位置」即画板全局坐标），代码取 getAttribute('style') 的声明文本。
+ * 官方代码块只有元素级一份，富文本各段的样式不参与比较。
  *
  * 只做文本对比，不解析 CSS、不归一化颜色：格式差异一律视为引擎待对齐项。
  * 官方数据只能从登录页读取，因此不接入 CI，按需本地执行。
@@ -8,33 +12,46 @@
  * 用法：
  *   bun run compare:design --headed         # 首次：在打开的浏览器里登录
  *   bun run compare:design                  # 已有登录态：无头执行
+ *   bun run compare:design --source <设计源> --kind <源类型> --official <official.json>   # 离线回放
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cac } from 'cac';
 import { type BrowserContext, chromium, type Page } from 'playwright';
 import { getDesignImageInfo } from '../../src/api';
-import { convertDesignSource, type DesignSourceKind } from '../../src/lanhu/design-convert';
-import { fetchDesignSource } from '../../src/lanhu/design-fetch';
 import {
-  buildLayerTree,
-  flattenLayerTree,
-  type SketchLayerNode,
-} from '../../src/lanhu/design-tree';
-import { convertNodeStyle } from '../../src/lanhu/sketch-style';
+  convertDesignSource,
+  type DesignSourceKind,
+  resolveSourceKind,
+} from '../../src/lanhu/design-convert';
+import { fetchDesignSource } from '../../src/lanhu/design-fetch';
+import { buildLayerTree } from '../../src/lanhu/design-tree';
+import { buildVirtualDOM, type LanhuElement } from '../../src/lanhu/engine/vdom';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
 const DEFAULT_STATE = join(ROOT, '.playwright-mcp/design-compare-state.json');
 const DEFAULT_PROFILE = join(ROOT, '.playwright-mcp/design-compare-profile');
 const DEFAULT_OUT = join(ROOT, '.playwright-mcp/design-compare');
 
+/** --kind 的合法取值 */
+const DESIGN_SOURCE_KINDS: readonly DesignSourceKind[] = [
+  'd2c-figma',
+  'd2c-master',
+  'd2c-ps',
+  'd2c-ps-uxp',
+  'd2c-xd',
+];
+
 interface Options {
-  projectId: string;
-  imageId: string;
+  projectId?: string;
+  imageId?: string;
+  source?: string;
+  kind?: DesignSourceKind;
+  /** 已录制的 official.json；传入则跳过浏览器采集 */
+  official?: string;
   statePath: string;
   outDir: string;
   headed: boolean;
-  source?: string;
 }
 
 function parseOptions(): Options {
@@ -42,56 +59,70 @@ function parseOptions(): Options {
   cli
     .option('--project <id>', '项目 id，默认 env CONTRACT_CHECK_PROJECT_ID')
     .option('--image <id>', '画板 id，默认 env CONTRACT_CHECK_IMAGE_ID')
+    .option('--source <path>', '本地设计源 JSON，跳过接口拉取（须配合 --kind）')
+    .option('--kind <kind>', '源类型：d2c-figma / d2c-master / d2c-ps / d2c-ps-uxp / d2c-xd')
+    .option('--official <path>', '回放已录制的 official.json，跳过浏览器采集')
     .option('--state <path>', 'playwright 登录态存储路径')
     .option('--out <dir>', '对比结果输出目录')
     .option('--headed', '有头模式执行（可观察浏览器）')
-    .option('--source <path>', '本地设计源 JSON，跳过接口拉取')
     .help();
   const opts = cli.parse().options;
   if (opts.help) process.exit(0);
 
-  const projectId = (opts.project as string | undefined) ?? process.env.CONTRACT_CHECK_PROJECT_ID;
-  const imageId = (opts.image as string | undefined) ?? process.env.CONTRACT_CHECK_IMAGE_ID;
-  if (!projectId || !imageId) {
-    throw new Error('缺少 --project / --image（或 env CONTRACT_CHECK_PROJECT_ID / CONTRACT_CHECK_IMAGE_ID）');
+  const source = opts.source as string | undefined;
+  const kind = opts.kind as DesignSourceKind | undefined;
+  // 本地文件没有 json_url 可供分流，Figma 与 MasterGo 链路的转换结果并不相同
+  if (source && !kind) throw new Error('使用 --source 时必须用 --kind 指定源类型');
+  if (kind && !DESIGN_SOURCE_KINDS.includes(kind)) {
+    throw new Error(`--kind 取值须为以下之一：${DESIGN_SOURCE_KINDS.join(' / ')}`);
   }
   return {
-    projectId,
-    imageId,
+    projectId: (opts.project as string | undefined) ?? process.env.CONTRACT_CHECK_PROJECT_ID,
+    imageId: (opts.image as string | undefined) ?? process.env.CONTRACT_CHECK_IMAGE_ID,
+    source,
+    kind,
+    official: opts.official as string | undefined,
     statePath: (opts.state as string | undefined) ?? DEFAULT_STATE,
     outDir: (opts.out as string | undefined) ?? DEFAULT_OUT,
     headed: opts.headed === true,
-    source: opts.source as string | undefined,
   };
 }
 
-async function loadDesignDocument(options: Options): Promise<unknown> {
-  if (options.source) return JSON.parse(readFileSync(options.source, 'utf8'));
+/** 联网拉取设计源、打开标注页都依赖项目与画板 id */
+function requireTarget(options: Options): { projectId: string; imageId: string } {
+  if (!options.projectId || !options.imageId) {
+    throw new Error(
+      '缺少 --project / --image（或 env CONTRACT_CHECK_PROJECT_ID / CONTRACT_CHECK_IMAGE_ID）；' +
+        '完全离线需同时给出 --source、--kind 与 --official',
+    );
+  }
+  return { projectId: options.projectId, imageId: options.imageId };
+}
+
+/** 读取设计源并确定源类型：在线按 json_url 分流（与蓝湖前端一致），本地须显式指定 */
+async function loadDesignDocument(options: Options): Promise<{
+  doc: unknown;
+  kind: DesignSourceKind;
+}> {
+  if (options.source) {
+    if (!options.kind) throw new Error('使用 --source 时必须用 --kind 指定源类型');
+    return { doc: JSON.parse(readFileSync(options.source, 'utf8')), kind: options.kind };
+  }
+  const { projectId, imageId } = requireTarget(options);
   const response = await getDesignImageInfo({
-    query: { project_id: options.projectId, image_id: options.imageId },
+    query: { project_id: projectId, image_id: imageId },
   });
   if (response.error) throw new Error(`拉取设计图信息失败：${String(response.error)}`);
   const version = response.data?.result?.versions?.[0];
   if (!version?.json_url) throw new Error('设计图信息缺少 versions[0].json_url');
+  const kind = resolveSourceKind(version.json_url);
+  if (!kind) throw new Error('该设计源为 Sketch 上传链路（文档本身即内部模型），不在对比范围内');
   const source = await fetchDesignSource(version.json_url);
   if (source.error) throw new Error(`拉取设计源 JSON 失败：${String(source.error)}`);
   // 该直链以 text/plain 返回，SDK 不会自动解析
-  return typeof source.data === 'string' ? JSON.parse(source.data) : source.data;
-}
-
-function resolveKind(host: string | undefined): DesignSourceKind | undefined {
-  switch (host) {
-    case 'figma':
-      return 'd2c-figma';
-    case 'mastergo':
-      return 'd2c-master';
-    case 'ps':
-      return 'd2c-ps';
-    case 'xd':
-      return 'd2c-xd';
-    default:
-      return undefined;
-  }
+  const doc = typeof source.data === 'string' ? JSON.parse(source.data) : source.data;
+  console.log(`[compare] 源类型 ${kind}（按 json_url 分流）`);
+  return { doc, kind };
 }
 
 interface OfficialRecord {
@@ -232,13 +263,36 @@ async function collectOfficial(page: Page, timeoutMs: number): Promise<OfficialR
 }
 
 const round2 = (value: number): string => String(Math.round(value * 100) / 100);
-const formatPx = (value: number | undefined): string => `${round2(value ?? 0)}px`;
+const formatPx = (value: number): string => `${round2(value)}px`;
 
-function engineCode(node: SketchLayerNode): string[] {
-  const { style, textRuns } = convertNodeStyle(node);
-  return [style, ...textRuns].flatMap((block) =>
-    Object.entries(block).map(([key, value]) => `${key}: ${value};`),
-  );
+/** vdom 解算的相对偏移沿父链累加回画板全局坐标 */
+function globalOffset(el: LanhuElement, root: LanhuElement): { left: number; top: number } {
+  let left = 0;
+  let top = 0;
+  for (
+    let cur: LanhuElement | null = el;
+    cur && cur !== root;
+    cur = cur.parentElement as LanhuElement | null
+  ) {
+    const layout = cur.layout;
+    if (layout.position === 'absolute') {
+      left += layout.left;
+      top += layout.top;
+    }
+  }
+  return { left, top };
+}
+
+/** 声明之间的分隔：分号后紧跟 `属性名:`；值内的分号（如 data URI）不切 */
+const DECLARATION_SEPARATOR = /;\s*(?=[a-z-]+\s*:)/;
+
+/** 元素的声明文本行。官方代码块不含定位，position / transform 由「位置」对比覆盖 */
+function engineCode(el: LanhuElement): string[] {
+  return (el.getAttribute('style') ?? '')
+    .split(DECLARATION_SEPARATOR)
+    .map((declaration) => declaration.trim().replace(/;$/, '').trim())
+    .filter((declaration) => declaration !== '' && !/^(position|transform):/.test(declaration))
+    .map((declaration) => `${declaration};`);
 }
 
 function splitLines(text: string | null): string[] {
@@ -258,17 +312,19 @@ interface CompareRow {
   error?: string;
 }
 
-function compare(records: OfficialRecord[], nodes: SketchLayerNode[]): CompareRow[] {
+/** 官方图层的 data-id 即图层序号，与虚拟 DOM 的先序一一对应 */
+function compare(records: OfficialRecord[], root: LanhuElement, els: LanhuElement[]): CompareRow[] {
   return records.map((record) => {
-    const node = nodes[record.dataId - 1];
-    const engineName = node?.name ?? null;
-    const enginePosition = node ? `${formatPx(node.left)} ${formatPx(node.top)}` : '';
-    const engineSize = node ? `${formatPx(node.width)} ${formatPx(node.height)}` : '';
+    const el = els[record.dataId - 1];
+    const engineName = el?.data?.name ?? null;
+    const offset = el ? globalOffset(el, root) : null;
+    const enginePosition = offset ? `${formatPx(offset.left)} ${formatPx(offset.top)}` : '';
+    const engineSize = el ? `${el.style.width} ${el.style.height}` : '';
     const officialPosition = record.position?.join(' ') ?? null;
     const officialSize = record.size?.join(' ') ?? null;
     // 行序不属于语义：两边都按行字符串排序后再拼接比较
     const officialLines = splitLines(record.code).sort();
-    const engineLines = (node ? engineCode(node) : []).sort();
+    const engineLines = (el ? engineCode(el) : []).sort();
     return {
       dataId: record.dataId,
       officialName: record.name,
@@ -282,7 +338,7 @@ function compare(records: OfficialRecord[], nodes: SketchLayerNode[]): CompareRo
       },
       error:
         record.error ??
-        (!node
+        (!el
           ? '未找到对应引擎节点'
           : record.name !== null && engineName !== null && record.name !== engineName
             ? `图层名不一致：官方=${record.name} 引擎=${engineName}`
@@ -367,22 +423,13 @@ async function openBrowser(options: Options): Promise<{
   return { context, page, close: () => context.close() };
 }
 
-async function main(): Promise<void> {
-  const options = parseOptions();
-  mkdirSync(options.outDir, { recursive: true });
-
-  const doc = await loadDesignDocument(options);
-  const host = (doc as { meta?: { host?: { name?: string } } }).meta?.host?.name;
-  const nodes = flattenLayerTree(
-    buildLayerTree(convertDesignSource(doc as { meta: unknown }, resolveKind(host))),
-  );
-  const designName = options.source ?? options.imageId;
-  console.log(`[compare] 引擎节点 ${nodes.length}`);
-
+/** 打开标注页逐图层采集官方文本；首次登录时保存登录态 */
+async function collectFromBrowser(options: Options): Promise<OfficialRecord[]> {
+  const { projectId, imageId } = requireTarget(options);
   const query = new URLSearchParams({
-    pid: options.projectId,
-    project_id: options.projectId,
-    image_id: options.imageId,
+    pid: projectId,
+    project_id: projectId,
+    image_id: imageId,
     fromEditor: 'true',
     type: 'image',
   });
@@ -396,24 +443,51 @@ async function main(): Promise<void> {
     }
     const records = await collectOfficial(page, 180_000);
     console.log(`[compare] 已点击 ${records.length} 个图层`);
-
     if (!existsSync(options.statePath)) {
       await context.storageState({ path: options.statePath });
       console.log(`[compare] 登录态已保存：${options.statePath}`);
     }
-
-    const rows = compare(records, nodes);
-    const failed = rows.filter(rowFails);
-    writeFileSync(join(options.outDir, 'official.json'), `${JSON.stringify(records, null, 2)}\n`);
-    writeFileSync(join(options.outDir, 'report.json'), `${JSON.stringify(rows, null, 2)}\n`);
-    writeFileSync(join(options.outDir, 'report.md'), `${renderReport(rows, designName)}\n`);
-    console.log(
-      `[compare] ${rows.length} 个图层，${failed.length} 个存在差异；报告 ${options.outDir}/report.md`,
-    );
-    if (failed.length > 0) process.exitCode = 1;
+    return records;
   } finally {
     await close();
   }
+}
+
+async function main(): Promise<void> {
+  const options = parseOptions();
+  mkdirSync(options.outDir, { recursive: true });
+
+  const { doc, kind } = await loadDesignDocument(options);
+  const root = buildVirtualDOM(buildLayerTree(convertDesignSource(doc as { meta: unknown }, kind)));
+  const els = [root, ...root.querySelectorAll<LanhuElement>('view,text')];
+  console.log(`[compare] 引擎元素 ${els.length}`);
+
+  const records = options.official
+    ? (JSON.parse(readFileSync(options.official, 'utf8')) as OfficialRecord[])
+    : await collectFromBrowser(options);
+  console.log(
+    `[compare] 官方图层 ${records.length}${options.official ? `（回放 ${options.official}）` : ''}`,
+  );
+  if (records.length !== els.length) {
+    console.warn(`[compare] 引擎元素与官方图层数量不一致，多出的图层将报「未找到对应引擎节点」`);
+  }
+
+  const rows = compare(records, root, els);
+  const failed = rows.filter(rowFails);
+  // 回放不重写录制源
+  if (!options.official) {
+    writeFileSync(join(options.outDir, 'official.json'), `${JSON.stringify(records, null, 2)}\n`);
+  }
+  writeFileSync(join(options.outDir, 'report.json'), `${JSON.stringify(rows, null, 2)}\n`);
+  writeFileSync(join(options.outDir, 'report.md'), `${renderReport(rows, designName(options))}\n`);
+  console.log(
+    `[compare] ${rows.length} 个图层，${failed.length} 个存在差异；报告 ${options.outDir}/report.md`,
+  );
+  if (failed.length > 0) process.exitCode = 1;
+}
+
+function designName(options: Options): string {
+  return options.source ?? options.imageId ?? options.official ?? 'official';
 }
 
 main().catch((error) => {

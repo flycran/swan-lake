@@ -1,6 +1,6 @@
 # 标注文本对比
 
-本地校验脚本：逐个点击蓝湖标注页的图层，读取右侧面板的「位置 / 大小 / 代码」文本，与引擎输出做纯文本对比。
+本地校验脚本：逐个点击蓝湖标注页的图层，读取右侧面板的「位置 / 大小 / 代码」文本，与引擎虚拟 DOM 的输出做纯文本对比。
 
 ## 为什么不能进 CI
 
@@ -15,22 +15,29 @@ bun run compare:design --headed
 # 之后：复用已保存的登录态，无头执行
 bun run compare:design
 
+# 离线回放：复用已录制的官方文本，不开浏览器，也不重写录制源
+bun run compare:design --source <设计源.json> --kind d2c-master --official <official.json>
+
 # 用本地设计源 JSON，跳过接口拉取
-bun run compare:design --source mocks/figma_json.json
+bun run compare:design --source mocks/figma_json.json --kind d2c-figma
 ```
 
 登录态保存在 `.playwright-mcp/design-compare-state.json`（已 gitignore）。
 
 ## 参数
 
-| 参数        | 说明                                                |
-| ----------- | --------------------------------------------------- |
-| `--project` | 项目 id，默认 `CONTRACT_CHECK_PROJECT_ID`           |
-| `--image`   | 画板 id，默认 `CONTRACT_CHECK_IMAGE_ID`             |
-| `--source`  | 本地设计源 JSON；不传则走 `getDesignImageInfo` 接口 |
-| `--state`   | 登录态文件路径                                      |
-| `--out`     | 报告输出目录，默认 `.playwright-mcp/design-compare` |
-| `--headed`  | 有头运行（首次登录用）                              |
+| 参数         | 说明                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| `--project`  | 项目 id，默认 `CONTRACT_CHECK_PROJECT_ID`                                                  |
+| `--image`    | 画板 id，默认 `CONTRACT_CHECK_IMAGE_ID`                                                    |
+| `--source`   | 本地设计源 JSON；不传则走 `getDesignImageInfo` 接口                                        |
+| `--kind`     | 源类型，`--source` 时必填：`d2c-figma` / `d2c-master` / `d2c-ps` / `d2c-ps-uxp` / `d2c-xd` |
+| `--official` | 已录制的 `official.json`；传入则跳过浏览器采集                                             |
+| `--state`    | 登录态文件路径                                                                             |
+| `--out`      | 报告输出目录，默认 `.playwright-mcp/design-compare`                                        |
+| `--headed`   | 有头运行（首次登录用）                                                                     |
+
+只有同时给出 `--source`、`--kind`、`--official` 时才完全离线；其余情况都需要项目与画板 id。
 
 浏览器默认使用 Playwright 自带 Chromium；首次如提示缺少浏览器，执行 `bunx playwright install chromium`。
 需要指定其它浏览器时设置 `CHROME_PATH`。
@@ -43,9 +50,21 @@ bun run compare:design --source mocks/figma_json.json
 3. 点击后读取右侧标注抽屉的：
    - 位置、大小（面板显示文本）
    - 代码块（`.code_box` 的 `innerText`）
-4. 引擎侧用 `convertNodeStyle` 生成 `key: value;` 文本；两边都按行排序后再拼接比较，
-   避免行序差异干扰判断。
-5. 只做文本对比，不解析 CSS、不归一化颜色；任何字面差异都视为引擎待对齐项。
+4. 引擎侧把设计源经 `convertDesignSource → buildLayerTree → buildVirtualDOM` 建成虚拟 DOM，
+   按先序与官方图层一一对应，只读元素的公开面：
+   - 位置：`layout` 沿父链累加回画板全局坐标（官方「位置」即画板全局坐标）
+   - 大小：`style` 的 `width` / `height`
+   - 代码：`getAttribute('style')` 按声明拆行，剔除 `position` / `transform`（官方代码块不输出定位）
+5. 两边都按行排序后再拼接比较，避免行序差异干扰判断。
+6. 只做文本对比，不解析 CSS、不归一化颜色；任何字面差异都视为引擎待对齐项。
+
+## 源类型分流
+
+在线拉取时按 `json_url` 文件名分流（`resolveSourceKind`，与蓝湖前端一致）。本地设计源没有 `json_url`，
+必须用 `--kind` 显式指定：Figma 与 MasterGo 链路的转换结果并不相同（例如字重输出 `bold` 还是 `700`），
+分错会把引擎正常的输出报成差异。
+
+富文本节点在官方只有一个元素级代码块，各段的样式只是面板里的信息条目，不参与代码对比。
 
 ## 前提
 
@@ -54,7 +73,7 @@ bun run compare:design --source mocks/figma_json.json
 
 ## 输出
 
-- `official.json`：官方逐图层原始文本
+- `official.json`：官方逐图层原始文本（回放时不重写）
 - `report.json`：逐图层对比结果
 - `report.md`：人读报告（只列有差异的图层）
 
