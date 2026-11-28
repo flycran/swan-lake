@@ -14,6 +14,7 @@ import type {
   SketchNodeInfo,
   SketchTextStyle,
 } from '../design/model';
+import { tokenDeclarations } from './tokens';
 
 export interface NodeStyleResult {
   /** CSS 属性字典；值为拼接后的字符串（数值带单位）或数字（opacity） */
@@ -424,5 +425,14 @@ export function convertNodeStyle(
     Object.assign(style, convertTextExtras(node, ctx));
     result.textRuns = convertTextRuns(node.font, ctx);
   }
+
+  // token 以 CSS 自定义属性旁支输出，不改动上面的样式声明
+  Object.assign(
+    style,
+    tokenDeclarations(node, {
+      length: (value) => `${ctx.model(value)}${ctx.dem}`,
+      color: colorFormat,
+    }),
+  );
   return result;
 }
