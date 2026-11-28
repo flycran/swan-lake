@@ -1,19 +1,8 @@
 /**
- * 虚拟 DOM 层：归一化层树（`SketchLayerNode`）→ linkedom 虚拟 HTML。
+ * 虚拟 DOM 层：层树 → linkedom 虚拟 HTML。
  *
- * linkedom 的 customElements registry 是 per-document 的，且同一个类不允许注册到
- * 第二个 registry，因此引擎文档为模块级惰性单例；每棵虚拟树都在该文档下构建，
- * 以游离元素返回（linkedom 对游离子树的 querySelectorAll 可正常工作）。
- *
- * 标签映射：text 层 → `<text>`，其余块层一律 → `<view>`。富文本不拆段：整段文本落在
- * 同一个元素上，元素样式取首段字体属性（与蓝湖标注一致）。
- *
- * 坐标解算：层节点的 left/top 是画板全局坐标，构建时沿父链解算成相对父级的偏移，
- * 以 `layout` 暴露给样式与渲染共用（根画板作为 relative 包含块）。
- *
- * 样式懒计算：构建时不写 style 属性，首次经 `style` 或 `getAttribute('style')` 访问时
- * 才调 convertNodeStyle 并落盘为 style 属性，之后两者都是 linkedom 原生行为（`style`
- * 即该属性的反射）。层节点数据挂 WeakMap，不进 DOM，未访问过样式的树序列化输出干净。
+ * linkedom 的 customElements registry 是 per-document 的，且同一个类不能注册到第二个
+ * registry，因此每个画板构建时创建独立 document 并现场定义元素类。
  */
 import { parseHTML } from 'linkedom';
 import type { SketchNodeInfo } from '../design/model';
@@ -34,10 +23,8 @@ interface Engine {
   layoutMap: WeakMap<Element, NodeLayout>;
 }
 
-let engine: Engine | null = null;
-
-function getEngine(): Engine {
-  if (engine) return engine;
+/** 每个画板独立创建文档与元素类，避免跨画板共享 customElements registry */
+function createEngine(): Engine {
   const { document, customElements, HTMLElement } = parseHTML(
     '<!DOCTYPE html><html><head></head><body></body></html>',
   );
@@ -95,8 +82,7 @@ function getEngine(): Engine {
   customElements.define('view', class ViewElement extends LanhuElement {});
   customElements.define('text', class TextElement extends LanhuElement {});
 
-  engine = { document, dataMap, infoMap, layoutMap };
-  return engine;
+  return { document, dataMap, infoMap, layoutMap };
 }
 
 /** 剥离子树结构，只保留节点自身数据 */
@@ -112,10 +98,11 @@ function tagNameFor(type: string | undefined): string {
 
 /** 父级全局原点；null 表示画板根（作为 relative 包含块） */
 function buildElement(
+  engine: Engine,
   node: SketchLayerNode,
   origin: { left: number; top: number } | null,
 ): LanhuElement {
-  const { document, dataMap, infoMap, layoutMap } = getEngine();
+  const { document, dataMap, infoMap, layoutMap } = engine;
   const el = document.createElement(tagNameFor(node.type));
   if (node.id !== undefined) el.setAttribute('lid', node.id);
   dataMap.set(el, node);
@@ -131,16 +118,20 @@ function buildElement(
           top: (node.top ?? 0) - origin.top,
         },
   );
+  // 富文本不拆段：整段文本落在同一元素，样式取首段字体（与蓝湖标注一致）
   if (node.type === 'text') el.textContent = node.font?.content ?? '';
   const self = { left: node.left ?? 0, top: node.top ?? 0 };
-  for (const child of node.children) el.appendChild(buildElement(child, self));
-  // createHTMLElement 返回基类静态类型；实际实例（customElements.define 注册）已带 data/layout
+  for (const child of node.children) el.appendChild(buildElement(engine, child, self));
+  // createHTMLElement 返回基类静态类型；实际实例（customElements.define 注册）已带 info/layout
   return el as unknown as LanhuElement;
 }
 
-/** 层树 → 虚拟 DOM 树，返回画板根元素（游离于引擎文档之外，可正常 query） */
+/** 层树 → 虚拟 DOM 树，返回画板根元素（其 ownerDocument 即本画板文档） */
 export function buildVirtualDOM(root: SketchLayerNode): LanhuElement {
-  return buildElement(root, null);
+  const engine = createEngine();
+  const el = buildElement(engine, root, null);
+  engine.document.body.appendChild(el);
+  return el;
 }
 
 export interface SerializeOptions {

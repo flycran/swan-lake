@@ -34,8 +34,14 @@ export function runScript(root: LanhuElement, code: string, options: RunOptions 
     (...args: unknown[]) => {
       calls.push({ method, args });
     };
+  const document = root.ownerDocument as Document & { artboardElement?: LanhuElement };
+  // 每个画板有独立 document，该入口只在本画板文档上生效，无需清理
+  Object.defineProperty(document, 'artboardElement', {
+    get: () => root,
+    configurable: true,
+  });
   const sandbox = {
-    document: root.ownerDocument,
+    document,
     root,
     console: {
       log: record('log'),
