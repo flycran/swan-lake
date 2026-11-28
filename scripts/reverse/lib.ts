@@ -1,17 +1,8 @@
-// 蓝湖前端逆向流水线公共库：chunk 发现/按需下载、Wakaru 解包、bun plugin 兼容层、差分比较。
-// 逆向产物一律落在 .reverse/wakaru/<target>/（gitignore，不入库）。
+// 蓝湖前端逆向流水线公共库：chunk 发现/按需下载、Wakaru 解包、差分比较。
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSync, Visitor } from 'oxc-parser';
-import { type ConvertOptions, type DesignSourceKind } from '../../src/lanhu/design-convert';
-
-type Convert = (
-  doc: { meta: unknown },
-  kind: DesignSourceKind,
-  options?: ConvertOptions,
-) => unknown;
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const REVERSE_DIR = join(ROOT, '.reverse');
@@ -29,11 +20,10 @@ export const CDN_BASE = 'https://lhcdn.lanhuapp.com/web/js';
 // Wakaru 解包器固定版本：产物模块命名（module-<原始id>.js）与解包行为依赖其版本
 export const WAKARU_VERSION = '1.17.0';
 
-// 逆向目标。d2c = 转换器模块（供 diff 对拍）；inspect = 标注模块（仅解包，供人工分析）。
-// 两个模块都只做"下载 chunk + Wakaru 解包"，d2c 的可执行入口由兼容层在加载期注入。
+// 解包目标对应的 chunk 集合
 export type ReverseTarget = 'd2c' | 'inspect';
 
-// 各目标需要解包的 chunk（discoverChunks 名单的 key，前缀匹配兜底懒加载 chunk）
+// 各目标需要的 chunk（discoverChunks 名单的 key，前缀匹配兜底懒加载 chunk）
 const TARGET_CHUNK_KEYS: Record<ReverseTarget, string[]> = {
   d2c: ['design-detail', 'vendors', 'common'],
   inspect: ['inspect'],
@@ -154,148 +144,29 @@ export async function ensureUnpacked(target: ReverseTarget = 'd2c', force = fals
   }
 }
 
-// 定位 d2c 转换器模块：Wakaru 产物保留原始模块 id，双特征（"d2c-figma" + "sketchPlugin"）
-// 在全部产物中唯一命中转换器主体（分发模块只有前者特征）
-export function locateConverterModule(dir: string): string {
-  const hits = readdirSync(dir)
-    .filter((f) => /^module-.*\.js$/.test(f))
-    .filter((f) => {
-      const src = readFileSync(join(dir, f), 'utf8');
-      return src.includes('"d2c-figma"') && src.includes('"sketchPlugin"');
-    });
-  if (hits.length !== 1) {
-    throw new Error(`d2c 转换器定位到 ${hits.length} 个模块（预期 1 个）: ${hits.join(', ')}`);
-  }
-  return join(dir, hits[0] as string);
-}
-
-// 确保 d2c 黑盒就绪：产物已解包则复用并定位转换器，否则完整构建（下载 → 解包 → 定位）
-export async function ensureBlackbox(force = false): Promise<string> {
-  const dir = targetDir('d2c');
-  const unpacked = existsSync(dir) && readdirSync(dir).some((f) => /^module-.*\.js$/.test(f));
-  if (force || !unpacked) {
-    await ensureUnpacked('d2c', force);
-    // 轻量 MANIFEST：记录构建时的 chunk 版本，供发版后对比
-    const chunks = await discoverChunks(force).catch(() => CHUNKS);
-    writeFileSync(
-      join(dir, 'MANIFEST.json'),
-      `${JSON.stringify({ generatedAt: new Date().toISOString(), chunks }, null, 2)}\n`,
-    );
-  }
-  return locateConverterModule(dir);
-}
-
-// 快速预判断：无相关关键词的模块无需 AST 分析（多数产物是纯 ESM，零开销直通）
-const COMPAT_CANDIDATE_RE = /\b(?:module|exports|require|import|export)\b/;
-
-interface CompatPlan {
-  /** 真引用 module/exports 标识符 → 需要注入 CJS 变量 */
-  injectCjsVars: boolean;
-  /** 需追加 live-binding 默认导出 */
-  appendDefault: boolean;
-  /** 裸 id require 的字面量位置 → 精确替换 */
-  rewrites: Array<{ start: number; end: number; replacement: string }>;
-}
-
-/**
- * 解析产物模块，判定兼容层要做的动作。返回 null 表示无需处理。
- * 用 oxc-parser（bun 同源）解析：正则无法区分字符串字面量/注释里的假命中，
- * 而错判 "export default" 会导致漏追加默认导出、错改字符串会污染产物。
- * lang 固定 jsx：Wakaru 的反编译规则会把 hostCreateElement 之类还原成 JSX 代码。
- */
-function planCompat(path: string, src: string, moduleFile: Map<string, string>): CompatPlan | null {
-  if (!COMPAT_CANDIDATE_RE.test(src)) return null;
-
-  let result;
-  try {
-    result = parseSync(path, src, { lang: 'jsx', sourceType: 'module' });
-  } catch {
-    return null;
-  }
-  // 解析失败：保守不动（bun 原生行为兜底）
-  if (result.errors.some((e) => e.severity === 'Error')) return null;
-
-  // ESM 判定证据只认 import/export 语句：import.meta 不算（bun 实测仍按 CJS 加载）
-  const isEsm = result.module.staticImports.length > 0 || result.module.staticExports.length > 0;
-  if (!isEsm) return null;
-
-  const hasDefault = result.module.staticExports.some((s) =>
-    s.entries.some((e) => e.exportName.kind === 'Default'),
-  );
-
-  let refsCjsVars = false;
-  const rewrites: CompatPlan['rewrites'] = [];
-  new Visitor({
-    Identifier(node) {
-      if (node.name === 'module' || node.name === 'exports') refsCjsVars = true;
-    },
-    CallExpression(node) {
-      const callee = node.callee;
-      if (callee.type !== 'Identifier' || callee.name !== 'require') return;
-      const arg = node.arguments[0];
-      if (!arg || arg.type !== 'Literal' || typeof arg.value !== 'string') return;
-      const target = moduleFile.get(arg.value);
-      if (!target) return;
-      const rel = relative(dirname(path), target);
-      rewrites.push({
-        start: arg.start,
-        end: arg.end,
-        replacement: JSON.stringify(rel.startsWith('.') ? rel : `./${rel}`),
-      });
-    },
-  }).visit(result.program);
-
-  return {
-    injectCjsVars: refsCjsVars,
-    appendDefault: refsCjsVars && !hasDefault,
-    rewrites,
-  };
-}
-
-// Wakaru 产物兼容层（bun runtime plugin）：产物按原始形态直接加载，加载期注入 CJS 变量。
-// bun 判定规则（实测）：.js 含 import/export 声明 → ESM（require 注入可用，module 不可用）；
-// 无声明 → CJS（module/exports/require 全注入）。混合体 = ESM 判定 + body 引用 module，
-// 注入 module/exports 即修复；默认导出用 live binding 追加（export default 表达式是值快照）。
-export function registerWakaruCompat(dir: string): void {
-  const moduleFile = new Map<string, string>();
-  for (const f of readdirSync(dir)) {
-    const m = /^module-([\w$+]+)\.js$/.exec(f);
-    if (m) moduleFile.set(m[1]!, join(dir, f));
-  }
-
-  Bun.plugin({
-    name: 'wakaru-compat',
-    setup(build) {
-      build.onLoad({ filter: /wakaru[\\/](d2c|inspect)[\\/]module-.*\.js$/ }, (args) => {
-        const src = readFileSync(args.path, 'utf8');
-        const plan = planCompat(args.path, src, moduleFile);
-        if (!plan) return { contents: src, loader: 'js' };
-
-        let out = src;
-        // 裸 id 改写从后往前应用，避免前序替换使后续偏移失效
-        for (const r of plan.rewrites.sort((a, b) => b.start - a.start)) {
-          out = out.slice(0, r.start) + r.replacement + out.slice(r.end);
-        }
-        if (plan.injectCjsVars) {
-          out = `var module = { exports: {} };\nvar exports = module.exports;\n${out}`;
-        }
-        if (plan.appendDefault) {
-          out += `\nlet __cjs_default__;\nexport { __cjs_default__ as default };\n__cjs_default__ = module.exports;\n`;
-        }
-        return { contents: out, loader: 'js' };
-      });
-    },
+// 从 chunk 表解析 target 需要的文件名：先按 key 精确匹配，再按前缀兜底
+function resolveChunkFiles(chunks: Record<string, string>, target: ReverseTarget): string[] {
+  return TARGET_CHUNK_KEYS[target].map((key) => {
+    const file = chunks[key] ?? Object.entries(chunks).find(([k]) => k.startsWith(`${key}.`))?.[1];
+    if (!file) throw new Error(`chunk 名单中未找到 ${key}`);
+    return file;
   });
 }
 
-// 加载 d2c 黑盒转换器入口（须先 ensureBlackbox + registerWakaruCompat）
-export async function loadConverter(converterPath: string): Promise<Convert> {
-  registerWakaruCompat(dirname(converterPath));
-  const mod = (await import(converterPath)) as { c?: unknown };
-  if (typeof mod.c !== 'function') {
-    throw new Error(`黑盒转换器 ${converterPath} 未导出函数 c`);
-  }
-  return mod.c as Convert;
+/**
+ * 确保 d2c 转换器的原始 chunk 就绪：manifest（提供 webpack runtime）+ 模块 chunk。
+ * 差分基准直接在原始 chunk 上精准加载，不依赖 Wakaru 解包产物。
+ */
+export async function ensureConverterChunks(
+  force = false,
+): Promise<{ manifest: string; chunks: string[] }> {
+  const chunks = await ensureChunks('d2c', force);
+  const manifest =
+    chunks.manifest ?? Object.entries(chunks).find(([k]) => k.startsWith('manifest.'))?.[1];
+  if (!manifest) throw new Error('chunk 名单中未找到 manifest');
+  const dest = join(BUNDLE_DIR, manifest);
+  if (!existsSync(dest)) download(`${CDN_BASE}/${manifest}`, dest);
+  return { manifest, chunks: resolveChunkFiles(chunks, 'd2c') };
 }
 
 // —— 差分比较 ——

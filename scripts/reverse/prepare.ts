@@ -1,11 +1,11 @@
-// 逆向蓝湖前端产物：按 target 下载对应 chunk 并用 Wakaru 解包。
+// 逆向蓝湖前端产物：按 target 下载对应 chunk 并用 Wakaru 解包，供阅读源码。
 //
 // 用法：
-//   bun run reverse:prepare                    # d2c（默认）：转换器产物，diff 也会自动就绪
-//   bun run reverse:prepare --target inspect   # inspect 标注模块：解包产物供人工分析
+//   bun run reverse:prepare                    # d2c：转换器模块
+//   bun run reverse:prepare --target inspect   # inspect 标注模块
 //   --force  重新下载/解包（蓝湖发版后用）
 import { cac } from 'cac';
-import { ensureBlackbox, ensureUnpacked, type ReverseTarget } from './lib';
+import { ensureUnpacked, type ReverseTarget } from './lib';
 
 const cli = cac('reverse:prepare');
 cli
@@ -22,11 +22,5 @@ if (t !== 'd2c' && t !== 'inspect') {
   process.exit(1);
 }
 
-if (t === 'inspect') {
-  await ensureUnpacked('inspect', force === true);
-  console.log('[inspect] 产物就绪: .reverse/wakaru/inspect/（人工分析用）');
-} else {
-  const converter = await ensureBlackbox(force === true);
-  console.log(`[d2c] 转换器模块: ${converter}`);
-  console.log('[d2c] 入口 c(doc, kind, options)，经 plugin 兼容层加载');
-}
+await ensureUnpacked(t as ReverseTarget, force === true);
+console.log(`[${t}] 产物就绪: .reverse/wakaru/${t}/`);

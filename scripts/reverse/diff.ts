@@ -1,35 +1,33 @@
-// 差分验证：以蓝湖黑盒官方转换器的现跑输出为基准，与自研转换器逐值对拍。
+// 差分验证：以蓝湖官方转换器为基准，与自研转换器逐值对拍。
 //
 // 用法：
 //   bun run reverse:diff
 //
-// 黑盒自动就绪：Wakaru 产物缺失时自动构建（发现/下载 chunk → 解包 → 定位转换器），
-// 经 bun plugin 兼容层直接加载原始产物。基准不落盘：黑盒是纯函数，现跑现拍。
+// 基准直接在原始 chunk 上精准加载：chunk 缺失时自动发现/下载，不经过 Wakaru 解包。
 // 样本按清单（fixtures.json）驱动，每条目指定 kind 与仓库内样本路径。
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cac } from 'cac';
 import {
-  convertDesignSource,
   type ConvertOptions,
+  convertDesignSource,
   type DesignSourceKind,
 } from '../../src/lanhu/design-convert';
-import {
-  deepDiff,
-  ensureBlackbox,
-  loadConverter,
-  normalizeJSON,
-  ROOT,
-} from './lib';
+import { deepDiff, ensureConverterChunks, normalizeJSON, ROOT } from './lib';
+import { PreciseRuntime, resolveConverter } from './precise/runtime';
 
 const cli = cac('reverse:diff');
 cli.help();
 // cac 输出 help 后不会自动退出，直接执行的脚本需自行终止
 if (cli.parse().options.help) process.exit(0);
 
-const converterPath = await ensureBlackbox();
-const convertGolden = await loadConverter(converterPath);
 const OPTIONS: ConvertOptions = { expandD2cSliceChildren: false };
+
+type ConvertFn = (
+  doc: { meta: unknown },
+  kind: DesignSourceKind,
+  options?: ConvertOptions,
+) => unknown;
 
 const entries = JSON.parse(
   readFileSync(resolve(ROOT, 'scripts/reverse/fixtures.json'), 'utf8'),
@@ -39,11 +37,22 @@ if (entries.length === 0) {
   process.exit(1);
 }
 
+// —— 黑盒：原始 chunk 上精准加载 ——
+const { manifest, chunks } = await ensureConverterChunks();
+const runtime = new PreciseRuntime();
+runtime.load(manifest, chunks);
+const converterId = runtime.locateConverter();
+const probe = entries[0]!;
+const convertGolden = resolveConverter(runtime.require(converterId), {
+  doc: JSON.parse(readFileSync(resolve(ROOT, probe.path), 'utf8')),
+  kind: probe.kind,
+}) as unknown as ConvertFn;
+
 let failed = 0;
 for (const entry of entries) {
   const doc = JSON.parse(readFileSync(resolve(ROOT, entry.path), 'utf8'));
 
-  const run = (convert: typeof convertGolden, label: string): unknown => {
+  const run = (convert: ConvertFn, label: string): unknown => {
     try {
       return normalizeJSON(convert(doc, entry.kind, OPTIONS));
     } catch (e) {
@@ -54,7 +63,7 @@ for (const entry of entries) {
     }
   };
 
-  // 黑盒基准现跑现拍；黑盒抛错说明管道/黑盒损坏（而非自研实现问题）
+  // 基准现跑现拍；基准抛错说明管道/黑盒损坏（而非自研实现问题）
   const expected = run(convertGolden, '黑盒');
   if (expected === undefined) continue;
   const actual = run(convertDesignSource, '自研实现');
@@ -65,7 +74,9 @@ for (const entry of entries) {
     console.log(`PASS  ${entry.name}`);
   } else {
     failed++;
-    console.log(`FAIL  ${entry.name}: ${diffs.length} 处差异${diffs.length >= 20 ? '（截断）' : ''}`);
+    console.log(
+      `FAIL  ${entry.name}: ${diffs.length} 处差异${diffs.length >= 20 ? '（截断）' : ''}`,
+    );
     for (const d of diffs.slice(0, 10)) console.log(`      ${d}`);
   }
 }

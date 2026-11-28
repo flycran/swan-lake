@@ -45,7 +45,6 @@
     "@hey-api/openapi-ts": "^0.99.0",
     "@types/bun": "^1.4.5",
     "cac": "^7.1.1",
-    "oxc-parser": "^0.160.0",
     "playwright": "^1.65.1",
     "typescript": "6",
     "vitest": "^5.1.1"
