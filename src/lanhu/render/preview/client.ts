@@ -28,14 +28,14 @@ collect(tree);
 const preview = document.getElementById('preview')!;
 preview.innerHTML = renderPreviewContainer(root, coverUrl);
 
-const data = (root as LanhuElement).data;
+const info = (root as LanhuElement).info;
 mountViewer({
   canvas: document.getElementById('canvas')!,
   stage: document.getElementById('stage')!,
   overlay: document.getElementById('overlay')!,
   zoomLabel: document.getElementById('zoom')!,
-  artboardWidth: data?.width ?? 0,
-  artboardHeight: data?.height ?? 0,
+  artboardWidth: info?.width ?? 0,
+  artboardHeight: info?.height ?? 0,
   nodes,
   onSelectionChange: mountPanel(document.getElementById('panel')!),
 });

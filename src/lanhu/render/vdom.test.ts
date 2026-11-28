@@ -24,7 +24,7 @@ describe('虚拟 DOM 层', () => {
     nodes.forEach((el, i) => {
       const node = flat[i];
       if (!node) throw new Error(`层树先序缺失：index ${i}`);
-      expect(el.data).toBe(node);
+      expect(el.info).toMatchObject({ id: node.id, left: node.left, top: node.top });
       expect(el.tagName).toBe(node.type === 'text' ? 'TEXT' : 'VIEW');
     });
   });
@@ -33,7 +33,7 @@ describe('虚拟 DOM 层', () => {
     const texts = [...root.querySelectorAll<LanhuElement>('text')];
     expect(texts.length).toBeGreaterThan(0);
     for (const el of texts) {
-      expect(el.textContent).toBe(el.data?.font?.content ?? '');
+      expect(el.textContent).toBe(el.info?.font?.content ?? '');
     }
   });
 
@@ -42,7 +42,7 @@ describe('虚拟 DOM 层', () => {
     const views = root.querySelectorAll<LanhuElement>('view');
     expect(views.length).toBeGreaterThan(1);
     const target = views[1] as LanhuElement;
-    const node = target.data;
+    const node = target.info;
     if (!node) throw new Error('WeakMap 数据挂载丢失');
     const expected = convertNodeStyle(node, { layout: target.layout }).style;
     const keys = Object.keys(expected);
@@ -143,7 +143,7 @@ describe('虚拟 DOM 层', () => {
     expect(root.layout).toEqual({ position: 'relative' });
 
     const findEl = (el: LanhuElement, node: SketchLayerNode): LanhuElement | null => {
-      if (el.data === node) return el;
+      if (el.info?.id === node.id) return el;
       for (const child of Array.from(el.children) as LanhuElement[]) {
         const found = findEl(child, node);
         if (found) return found;

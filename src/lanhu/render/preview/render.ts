@@ -16,17 +16,17 @@ function escapeHtml(text: string): string {
 }
 
 function renderNode(el: LanhuElement, level: number): string {
-  const data = el.data;
-  if (!data) return '';
-  const tag = data.type === 'text' ? 'span' : 'div';
+  const info = el.info;
+  if (!info) return '';
+  const tag = info.type === 'text' ? 'span' : 'div';
   const layout = el.layout;
   const style = [`position:${layout.position}`];
   if (layout.position === 'absolute') {
     style.push(`transform:translate(${layout.left}px, ${layout.top}px)`);
   }
-  style.push(`width:${data.width ?? 0}px`, `height:${data.height ?? 0}px`);
-  const lid = data.id !== undefined ? ` data-lid="${escapeHtml(data.id)}"` : '';
-  const name = data.name !== undefined ? ` title="${escapeHtml(data.name)}"` : '';
+  style.push(`width:${info.width ?? 0}px`, `height:${info.height ?? 0}px`);
+  const lid = info.id !== undefined ? ` data-lid="${escapeHtml(info.id)}"` : '';
+  const name = info.name !== undefined ? ` title="${escapeHtml(info.name)}"` : '';
   const inner = (Array.from(el.children) as LanhuElement[])
     .map((child) => renderNode(child, level + 1))
     .join('');
@@ -35,16 +35,16 @@ function renderNode(el: LanhuElement, level: number): string {
 
 /** 虚拟树（画板根）→ 占位容器片段；画板即画布原点，忽略 position_x/position_y 源画布偏移 */
 export function renderPreviewContainer(root: LanhuElement, coverUrl: string): string {
-  const data = root.data;
-  if (!data) throw new Error('根元素缺少层节点数据，请传入 buildVirtualDOM 产出的画板根元素');
+  const info = root.info;
+  if (!info) throw new Error('根元素缺少层节点数据，请传入 buildVirtualDOM 产出的画板根元素');
   const children = (Array.from(root.children) as LanhuElement[])
     .map((child) => renderNode(child, 1))
     .join('');
   const style = [
     'position:relative',
     'overflow:hidden',
-    `width:${data.width ?? 0}px`,
-    `height:${data.height ?? 0}px`,
+    `width:${info.width ?? 0}px`,
+    `height:${info.height ?? 0}px`,
     `background-image:url(${coverUrl})`,
     'background-size:100% 100%',
     'background-repeat:no-repeat',

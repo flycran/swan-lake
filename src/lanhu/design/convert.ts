@@ -289,6 +289,14 @@ type Rec = Record<string, unknown>;
 type SpacingValue = { value?: number; unit?: string } | undefined;
 type FontLike = Rec;
 
+/** 递归冻结：模型产出后只读，防止运行时改写源数据（Object.freeze 本身是浅冻结） */
+function deepFreeze<T>(value: T): T {
+  if (value === null || typeof value !== 'object' || Object.isFrozen(value)) return value;
+  Object.freeze(value);
+  for (const child of Object.values(value as Rec)) deepFreeze(child);
+  return value;
+}
+
 function asRecord(value: unknown): Rec {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : {};
 }
@@ -924,7 +932,7 @@ export function convertDesignSource(
       artboardNode.id ?? null,
     );
   }
-  return doc;
+  return deepFreeze(doc);
 }
 
 /**

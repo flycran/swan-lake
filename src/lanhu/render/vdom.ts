@@ -16,18 +16,21 @@
  * 即该属性的反射）。层节点数据挂 WeakMap，不进 DOM，未访问过样式的树序列化输出干净。
  */
 import { parseHTML } from 'linkedom';
+import type { SketchNodeInfo } from '../design/model';
 import type { SketchLayerNode } from '../design/tree';
 import { convertNodeStyle, type NodeLayout } from './style';
 
-/** 引擎元素：linkedom 元素 + 懒数据与布局；样式走标准入口 `style` / `getAttribute('style')` */
+/** 引擎元素：linkedom 元素 + 节点自身数据与布局；样式走标准入口 `style` / `getAttribute('style')` */
 export type LanhuElement = HTMLElement & {
-  readonly data: SketchLayerNode | null;
+  /** 节点自身数据（不含子树），供运行时与渲染读取 */
+  readonly info: SketchNodeInfo | null;
   readonly layout: NodeLayout;
 };
 
 interface Engine {
   document: Document;
   dataMap: WeakMap<Element, SketchLayerNode>;
+  infoMap: WeakMap<Element, SketchNodeInfo>;
   layoutMap: WeakMap<Element, NodeLayout>;
 }
 
@@ -39,12 +42,13 @@ function getEngine(): Engine {
     '<!DOCTYPE html><html><head></head><body></body></html>',
   );
   const dataMap = new WeakMap<Element, SketchLayerNode>();
+  const infoMap = new WeakMap<Element, SketchNodeInfo>();
   const layoutMap = new WeakMap<Element, NodeLayout>();
 
   /** 块与文本元素的公共基类 */
   class LanhuElement extends HTMLElement {
-    get data(): SketchLayerNode | null {
-      return dataMap.get(this) ?? null;
+    get info(): SketchNodeInfo | null {
+      return infoMap.get(this) ?? null;
     }
 
     get layout(): NodeLayout {
@@ -61,8 +65,9 @@ function getEngine(): Engine {
       if (this.#styled) return;
       this.#styled = true;
       // 已显式写入的 style 属性不被懒计算覆盖
-      if (!this.data || this.hasAttribute('style')) return;
-      const { style } = convertNodeStyle(this.data, { layout: this.layout });
+      const node = dataMap.get(this);
+      if (!node || this.hasAttribute('style')) return;
+      const { style } = convertNodeStyle(node, { layout: this.layout });
       const text = Object.entries(style)
         .map(([key, value]) => `${key}: ${value};`)
         .join(' ');
@@ -90,8 +95,14 @@ function getEngine(): Engine {
   customElements.define('view', class ViewElement extends LanhuElement {});
   customElements.define('text', class TextElement extends LanhuElement {});
 
-  engine = { document, dataMap, layoutMap };
+  engine = { document, dataMap, infoMap, layoutMap };
   return engine;
+}
+
+/** 剥离子树结构，只保留节点自身数据 */
+function nodeInfo(node: SketchLayerNode): SketchNodeInfo {
+  const { children, level, ...info } = node;
+  return info;
 }
 
 /** 层类型 → 标签名：text 单独成标签，其余块一律 view */
@@ -104,10 +115,11 @@ function buildElement(
   node: SketchLayerNode,
   origin: { left: number; top: number } | null,
 ): LanhuElement {
-  const { document, dataMap, layoutMap } = getEngine();
+  const { document, dataMap, infoMap, layoutMap } = getEngine();
   const el = document.createElement(tagNameFor(node.type));
   if (node.id !== undefined) el.setAttribute('lid', node.id);
   dataMap.set(el, node);
+  infoMap.set(el, nodeInfo(node));
   // 全局坐标 → 相对父级的偏移；根画板不参与偏移
   layoutMap.set(
     el,

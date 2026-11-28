@@ -316,7 +316,7 @@ interface CompareRow {
 function compare(records: OfficialRecord[], root: LanhuElement, els: LanhuElement[]): CompareRow[] {
   return records.map((record) => {
     const el = els[record.dataId - 1];
-    const engineName = el?.data?.name ?? null;
+    const engineName = el?.info?.name ?? null;
     const offset = el ? globalOffset(el, root) : null;
     const enginePosition = offset ? `${formatPx(offset.left)} ${formatPx(offset.top)}` : '';
     const engineSize = el ? `${el.style.width} ${el.style.height}` : '';

@@ -32,7 +32,8 @@ export function runScript(root: LanhuElement, code: string, options: RunOptions 
   };
   try {
     const context = vm.createContext(sandbox);
-    vm.runInContext(code, context, {
+    // 严格模式：隐式全局与对冻结模型的写入都会抛错，而不是静默失败
+    vm.runInContext(`'use strict';\n${code}`, context, {
       timeout: options.timeout ?? 200,
       filename: 'lanhu-runtime.js',
     });
