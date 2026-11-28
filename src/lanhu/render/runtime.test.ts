@@ -11,7 +11,7 @@ const build = (): LanhuElement =>
 describe('执行层', () => {
   it('用户代码可在隔离上下文查询并修改虚拟 DOM', () => {
     const root = build();
-    const { logs, error } = runScript(
+    const { calls, error } = runScript(
       root,
       `
       console.log('views', root.querySelectorAll('view').length);
@@ -20,24 +20,24 @@ describe('执行层', () => {
     `,
     );
     expect(error).toBeUndefined();
-    expect(logs[0]?.[0]).toBe('views');
-    expect(typeof logs[0]?.[1]).toBe('number');
+    expect(calls[0]?.args[0]).toBe('views');
+    expect(typeof calls[0]?.args[1]).toBe('number');
     expect(root.querySelector('text')?.textContent).toBe('HELLO');
   });
 
   it('用户代码可读取懒样式', () => {
-    const { logs, error } = runScript(
+    const { calls, error } = runScript(
       build(),
       `
       console.log(typeof root.style, root.style.length > 0, 'css' in root);
     `,
     );
     expect(error).toBeUndefined();
-    expect(logs[0]).toEqual(['object', true, false]);
+    expect(calls[0]?.args).toEqual(['object', true, false]);
   });
 
   it('用户代码可读取解算后的坐标', () => {
-    const { logs, error } = runScript(
+    const { calls, error } = runScript(
       build(),
       `
       const first = root.children[0];
@@ -45,25 +45,25 @@ describe('执行层', () => {
     `,
     );
     expect(error).toBeUndefined();
-    expect(logs[0]?.[0]).toBe('absolute');
-    expect(logs[0]?.[1]).toBe('number');
-    expect(String(logs[0]?.[2])).toMatch(/^translate\(/);
+    expect(calls[0]?.args[0]).toBe('absolute');
+    expect(calls[0]?.args[1]).toBe('number');
+    expect(String(calls[0]?.args[2])).toMatch(/^translate\(/);
   });
 
   it('console 各级别输出统一收集', () => {
-    const { logs } = runScript(build(), `console.warn('w'); console.error('e');`);
-    expect(logs).toEqual([['w'], ['e']]);
+    const { calls } = runScript(build(), `console.warn('w'); console.error('e');`);
+    expect(calls.map((c) => c.args)).toEqual([['w'], ['e']]);
   });
 
   it('沙箱内无宿主能力', () => {
-    const { logs, error } = runScript(
+    const { calls, error } = runScript(
       build(),
       `
       console.log(typeof process, typeof require, typeof fetch);
     `,
     );
     expect(error).toBeUndefined();
-    expect(logs[0]).toEqual(['undefined', 'undefined', 'undefined']);
+    expect(calls[0]?.args).toEqual(['undefined', 'undefined', 'undefined']);
   });
 
   it('语法错误不抛出，进 error', () => {

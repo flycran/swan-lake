@@ -23,6 +23,20 @@ export const sector_id = z
   )
   .optional()
   .describe('分组ID，传入后只返回该分组下的内容，可以通过 listProjectSectors 获取');
+export const image_id = z
+  .string()
+  .regex(
+    /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/,
+    '不是有效的uuid',
+  )
+  .optional()
+  .describe('画板ID，传入后忽略 name');
+export const name = z
+  .string()
+  .min(1)
+  .max(200)
+  .optional()
+  .describe('画板名称，未传 image_id 时使用；必须唯一匹配，否则报错');
 export const limit = z
   .number()
   .int()
