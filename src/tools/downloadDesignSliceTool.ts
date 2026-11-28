@@ -11,7 +11,7 @@ const inputSchema = z.object({
   project_id,
   image_id,
   name,
-  node_id: z.string().min(1).describe('切图图层 id，可从 getDesignVdom 的元素 lid 获取'),
+  node_id: z.string().min(1).describe('切图图层 id，取自 getDesignVdom 中带 slice 属性的元素 lid'),
   format: z
     .enum(['png', 'svg'])
     .default('png')

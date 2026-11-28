@@ -15,6 +15,8 @@
 - `document.artboardElement.querySelector('[lid="图层id"]')`：按图层 id 查询
 - `document.artboardElement.children`：子元素集合
 
+切图元素额外带 `slice` 属性，值为可用格式（如 `png svg`）。
+
 ## API
 
 ### element.style

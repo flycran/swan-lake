@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
+import { downloadDesignImage } from '../lanhu/asset/download';
 import { loadDesignTree } from '../lanhu/design/load';
 import { buildVirtualDOM, serialize } from '../lanhu/render/vdom';
 import { FormatContent } from '../utils';
@@ -10,6 +11,10 @@ const inputSchema = z.object({
   project_id,
   image_id,
   name,
+  include_image: z
+    .boolean()
+    .default(true)
+    .describe('是否同时返回设计图底图（默认返回；关闭后只返回 vdom）'),
 });
 
 export type getDesignVdomParams = z.output<typeof inputSchema>;
@@ -19,15 +24,32 @@ export function getDesignVdomTool(server: McpServer) {
     'getDesignVdom',
     {
       description:
-        '获取设计图的虚拟 DOM 渲染结果（HTML，含内联样式）。元素携带 lid 属性标记图层 id，可用于定位图层与切图。',
+        '获取设计图的底图与虚拟 DOM。默认同时返回底图（image）和 vdom（HTML）：先依据底图理解视觉，再用 vdom 定位结构与样式，不要只凭 vdom 直接开始实现。传 include_image=false 可只返回 vdom。元素携带 lid 属性标记图层 id；切图元素额外携带 slice 属性，值为可用格式（如 png、svg），可直接用 downloadDesignSlice 取图。',
       inputSchema,
     },
-    async ({ project_id, image_id, name }) => {
+    async ({ project_id, image_id, name, include_image }) => {
       try {
         const target = await resolveImageTarget({ project_id, image_id, name });
-        const { tree } = await loadDesignTree(project_id, target.imageId);
+        const { version, tree } = await loadDesignTree(project_id, target.imageId);
         const html = serialize(buildVirtualDOM(tree), { inlineStyle: true });
-        return FormatContent.text(`\`\`\`html\n${html}\n\`\`\``);
+        const text = {
+          type: 'text' as const,
+          text: `\`\`\`html\n${html}\n\`\`\``,
+        };
+
+        if (!include_image || !version.url) return { content: [text] };
+
+        const image = await downloadDesignImage(version.url);
+        return {
+          content: [
+            {
+              type: 'image' as const,
+              data: Buffer.from(image.data).toString('base64'),
+              mimeType: image.mimeType,
+            },
+            text,
+          ],
+        };
       } catch (error) {
         return FormatContent.text(errorMessage(error));
       }

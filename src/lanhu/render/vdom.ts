@@ -105,6 +105,11 @@ function buildElement(
   const { document, dataMap, infoMap, layoutMap } = engine;
   const el = document.createElement(tagNameFor(node.type));
   if (node.id !== undefined) el.setAttribute('lid', node.id);
+  // slice 标记可用导出格式，切图下载按它取 node_id 与 format
+  const formats: string[] = [];
+  if (node.image?.imageUrl) formats.push('png');
+  if (node.image?.svgUrl) formats.push('svg');
+  if (formats.length > 0) el.setAttribute('slice', formats.join(' '));
   dataMap.set(el, node);
   infoMap.set(el, nodeInfo(node));
   // 全局坐标 → 相对父级的偏移；根画板不参与偏移
