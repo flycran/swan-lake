@@ -50,7 +50,7 @@ chunk 文件名带内容 hash，发现与下载自动完成，无需手改常量
 `.github/workflows/contract-check.yml` 的 `converter-drift` job 每日执行一次 `reverse:diff`，无需 secret。
 该 job 不再需要 Wakaru：只下载 chunk，在内存中加载转换器。
 
-**失败含义是"蓝湖改了转换语义"**，不是本仓库代码有 bug：需要按新黑盒重新移植 `src/lanhu/design-convert.ts`，再以 `reverse:diff` 验证。
+**失败含义是"蓝湖改了转换语义"**，不是本仓库代码有 bug：需要按新黑盒重新移植 `src/lanhu/design/convert.ts`，再以 `reverse:diff` 验证。
 
 ## 对拍范围
 

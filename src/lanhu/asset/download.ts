@@ -4,8 +4,8 @@
  * 画板信息与设计源解析不属于本模块：调用方复用 getDesignImageInfo、
  * fetchDesignSource、convertDesignSource 得到目标 URL 后再传入。
  */
-import { client } from '../api/client.gen';
-import type { SketchImage } from './design-model';
+import { client } from '../../api/client.gen';
+import type { SketchImage } from '../design/model';
 
 export type AssetFormat = 'png' | 'svg';
 

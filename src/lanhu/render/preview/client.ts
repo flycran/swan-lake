@@ -7,8 +7,8 @@
 
 import coverUrl from '../../../../mocks/FigmaCover.png';
 import figmaJson from '../../../../mocks/figma_json.json';
-import { convertDesignSource } from '../../design-convert';
-import { buildLayerTree, type SketchLayerNode } from '../../design-tree';
+import { convertDesignSource } from '../../design/convert';
+import { buildLayerTree, type SketchLayerNode } from '../../design/tree';
 import { buildVirtualDOM, type LanhuElement } from '../vdom';
 import { mountPanel } from './panel';
 import { renderPreviewContainer } from './render';

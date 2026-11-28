@@ -4,8 +4,8 @@
  * 面板只读，不参与画布渲染——预览视觉由底图承担，这里的样式用于核对
  * 转换器输出的属性值与官方语义。
  */
-import type { SketchLayerNode } from '../../design-tree';
-import { convertNodeStyle } from '../../sketch-style';
+import type { SketchLayerNode } from '../../design/tree';
+import { convertNodeStyle } from '../style';
 
 function escapeHtml(text: string): string {
   return text

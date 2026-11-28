@@ -2,11 +2,11 @@
  * 抓取设计源 JSON（`versions[].json_url` 指向的文档）。
  *
  * 返回 `unknown`：上游是无契约的私有接口，没有可供外部依赖的形状。需要读取内容的一方
- * 自行收窄（转换器读法见 design-convert.ts）。
+ * 自行收窄（转换器读法见 design/convert.ts）。
  */
-import type { FetchDesignJsonData, Options } from '../api';
-import type { RequestResult } from '../api/client';
-import { client } from '../api/client.gen';
+import type { FetchDesignJsonData, Options } from '../../api';
+import type { RequestResult } from '../../api/client';
+import { client } from '../../api/client.gen';
 
 /**
  * 入参为签名 URL 完整地址；拆解后走全局 client，复用其请求头、Cookie 与 GET 缓存。

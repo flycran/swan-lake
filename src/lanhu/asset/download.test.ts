@@ -6,11 +6,11 @@ const { fetchMock } = vi.hoisted(() => {
   return { fetchMock: vi.fn() };
 });
 
-vi.mock('../utils/cache', () => ({
+vi.mock('../../utils/cache', () => ({
   createCachedFetch: () => fetchMock,
 }));
 
-import { downloadAsset, pickSliceAsset } from './design-asset';
+import { downloadAsset, pickSliceAsset } from './download';
 
 const pngUrl = 'https://lanhu-oss-2537-2.lanhuapp.com/slice.png';
 const svgUrl = 'https://lanhu-oss-2537-2.lanhuapp.com/slice.svg';

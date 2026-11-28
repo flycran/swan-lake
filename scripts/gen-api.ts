@@ -13,7 +13,7 @@ await createClient({
       name: '@hey-api/client-fetch',
       // 官方 Runtime API：client.gen.ts 在创建 client 前调用该文件的 createClientConfig()
       // 不写 .ts 扩展名，避免生成需要 allowImportingTsExtensions 的 import
-      runtimeConfigPath: './src/lanhu/client-config',
+      runtimeConfigPath: './src/lanhu/api/client-config',
     },
   ],
 });

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import figmaJson from '../../../mocks/figma_json.json';
-import { convertDesignSource } from '../design-convert';
-import type { SketchColor, SketchTextStyle } from '../design-model';
-import { buildLayerTree, flattenLayerTree, type SketchLayerNode } from '../design-tree';
-import { convertNodeStyle } from '../sketch-style';
+import { convertDesignSource } from '../design/convert';
+import type { SketchColor, SketchTextStyle } from '../design/model';
+import { buildLayerTree, flattenLayerTree, type SketchLayerNode } from '../design/tree';
+import { convertNodeStyle } from './style';
 import { buildVirtualDOM, type LanhuElement, serialize } from './vdom';
 
 /** mock 管线：figma 源 → 归一化 → 层树 */

@@ -12,7 +12,7 @@ import {
   type ConvertOptions,
   convertDesignSource,
   type DesignSourceKind,
-} from '../../src/lanhu/design-convert';
+} from '../../src/lanhu/design/convert';
 import { deepDiff, ensureConverterChunks, normalizeJSON, ROOT } from './lib';
 import { PreciseRuntime, resolveConverter } from './precise/runtime';
 

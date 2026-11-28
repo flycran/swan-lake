@@ -19,14 +19,14 @@ import { join } from 'node:path';
 import { cac } from 'cac';
 import { type BrowserContext, chromium, type Page } from 'playwright';
 import { getDesignImageInfo } from '../../src/api';
+import { fetchDesignSource } from '../../src/lanhu/api/fetch';
 import {
   convertDesignSource,
   type DesignSourceKind,
   resolveSourceKind,
-} from '../../src/lanhu/design-convert';
-import { fetchDesignSource } from '../../src/lanhu/design-fetch';
-import { buildLayerTree } from '../../src/lanhu/design-tree';
-import { buildVirtualDOM, type LanhuElement } from '../../src/lanhu/engine/vdom';
+} from '../../src/lanhu/design/convert';
+import { buildLayerTree } from '../../src/lanhu/design/tree';
+import { buildVirtualDOM, type LanhuElement } from '../../src/lanhu/render/vdom';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
 const DEFAULT_STATE = join(ROOT, '.playwright-mcp/design-compare-state.json');

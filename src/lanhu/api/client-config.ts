@@ -1,5 +1,5 @@
-import type { CreateClientConfig } from '../api/client.gen';
-import { createCachedFetch } from '../utils/cache';
+import type { CreateClientConfig } from '../../api/client.gen';
+import { createCachedFetch } from '../../utils/cache';
 
 const cookie: string | undefined = process.env.LANHU_COOKIE;
 

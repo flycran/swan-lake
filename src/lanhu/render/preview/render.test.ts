@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import figmaJson from '../../../../mocks/figma_json.json';
-import { convertDesignSource } from '../../design-convert';
-import { buildLayerTree } from '../../design-tree';
+import { convertDesignSource } from '../../design/convert';
+import { buildLayerTree } from '../../design/tree';
 import { buildVirtualDOM, type LanhuElement } from '../vdom';
 import { renderPreviewContainer } from './render';
 

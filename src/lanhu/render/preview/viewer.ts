@@ -12,7 +12,7 @@
  * - 互相包含：显示四条边的内距离（包含者边到被包含者边的间距）；
  * - 无包含关系：按水平/垂直方向各自存在间隔时才显示该方向的距离。
  */
-import type { SketchLayerNode } from '../../design-tree';
+import type { SketchLayerNode } from '../../design/tree';
 
 interface ViewerOptions {
   canvas: HTMLElement;

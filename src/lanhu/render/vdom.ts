@@ -16,8 +16,8 @@
  * 即该属性的反射）。层节点数据挂 WeakMap，不进 DOM，未访问过样式的树序列化输出干净。
  */
 import { parseHTML } from 'linkedom';
-import type { SketchLayerNode } from '../design-tree';
-import { convertNodeStyle, type NodeLayout } from '../sketch-style';
+import type { SketchLayerNode } from '../design/tree';
+import { convertNodeStyle, type NodeLayout } from './style';
 
 /** 引擎元素：linkedom 元素 + 懒数据与布局；样式走标准入口 `style` / `getAttribute('style')` */
 export type LanhuElement = HTMLElement & {

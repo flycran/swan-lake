@@ -29,7 +29,7 @@
     "compare:design": "bun run scripts/design-compare/run.ts",
     "reverse:prepare": "bun run scripts/reverse/prepare.ts",
     "reverse:diff": "bun run scripts/reverse/diff.ts",
-    "preview": "bun run --watch src/lanhu/engine/preview/index.ts"
+    "preview": "bun run --watch src/lanhu/render/preview/index.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

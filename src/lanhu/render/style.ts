@@ -13,7 +13,7 @@ import type {
   SketchGradient,
   SketchNodeInfo,
   SketchTextStyle,
-} from './design-model';
+} from '../design/model';
 
 export interface NodeStyleResult {
   /** CSS 属性字典；值为拼接后的字符串（数值带单位）或数字（opacity） */

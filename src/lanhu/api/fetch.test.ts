@@ -6,11 +6,11 @@ const { fetchMock } = vi.hoisted(() => {
   return { fetchMock: vi.fn() };
 });
 
-vi.mock('../utils/cache', () => ({
+vi.mock('../../utils/cache', () => ({
   createCachedFetch: () => fetchMock,
 }));
 
-import { fetchDesignSource } from './design-fetch';
+import { fetchDesignSource } from './fetch';
 
 const doc = { meta: { device: 'Web @1x' }, assets: [], artboard: { layers: [] } };
 

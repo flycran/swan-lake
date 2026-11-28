@@ -206,7 +206,7 @@ export interface SketchNodeInfo {
   /**
    * 父节点 id；画板为 null。蓝湖的 Sketch 上传文档原生携带此字段，其 d2c 转换器
    * 因 web_id 时机问题未写出（留有 never 生效的 ownParentID 半成品字段）——本转换器
-   * 从源嵌套树直接补全，供层级重建（design-tree.ts）使用。
+   * 从源嵌套树直接补全，供层级重建（tree.ts）使用。
    */
   parentID?: string | null;
   _varCornerName?: SketchVarName;

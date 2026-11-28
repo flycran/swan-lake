@@ -13,7 +13,7 @@
  * 建树结果与源文档真实树逐父子对比较（6 画板 100% 一致）。蓝湖黑盒无树输出，
  * 不存在与蓝湖的直接对拍。
  */
-import type { SketchDocument, SketchNodeInfo } from './design-model';
+import type { SketchDocument, SketchNodeInfo } from './model';
 
 /** 层级树节点：内部模型节点 + 子树与深度，无父回指（可 JSON 序列化） */
 export interface SketchLayerNode extends SketchNodeInfo {

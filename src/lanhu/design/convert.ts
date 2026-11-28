@@ -20,7 +20,7 @@ import type {
   SketchShadow,
   SketchTextStyle,
   SketchVarName,
-} from './design-model';
+} from './model';
 
 // —— 输入读取视图 ——
 // 从转换器的读取点反推得出，随转换器一起改，不对外导出：上游 JSON 没有契约，

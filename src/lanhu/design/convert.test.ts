@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { convertDesignSource, type DesignSourceKind } from './design-convert';
-import type { SketchDocument, SketchNodeInfo } from './design-model';
+import { convertDesignSource, type DesignSourceKind } from './convert';
+import type { SketchDocument, SketchNodeInfo } from './model';
 
 interface DocInput {
   meta: Record<string, unknown>;
