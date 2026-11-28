@@ -29,11 +29,11 @@ describe('执行层', () => {
     const { logs, error } = runScript(
       build(),
       `
-      console.log(typeof root.css, Object.keys(root.css).length > 0);
+      console.log(typeof root.style, root.style.length > 0, 'css' in root);
     `,
     );
     expect(error).toBeUndefined();
-    expect(logs[0]).toEqual(['object', true]);
+    expect(logs[0]).toEqual(['object', true, false]);
   });
 
   it('用户代码可读取解算后的坐标', () => {
@@ -41,7 +41,7 @@ describe('执行层', () => {
       build(),
       `
       const first = root.children[0];
-      console.log(first.layout.position, typeof first.layout.left, first.css.transform);
+      console.log(first.layout.position, typeof first.layout.left, first.style.transform);
     `,
     );
     expect(error).toBeUndefined();

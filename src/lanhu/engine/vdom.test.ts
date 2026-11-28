@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import figmaJson from '../../../mocks/figma_json.json';
 import { convertDesignSource } from '../design-convert';
+import type { SketchColor, SketchTextStyle } from '../design-model';
 import { buildLayerTree, flattenLayerTree, type SketchLayerNode } from '../design-tree';
 import { convertNodeStyle } from '../sketch-style';
 import { buildVirtualDOM, type LanhuElement, serialize } from './vdom';
@@ -36,16 +37,106 @@ describe('虚拟 DOM 层', () => {
     }
   });
 
-  it('懒样式：构建不写 style 属性，css 与 convertNodeStyle 一致且 memo', () => {
+  it('懒样式：构建不写 style 属性，首次读取才落盘且声明与 convertNodeStyle 一致', () => {
     expect(root.hasAttribute('style')).toBe(false);
     const views = root.querySelectorAll<LanhuElement>('view');
     expect(views.length).toBeGreaterThan(1);
     const target = views[1] as LanhuElement;
     const node = target.data;
     if (!node) throw new Error('WeakMap 数据挂载丢失');
-    expect(target.css).toEqual(convertNodeStyle(node, { layout: target.layout }).style);
-    expect(target.css).toBe(target.css);
-    expect(target.hasAttribute('style')).toBe(false);
+    const expected = convertNodeStyle(node, { layout: target.layout }).style;
+    const keys = Object.keys(expected);
+
+    const style = target.style;
+    expect(target.hasAttribute('style')).toBe(true);
+    expect(target.style).toBe(style);
+    expect([...style]).toEqual(keys);
+    for (const key of keys) {
+      expect(style.getPropertyValue(key)).toBe(String(expected[key]));
+    }
+    expect(target.style.width).toBe(expected.width);
+    expect(target.style.getPropertyValue('not-a-property')).toBe('');
+    expect(target.getAttribute('style')).toBe(
+      keys.map((key) => `${key}: ${expected[key]};`).join(' '),
+    );
+  });
+
+  it('标准入口：属性名大小写不敏感，style 赋值等同 cssText，已写入的 style 不被覆盖', () => {
+    const children = Array.from(
+      buildVirtualDOM(sourceTree).children as HTMLCollectionOf<LanhuElement>,
+    );
+    const preset = children[0] as LanhuElement;
+    preset.setAttribute('style', 'color: red');
+    expect(preset.style.color).toBe('red');
+    expect(preset.style.width).toBe('');
+
+    const sibling = children[1] as LanhuElement;
+    expect(sibling.getAttribute('STYLE')).toBe(sibling.getAttribute('style'));
+    expect(sibling.getAttribute('style')).not.toBeNull();
+    sibling.style = 'color: blue';
+    expect(sibling.getAttribute('style')).toBe('color: blue');
+    expect(sibling.style.color).toBe('blue');
+  });
+
+  it('富文本不拆段：多段样式的文本仍是单个 <text>，元素样式取首段字体属性', () => {
+    const color = (r: number, g: number, b: number): SketchColor => ({
+      r,
+      g,
+      b,
+      a: 1,
+      value: `#${[r, g, b].map((v) => v.toString(16)).join('')}`,
+    });
+    const run = (
+      content: string,
+      font: string,
+      size: number,
+      fill: SketchColor,
+      style: string,
+    ): SketchTextStyle => ({
+      content,
+      font,
+      size,
+      line: 40,
+      color: fill,
+      spacing: 0,
+      spacingPercent: null,
+      strikethrough: 0,
+      transform: 0,
+      style,
+    });
+    const first = run('红', 'Inter-Bold', 20, color(255, 0, 0), 'normal');
+    const rich: SketchLayerNode = {
+      id: 'rich',
+      parentID: null,
+      type: 'text',
+      left: 0,
+      top: 0,
+      width: 120,
+      height: 40,
+      level: 0,
+      children: [],
+      font: {
+        content: '红蓝',
+        styles: [first, run('蓝', 'Inter-Regular', 14, color(0, 0, 255), 'italic')],
+        font: first.font,
+        size: first.size,
+        line: 40,
+        color: first.color as SketchColor,
+        spacing: 0,
+        spacingPercent: null,
+        transform: 0,
+      },
+    };
+
+    const el = buildVirtualDOM(rich);
+    expect(el.tagName).toBe('TEXT');
+    expect(el.children.length).toBe(0);
+    expect(el.textContent).toBe('红蓝');
+    expect(el.style.width).toBe('120px');
+    expect(el.style.height).toBe('40px');
+    expect(el.style.fontSize).toBe('20px');
+    expect(el.style.color).toBe('#FF0000');
+    expect(el.style.fontStyle).toBe('normal');
   });
 
   it('layout：根画板为 relative 包含块，子层相对父级解算全局坐标', () => {
@@ -77,17 +168,18 @@ describe('虚拟 DOM 层', () => {
       top: (child.top ?? 0) - (parent.top ?? 0),
     } as const;
     expect(childEl.layout).toEqual(expected);
-    expect(childEl.css.position).toBe('absolute');
-    expect(childEl.css.transform).toBe(`translate(${expected.left}px, ${expected.top}px)`);
+    expect(childEl.style.position).toBe('absolute');
+    expect(childEl.style.transform).toBe(`translate(${expected.left}px, ${expected.top}px)`);
   });
 
   it('serialize：默认纯结构，inlineStyle 落盘懒样式', () => {
-    const raw = serialize(root);
+    // 读取过样式的元素已带 style 属性，纯结构断言用新建的树
+    const raw = serialize(buildVirtualDOM(sourceTree));
     expect(raw).not.toContain('style=');
     expect(raw).toContain('<view');
 
     const inline = serialize(buildVirtualDOM(sourceTree), { inlineStyle: true });
-    expect(inline).toMatch(/^<view style="width:\d+px/);
+    expect(inline).toMatch(/^<view style="width: \d+px/);
     expect(inline).toContain(`lid="${sourceTree.id}"`);
     expect(inline).toContain('style=');
   });

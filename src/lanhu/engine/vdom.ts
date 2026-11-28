@@ -5,22 +5,23 @@
  * 第二个 registry，因此引擎文档为模块级惰性单例；每棵虚拟树都在该文档下构建，
  * 以游离元素返回（linkedom 对游离子树的 querySelectorAll 可正常工作）。
  *
- * 标签映射：text 层 → `<text>`，其余块层一律 → `<view>`。
+ * 标签映射：text 层 → `<text>`，其余块层一律 → `<view>`。富文本不拆段：整段文本落在
+ * 同一个元素上，元素样式取首段字体属性（与蓝湖标注一致）。
  *
  * 坐标解算：层节点的 left/top 是画板全局坐标，构建时沿父链解算成相对父级的偏移，
  * 以 `layout` 暴露给样式与渲染共用（根画板作为 relative 包含块）。
  *
- * 样式懒计算：构建时不写 style 属性，元素 `css` 首次访问时才调 convertNodeStyle
- * 并 memo（附带 `layout` 定位）。层节点数据挂 WeakMap，不进 DOM，保证序列化输出干净。
+ * 样式懒计算：构建时不写 style 属性，首次经 `style` 或 `getAttribute('style')` 访问时
+ * 才调 convertNodeStyle 并落盘为 style 属性，之后两者都是 linkedom 原生行为（`style`
+ * 即该属性的反射）。层节点数据挂 WeakMap，不进 DOM，未访问过样式的树序列化输出干净。
  */
 import { parseHTML } from 'linkedom';
 import type { SketchLayerNode } from '../design-tree';
 import { convertNodeStyle, type NodeLayout } from '../sketch-style';
 
-/** 引擎元素：linkedom Element + 懒数据、布局与懒样式访问器 */
-export type LanhuElement = Element & {
+/** 引擎元素：linkedom 元素 + 懒数据与布局；样式走标准入口 `style` / `getAttribute('style')` */
+export type LanhuElement = HTMLElement & {
   readonly data: SketchLayerNode | null;
-  readonly css: Record<string, string | number>;
   readonly layout: NodeLayout;
 };
 
@@ -50,11 +51,39 @@ function getEngine(): Engine {
       return layoutMap.get(this) ?? { position: 'relative' };
     }
 
-    #css: Record<string, string | number> | null = null;
+    #styled = false;
 
-    get css(): Record<string, string | number> {
-      this.#css ??= this.data ? convertNodeStyle(this.data, { layout: this.layout }).style : {};
-      return this.#css;
+    /**
+     * 首次访问时把样式落盘为 style 属性。落盘后声明由 linkedom 从属性字符串解析，
+     * 值内含分号（如 data URI）时 `style` 对象会截断，属性字符串保持完整。
+     */
+    #flushStyle(): void {
+      if (this.#styled) return;
+      this.#styled = true;
+      // 已显式写入的 style 属性不被懒计算覆盖
+      if (!this.data || this.hasAttribute('style')) return;
+      const { style } = convertNodeStyle(this.data, { layout: this.layout });
+      const text = Object.entries(style)
+        .map(([key, value]) => `${key}: ${value};`)
+        .join(' ');
+      if (text) this.setAttribute('style', text);
+    }
+
+    get style(): CSSStyleDeclaration {
+      this.#flushStyle();
+      return super.style;
+    }
+
+    /** linkedom 未实现 CSSOM 的 PutForwards：对 style 的赋值等同赋给 cssText */
+    set style(value: string) {
+      this.style.cssText = value;
+    }
+
+    getAttribute(name: string): string | null {
+      // linkedom 不做属性名小写化；DOM 标准要求 HTML 文档中的元素按 ASCII 小写匹配
+      const key = name.toLowerCase();
+      if (key === 'style') this.#flushStyle();
+      return super.getAttribute(key);
     }
   }
 
@@ -93,7 +122,7 @@ function buildElement(
   if (node.type === 'text') el.textContent = node.font?.content ?? '';
   const self = { left: node.left ?? 0, top: node.top ?? 0 };
   for (const child of node.children) el.appendChild(buildElement(child, self));
-  // createHTMLElement 返回基类静态类型；实际实例（customElements.define 注册）已带 data/css/layout
+  // createHTMLElement 返回基类静态类型；实际实例（customElements.define 注册）已带 data/layout
   return el as unknown as LanhuElement;
 }
 
@@ -103,18 +132,15 @@ export function buildVirtualDOM(root: SketchLayerNode): LanhuElement {
 }
 
 export interface SerializeOptions {
-  /** 为 true 时把懒样式落盘为 style 属性（有副作用：会改写树上的 style 属性） */
+  /** 为 true 时先触发各元素的懒样式落盘（元素上会多出 style 属性） */
   inlineStyle?: boolean;
 }
 
-/** 虚拟树 → HTML 字符串；inlineStyle 时把 css 字典写进 style 属性再序列化 */
+/** 虚拟树 → HTML 字符串；inlineStyle 时带 style 属性 */
 export function serialize(root: LanhuElement, options: SerializeOptions = {}): string {
   if (options.inlineStyle) {
-    for (const el of [root, ...root.querySelectorAll('view,text')]) {
-      const inline = Object.entries((el as LanhuElement).css)
-        .map(([key, value]) => `${key}:${value}`)
-        .join(';');
-      if (inline) el.setAttribute('style', inline);
+    for (const el of [root, ...root.querySelectorAll<LanhuElement>('view,text')]) {
+      void el.style;
     }
   }
   return root.outerHTML;

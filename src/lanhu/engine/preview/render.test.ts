@@ -22,7 +22,7 @@ describe('预览占位渲染', () => {
     const layout = child.layout;
     if (layout.position !== 'absolute') throw new Error('子层应为绝对定位');
     const transform = `translate(${layout.left}px, ${layout.top}px)`;
-    expect(child.css.transform).toBe(transform);
+    expect(child.style.transform).toBe(transform);
     expect(html).toContain(`transform:${transform}`);
     expect(html).toContain('data-level="1"');
   });
