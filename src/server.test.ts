@@ -24,6 +24,7 @@ describe('server 服务端', () => {
       'downloadDesignImage',
       'downloadDesignSlice',
       'getDesignNodeImage',
+      'compareDesignImage',
     ]);
   });
 });

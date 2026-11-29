@@ -194,6 +194,38 @@ console.table(
 
 节点坐标按底图尺寸换算，超出底图边界的部分会被裁剪；截取区域完全在底图外时该项失败。
 
+## compareDesignImage（实验性）
+
+> 实验性功能：参数和返回结构可能随使用反馈调整；像素级对比无法直接判断具体 CSS 属性。
+
+把画板设计图与实现截图做对比，返回差异比例、差异包围盒、3×3 分布、Top 差异区域及其候选图层 `lid`，并附差异图。截图只支持本地绝对路径或 base64/data URL，**不访问网络**。
+
+| 参数                 | 类型                               | 默认       | 说明                                                         |
+| -------------------- | ---------------------------------- | ---------- | ------------------------------------------------------------ |
+| `project_id`         | string (UUID)                      | 必填       | 项目 ID                                                      |
+| `image_id` / `name`  | —                                  | 二选一     | 画板定位                                                     |
+| `screenshot_path`    | string                             | —          | 截图本地绝对路径；与 `screenshot_base64` 二选一              |
+| `screenshot_base64`  | string                             | —          | 裸 base64 或 `data:image/...;base64,...`                     |
+| `design_crop`        | `{x,y,width,height,unit}`          | 整张画板   | 设计图裁剪；`unit=px` 为 1x 设计单位，`percent` 相对画板     |
+| `screenshot_crop`    | `{x,y,width,height,unit}`          | 整张截图   | 截图裁剪；`unit=px` 相对截图，`percent` 相对截图宽高         |
+| `compare_size`       | `auto` \| `design` \| `screenshot` | `auto`     | 统一比例的基准；`auto` 不放大任何一方                        |
+| `aspect_mode`        | `strict` \| `fill`                 | `strict`   | 宽高比不一致时：报错或拉伸                                   |
+| `threshold`          | number 0–1                         | `0.1`      | pixelmatch 感知色差阈值，越小越敏感                          |
+| `include_aa`         | boolean                            | `false`    | 是否把抗锯齿像素计入差异                                     |
+| `grid_size`          | integer 4–128                      | `16`       | 差异区域聚合块大小（对比画布像素）                           |
+| `max_regions`        | integer 1–50                       | `8`        | 返回的差异区域上限                                           |
+| `ignore_regions`     | `{x,y,width,height,unit}[]`        | `[]`       | 忽略区域（状态栏、时间、头像等），坐标相对 `screenshot_crop` |
+| `max_compare_pixels` | integer                            | `10000000` | 对比画布像素上限，超出时等比缩小                             |
+| `output`             | `image` \| `path`                  | `image`    | 返回图片，或把差异图写入临时目录并返回路径                   |
+
+行为：
+
+- 设计图原图按接口原图（通常 2x）解析；对比前把设计裁剪区和截图裁剪区缩放到同一画布。
+- 默认 `compare_size=auto`，取较低采样密度，不放大任何一方；`aspect_mode=strict` 时宽高比误差超过 0.5% 直接报错。
+- 差异区域按 `grid_size` 分块聚合，再按几何覆盖率归属到候选图层；`slice` 类型降权。
+- 文字抗锯齿、动态内容、滚动条可能造成误报，可用 `threshold`、`include_aa`、`ignore_regions` 调整。
+- 不自动搜索位移；整体偏移会表现为大面积差异。
+
 ## 临时文件
 
 `output=path` 时文件写入 `<系统临时目录>/swan-lake/`，返回绝对路径。文件名经过跨平台安全字符清洗并附加原文件名的哈希，避免不同名称清洗后撞名。

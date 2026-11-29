@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/server';
+import { compareDesignImageTool } from './compareDesignImageTool';
 import { downloadDesignImageTool } from './downloadDesignImageTool';
 import { downloadDesignSliceTool } from './downloadDesignSliceTool';
 import { getDesignNodeImageTool } from './getDesignNodeImageTool';
@@ -16,4 +17,5 @@ export function registerTools(server: McpServer): void {
   downloadDesignImageTool(server);
   downloadDesignSliceTool(server);
   getDesignNodeImageTool(server);
+  compareDesignImageTool(server);
 }
