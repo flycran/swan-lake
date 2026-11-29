@@ -19,7 +19,7 @@
   },
   "scripts": {
     "dev": "bun run src/index.ts",
-    "build": "bun build src/index.ts --outdir dist --target node",
+    "build": "bun build src/index.ts --outdir dist --target node --external sharp",
     "check:dist": "bun run scripts/check-dist.ts",
     "prepublishOnly": "bun run build",
     "test": "vitest run",
@@ -36,22 +36,22 @@
     "preview": "bun run --watch src/lanhu/render/preview/index.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "@modelcontextprotocol/server": "^2.4.0",
-    "ajv": "^8.20.0",
-    "linkedom": "^0.18.15",
-    "quick-lru": "^8.0.0",
-    "sharp": "^0.35.5",
-    "yaml": "^2.9.1",
-    "zod": "^4.6.7"
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
     "@hey-api/openapi-ts": "^0.99.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "^2.4.0",
     "@types/bun": "^1.4.5",
+    "ajv": "^8.20.0",
     "cac": "^7.1.1",
+    "linkedom": "^0.18.15",
     "playwright": "^1.65.1",
+    "quick-lru": "^8.0.0",
     "typescript": "6",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
   }
 }

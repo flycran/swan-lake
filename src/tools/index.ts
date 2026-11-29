@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import { downloadDesignImageTool } from './downloadDesignImageTool';
 import { downloadDesignSliceTool } from './downloadDesignSliceTool';
+import { getDesignNodeImageTool } from './getDesignNodeImageTool';
 import { getDesignVdomTool } from './getDesignVdomTool';
 import { listProjectImagesTool } from './listProjectImagesTool';
 import { listProjectSectorsTool } from './listProjectSectorsTool';
@@ -29,4 +30,5 @@ export function registerTools(server: McpServer): void {
   runDesignRuntimeTool(server);
   downloadDesignImageTool(server);
   downloadDesignSliceTool(server);
+  getDesignNodeImageTool(server);
 }
