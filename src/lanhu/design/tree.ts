@@ -13,7 +13,11 @@
  * 建树结果与源文档真实树逐父子对比较（6 画板 100% 一致）。蓝湖黑盒无树输出，
  * 不存在与蓝湖的直接对拍。
  */
+import packageJson from '../../../package.json';
 import type { SketchDocument, SketchNodeInfo } from './model';
+
+/** 源数据异常统一引导到仓库 issue 反馈 */
+const ISSUE_URL = `${packageJson.repository.url.replace(/\.git$/, '')}/issues/new`;
 
 /** 层级树节点：内部模型节点 + 子树与深度，无父回指（可 JSON 序列化） */
 export interface SketchLayerNode extends SketchNodeInfo {
@@ -95,4 +99,30 @@ export function flattenLayerTree(root: SketchLayerNode): SketchLayerNode[] {
   };
   walk(root);
   return out;
+}
+
+export interface LayerIndex {
+  byId: Map<string, SketchLayerNode>;
+  /** 树中存在重复 id 的集合；是否视为错误由调用方按本次请求判断 */
+  duplicated: Set<string>;
+}
+
+/** 树 → 按 id 索引；重复 id 保留首次出现的节点，并记入 duplicated */
+export function indexLayerTree(root: SketchLayerNode): LayerIndex {
+  const byId = new Map<string, SketchLayerNode>();
+  const duplicated = new Set<string>();
+  for (const node of flattenLayerTree(root)) {
+    if (node.id === undefined) continue;
+    if (byId.has(node.id)) {
+      duplicated.add(node.id);
+      continue;
+    }
+    byId.set(node.id, node);
+  }
+  return { byId, duplicated };
+}
+
+/** 请求命中源数据中的重复 id 时无法确定目标，统一提示 */
+export function duplicateLayerReason(): string {
+  return `图层 id 重复，无法确定目标。请携带画板信息前往 ${ISSUE_URL} 创建 issue。`;
 }

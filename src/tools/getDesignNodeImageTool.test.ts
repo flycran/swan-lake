@@ -3,7 +3,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cropLayers } from '../lanhu/asset/crop';
+import { cropLayersBatch } from '../lanhu/asset/crop';
 import { downloadDesignImage } from '../lanhu/asset/download';
 import { convertDesignSource } from '../lanhu/design/convert';
 import { loadDesignTree } from '../lanhu/design/load';
@@ -12,11 +12,11 @@ import { createServer } from '../server';
 
 vi.mock('../lanhu/design/load', () => ({ loadDesignTree: vi.fn() }));
 vi.mock('../lanhu/asset/download', () => ({ downloadDesignImage: vi.fn() }));
-vi.mock('../lanhu/asset/crop', () => ({ cropLayers: vi.fn() }));
+vi.mock('../lanhu/asset/crop', () => ({ cropLayersBatch: vi.fn() }));
 
 const mockedLoad = vi.mocked(loadDesignTree);
 const mockedDownload = vi.mocked(downloadDesignImage);
-const mockedCrop = vi.mocked(cropLayers);
+const mockedCrop = vi.mocked(cropLayersBatch);
 
 const projectId = '00000000-0000-4000-8000-000000000001';
 const imageId = '00000000-0000-4000-8000-000000000002';
@@ -32,6 +32,14 @@ async function connectClient(): Promise<Client> {
   return client;
 }
 
+function imageBlock(bytes: number[]): { type: 'image'; data: string; mimeType: 'image/png' } {
+  return {
+    type: 'image',
+    data: Buffer.from(bytes).toString('base64'),
+    mimeType: 'image/png',
+  };
+}
+
 function mockCropSuccess(): void {
   mockedLoad.mockResolvedValue({
     info: {},
@@ -43,9 +51,18 @@ function mockCropSuccess(): void {
     mimeType: 'image/png',
     url: 'https://example.com/board.png',
   });
-  mockedCrop.mockResolvedValue([
-    { lid: nodeId, data: Buffer.from([1, 2, 3]), mimeType: 'image/png', width: 10, height: 20 },
-  ]);
+  mockedCrop.mockResolvedValue({
+    images: [
+      {
+        lid: nodeId,
+        data: Buffer.from([1, 2, 3]),
+        mimeType: 'image/png',
+        width: 10,
+        height: 20,
+      },
+    ],
+    failures: [],
+  });
 }
 
 let client: Client;
@@ -62,13 +79,69 @@ function callTool(args: Record<string, unknown>): Promise<any> {
 
 describe('getDesignNodeImageTool', () => {
   it('从底图截取指定图层并返回 PNG', async () => {
-    const result = await callTool({ project_id: projectId, image_id: imageId, lid: nodeId });
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      lids: [nodeId],
+    });
 
-    expect(result.content).toEqual([
-      { type: 'image', data: Buffer.from([1, 2, 3]).toString('base64'), mimeType: 'image/png' },
-    ]);
+    expect(result.content).toEqual([imageBlock([1, 2, 3])]);
     expect(mockedDownload).toHaveBeenCalledWith('https://example.com/board.png');
     expect(mockedCrop).toHaveBeenCalledWith(expect.any(Buffer), tree, [nodeId]);
+  });
+
+  it('批量截取时按输入顺序返回多张 PNG', async () => {
+    mockedCrop.mockResolvedValue({
+      images: [
+        { lid: 'a', data: Buffer.from([1]), mimeType: 'image/png', width: 1, height: 1 },
+        { lid: 'b', data: Buffer.from([2]), mimeType: 'image/png', width: 2, height: 2 },
+      ],
+      failures: [],
+    });
+
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      lids: ['a', 'b'],
+    });
+
+    expect(result.content).toEqual([imageBlock([1]), imageBlock([2])]);
+    expect(mockedCrop).toHaveBeenCalledWith(expect.any(Buffer), tree, ['a', 'b']);
+  });
+
+  it('部分图层失败时返回成功图片和失败清单', async () => {
+    mockedCrop.mockResolvedValue({
+      images: [{ lid: 'a', data: Buffer.from([1]), mimeType: 'image/png', width: 1, height: 1 }],
+      failures: [{ lid: 'b', reason: '未找到图层' }],
+    });
+
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      lids: ['a', 'b'],
+    });
+
+    expect(result.content).toEqual([
+      imageBlock([1]),
+      { type: 'text', text: '以下图层处理失败：\n- b：未找到图层' },
+    ]);
+  });
+
+  it('全部图层失败时只返回失败清单', async () => {
+    mockedCrop.mockResolvedValue({
+      images: [],
+      failures: [{ lid: nodeId, reason: '未找到图层' }],
+    });
+
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      lids: [nodeId],
+    });
+
+    expect(result.content).toEqual([
+      { type: 'text', text: `以下图层处理失败：\n- ${nodeId}：未找到图层` },
+    ]);
   });
 
   it('画板缺少原图 URL 时返回错误文本', async () => {
@@ -78,32 +151,32 @@ describe('getDesignNodeImageTool', () => {
       tree,
     } as never);
 
-    const result = await callTool({ project_id: projectId, image_id: imageId, lid: nodeId });
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      lids: [nodeId],
+    });
 
     expect(result.content[0]).toEqual({ type: 'text', text: '画板缺少原图 URL' });
     expect(mockedDownload).not.toHaveBeenCalled();
   });
 
-  it('截取失败时返回错误文本', async () => {
-    mockedCrop.mockRejectedValue(new Error('未找到图层：node-1'));
+  it('底图处理失败时返回错误文本', async () => {
+    mockedCrop.mockRejectedValue(new Error('底图尺寸未知'));
 
-    const result = await callTool({ project_id: projectId, image_id: imageId, lid: nodeId });
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      lids: [nodeId],
+    });
 
-    expect(result.content[0]).toEqual({ type: 'text', text: '未找到图层：node-1' });
-  });
-
-  it('未返回截取结果时返回错误文本', async () => {
-    mockedCrop.mockResolvedValue([]);
-
-    const result = await callTool({ project_id: projectId, image_id: imageId, lid: nodeId });
-
-    expect(result.content[0]).toEqual({ type: 'text', text: `未能截取图层：${nodeId}` });
+    expect(result.content[0]).toEqual({ type: 'text', text: '底图尺寸未知' });
   });
 
   it('与真实裁图实现联动，返回尺寸正确的 PNG', async () => {
     const actual =
       await vi.importActual<typeof import('../lanhu/asset/crop')>('../lanhu/asset/crop');
-    mockedCrop.mockImplementation(actual.cropLayers);
+    mockedCrop.mockImplementation(actual.cropLayersBatch);
 
     const board = readFileSync(new URL('../../mocks/FigmaCover.png', import.meta.url));
     const root = buildLayerTree(
@@ -112,16 +185,19 @@ describe('getDesignNodeImageTool', () => {
         'd2c-figma',
       ),
     );
-    const layer = flattenLayerTree(root).find(
-      (node) =>
-        node !== root &&
-        node.id !== undefined &&
-        (node.width ?? 0) > 0 &&
-        (node.height ?? 0) > 0 &&
-        (node.left ?? 0) >= 0 &&
-        (node.top ?? 0) >= 0,
-    );
-    if (!layer?.id) throw new Error('mock 设计源缺少可截取图层');
+    const layers = flattenLayerTree(root)
+      .filter(
+        (node) =>
+          node !== root &&
+          node.id !== undefined &&
+          (node.width ?? 0) > 0 &&
+          (node.height ?? 0) > 0 &&
+          (node.left ?? 0) >= 0 &&
+          (node.top ?? 0) >= 0,
+      )
+      .slice(0, 2);
+    if (layers.length < 2) throw new Error('mock 设计源缺少可截取图层');
+    const lids = layers.map((layer) => layer.id as string);
 
     mockedLoad.mockResolvedValue({
       info: {},
@@ -140,14 +216,17 @@ describe('getDesignNodeImageTool', () => {
     const result = await callTool({
       project_id: projectId,
       image_id: imageId,
-      lid: layer.id,
+      lids,
     });
 
-    expect(result.content[0]?.type).toBe('image');
-    const png = Buffer.from(result.content[0].data, 'base64');
-    const meta = await sharp(png).metadata();
-    expect(meta.format).toBe('png');
-    expect(meta.width).toBeGreaterThan(0);
-    expect(meta.height).toBeGreaterThan(0);
+    expect(result.content).toHaveLength(2);
+    for (const block of result.content) {
+      expect(block.type).toBe('image');
+      const png = Buffer.from(block.data, 'base64');
+      const meta = await sharp(png).metadata();
+      expect(meta.format).toBe('png');
+      expect(meta.width).toBeGreaterThan(0);
+      expect(meta.height).toBeGreaterThan(0);
+    }
   });
 });

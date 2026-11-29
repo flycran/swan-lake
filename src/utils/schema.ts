@@ -37,6 +37,10 @@ export const name = z
   .max(200)
   .optional()
   .describe('画板名称，未传 image_id 时使用；必须唯一匹配，否则报错');
+export const lids = z
+  .array(z.string().min(1))
+  .min(1)
+  .describe('图层 lid 列表，取自 getDesignVdom 返回 HTML 中元素的 lid 属性值');
 export const css_vars = z
   .boolean()
   .default(false)

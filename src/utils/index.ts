@@ -11,6 +11,11 @@ export const FormatContent = {
   },
 };
 
+/** 图层批量处理的失败汇总：每行一条，lid 在前便于定位 */
+export function formatLayerFailures(failures: { lid: string; reason: string }[]): string {
+  return `以下图层处理失败：\n${failures.map(({ lid, reason }) => `- ${lid}：${reason}`).join('\n')}`;
+}
+
 export const textOffsetSlice = (input: any, offset: number) => {
   let text: string = input;
   if (typeof input === 'object') {

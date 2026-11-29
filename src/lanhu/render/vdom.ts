@@ -106,7 +106,7 @@ function buildElement(
   const { document, dataMap, infoMap, layoutMap } = engine;
   const el = document.createElement(tagNameFor(node.type));
   if (node.id !== undefined) el.setAttribute('lid', node.id);
-  // slice 标记可用导出格式，切图下载按它取 node_id 与 format
+  // slice 标记可用导出格式，切图下载按 lids 与 format 取图
   const formats: string[] = [];
   if (node.image?.imageUrl) formats.push('png');
   if (node.image?.svgUrl) formats.push('svg');
