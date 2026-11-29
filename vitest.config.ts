@@ -15,7 +15,7 @@ function mdText(): Plugin {
 
 export default defineConfig({
   test: {
-    include: ['tests/**/*.test.ts', 'src/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', 'src/**/*.test.ts', 'benchmark/src/**/*.test.ts'],
     typecheck: {
       enabled: true,
       include: ['src/**/*.test-d.ts'],

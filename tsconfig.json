@@ -12,5 +12,6 @@
     "noEmit": true,
     "types": ["bun"]
   },
-  "include": ["src", "scripts", "vitest.config.ts"]
+  "include": ["src", "scripts", "benchmark", "vitest.config.ts"],
+  "exclude": ["benchmark/results", "benchmark/.cache", "node_modules", "dist"]
 }

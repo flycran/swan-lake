@@ -1,0 +1,27 @@
+[
+  {
+    "id": "swan-lake",
+    "description": "通过 swan-lake MCP 提供设计树、样式、布局与切图等结构化信息",
+    "mcp": {
+      "command": "node",
+      "args": ["/workspace/.bench/swan-lake/dist/index.js"]
+    },
+    "bundle": {
+      "source": "dist",
+      "target": ".bench/swan-lake/dist"
+    }
+  },
+  {
+    "id": "screenshot",
+    "description": "基线方案：不提供 MCP，只把设计参考图放进项目目录",
+    "mcp": null
+  },
+  {
+    "id": "lanhu-mcp",
+    "description": "dsphper/lanhu-mcp：通过已运行的 HTTP MCP 服务提供蓝湖设计信息、截图与页面解析能力",
+    "mcp": {
+      "type": "http",
+      "url": "http://host.docker.internal:8000/mcp"
+    }
+  }
+]

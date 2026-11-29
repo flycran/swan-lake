@@ -33,6 +33,7 @@
     "compare:design": "bun run scripts/design-compare/run.ts",
     "reverse:prepare": "bun run scripts/reverse/prepare.ts",
     "reverse:diff": "bun run scripts/reverse/diff.ts",
+    "bench": "bun benchmark/src/runner/run.ts",
     "preview": "bun run --watch src/lanhu/render/preview/index.ts"
   },
   "dependencies": {
@@ -42,14 +43,17 @@
     "linkedom": "^0.18.15",
     "quick-lru": "^8.0.0",
     "sharp": "^0.35.5",
+    "ssim.js": "^3.5.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.332",
     "@biomejs/biome": "2.6.8",
     "@hey-api/openapi-ts": "^0.99.0",
     "@types/bun": "^1.4.5",
     "cac": "^7.1.1",
+    "pixelmatch": "^7.1.0",
     "playwright": "^1.65.1",
     "typescript": "6",
     "vitest": "^5.1.1"

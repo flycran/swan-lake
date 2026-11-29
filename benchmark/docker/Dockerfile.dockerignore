@@ -1,0 +1,4 @@
+*
+!benchmark/docker/**
+!benchmark/src/metrics/pixel.ts
+!benchmark/src/types.ts

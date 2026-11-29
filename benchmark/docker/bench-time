@@ -1,0 +1,14 @@
+#!/bin/sh
+# 打印本次 agent 运行的剩余时间；BENCH_DEADLINE 由 runner 注入（epoch 秒）
+if [ -z "$BENCH_DEADLINE" ]; then
+  echo "未设置时间预算"
+  exit 0
+fi
+
+now=$(date +%s)
+left=$((BENCH_DEADLINE - now))
+if [ "$left" -le 0 ]; then
+  echo "已超时 $((-left))s"
+else
+  echo "剩余 ${left}s"
+fi

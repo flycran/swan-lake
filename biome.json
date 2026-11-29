@@ -21,7 +21,7 @@
     "includes": ["**", "!src/api/**"]
   },
   "linter": {
-    "includes": ["src", "scripts", "tests", "!src/api/**"],
+    "includes": ["src", "scripts", "tests", "benchmark/**", "!src/api/**"],
     "enabled": true,
     "rules": {
       "preset": "recommended",

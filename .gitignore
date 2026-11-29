@@ -6,3 +6,5 @@ coverage/
 .env
 .reverse/
 .cache
+benchmark/results/
+benchmark/config/sample.json

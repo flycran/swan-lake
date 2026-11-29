@@ -1,0 +1,8 @@
+{
+  "id": "example",
+  "design": "https://lanhuapp.com/web/#/item/project/stage?pid=<project-id>",
+  "promptFile": "example.md",
+  "pages": ["画板名称 1", "画板名称 2"],
+  "template": "https://github.com/<org>/<template-repo>",
+  "templateRef": "main"
+}
