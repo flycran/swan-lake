@@ -312,7 +312,7 @@ export type FetchDesignJsonData = {
 
 export type FetchDesignJsonResponses = {
     /**
-     * 见 docs/lanhu-design-source-format.md
+     * 设计源数据文档
      */
     200: {
         [key: string]: unknown;

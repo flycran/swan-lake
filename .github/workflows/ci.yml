@@ -6,6 +6,13 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -18,7 +25,11 @@ jobs:
         with:
           node-version: 24
       - run: bun install --frozen-lockfile
+      - name: 代码检查
+        run: bun run check
       - run: bun run test
       - run: bun run typecheck
       - name: 构建产物并冒烟（Node 下完成 MCP 握手）
         run: bun run check:dist
+      - name: 检查发布包内容
+        run: npm pack --dry-run --ignore-scripts

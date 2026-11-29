@@ -1,0 +1,127 @@
+name: release
+
+# 推送 v* tag 时发布到 npm，并创建 GitHub Release。
+# 使用 npm Trusted Publishing（OIDC），不依赖 NPM_TOKEN。
+# publish 与 release 拆成两个 job：权限最小化，且 Release 失败时可单独重跑。
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - run: bun install --frozen-lockfile
+
+      - name: 校验 tag 与 package.json 版本
+        id: version
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          package_name="$(node -p "require('./package.json').name")"
+          package_version="$(node -p "require('./package.json').version")"
+
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "tag 格式不合法：$GITHUB_REF_NAME（应为 v1.2.3 或 v1.2.3-beta.1）" >&2
+            exit 1
+          fi
+
+          if [[ "$version" != "$package_version" ]]; then
+            echo "tag 版本 $version 与 package.json 版本 $package_version 不一致" >&2
+            exit 1
+          fi
+
+          # 版本已存在时跳过 publish，只创建 GitHub Release：
+          # 1. 首次发布必须先完成一次 bootstrap 创建 npm 包，之后才能配置 Trusted Publishing；
+          # 2. publish 成功但 Release 失败时，重跑不会重复发布。
+          if view_output="$(npm view "${package_name}@${version}" version 2>&1)"; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::${package_name}@${version} 已存在于 npm，跳过 npm publish"
+          elif [[ "$view_output" == *"E404"* ]]; then
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "查询 npm registry 上的包版本失败：" >&2
+            echo "$view_output" >&2
+            exit 1
+          fi
+
+      - name: 代码检查
+        run: bun run check
+
+      - name: 类型检查
+        run: bun run typecheck
+
+      - name: 测试
+        run: bun run test
+
+      - name: 构建并冒烟验证 dist
+        run: bun run check:dist
+
+      - name: 检查发布包内容
+        run: npm pack --dry-run --ignore-scripts
+
+      - name: 发布到 npm
+        if: steps.version.outputs.published == 'false'
+        run: |
+          set -euo pipefail
+          # 公开仓库下 Trusted Publishing 会自动附带 provenance
+          publish_args=(--access public)
+          # npm 要求预发布版本显式指定 dist-tag，否则拒绝发布
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            publish_args+=(--tag next)
+          fi
+          npm publish "${publish_args[@]}"
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 创建 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "GitHub Release $GITHUB_REF_NAME 已存在，跳过"
+            exit 0
+          fi
+          prerelease=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            prerelease+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            "${prerelease[@]}"

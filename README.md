@@ -1,10 +1,32 @@
 # Swan Lake
 
-蓝湖 (Lanhu) MCP server，TypeScript 实现。
+[![npm version](https://img.shields.io/npm/v/@swan-lake/mcp.svg)](https://www.npmjs.com/package/@swan-lake/mcp)
+[![ci](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flycran/swan-lake/actions/workflows/ci.yml)
 
-## 客户端接入（stdio）
+蓝湖 (Lanhu) 设计图 MCP server，TypeScript 实现。
 
-需要 Node 20+。蓝湖 Cookie 经 `LANHU_COOKIE` 环境变量注入。
+它把蓝湖项目里的设计数据暴露给支持 [Model Context Protocol](https://modelcontextprotocol.io/) 的 AI 客户端：列出分组与画板、读取设计图底图与虚拟 DOM、执行脚本查询布局和样式、导出整图 / 切图 / 任意图层截图。适合设计还原、设计走查和设计稿转代码等场景。
+
+## 要求
+
+- 使用：Node.js 20+
+- 开发与发布：Bun 1.4.2（见 `packageManager`）
+
+## 快速开始
+
+### 1. 获取蓝湖 Cookie
+
+`LANHU_COOKIE` 是蓝湖 Web 端的登录态 Cookie：
+
+1. 浏览器登录 <https://lanhuapp.com/web/>。
+2. 打开开发者工具 → Network，任选一个发往 `lanhuapp.com` 的请求。
+3. 复制 Request Headers 中的完整 `Cookie` 值。
+
+Cookie 在 server 启动时读取一次，修改后需要重启 MCP client / server。
+
+### 2. 配置 MCP client
+
+Claude Desktop、Cursor 等客户端的配置文件：
 
 ```json
 {
@@ -20,29 +42,110 @@
 }
 ```
 
-Windows 下 `command` 需改为 `cmd`，`args` 前置 `/c npx`。
+常见配置位置：
+
+- Claude Desktop：macOS `~/Library/Application Support/Claude/claude_desktop_config.json`；Windows `%APPDATA%\Claude\claude_desktop_config.json`；Linux `~/.config/Claude/claude_desktop_config.json`
+- Cursor：全局 `~/.cursor/mcp.json`，或项目内 `.cursor/mcp.json`
+
+Claude Code 可以直接用命令注册：
+
+```bash
+claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp
+```
+
+Windows 下 `command` 需改为 `cmd`，`args` 前置 `/c`：
+
+```json
+{
+  "command": "cmd",
+  "args": ["/c", "npx", "-y", "@swan-lake/mcp"]
+}
+```
+
+也可以全局安装后直接运行：
+
+```bash
+npm install -g @swan-lake/mcp
+swan-lake
+```
+
+## 工具
+
+| 工具                  | 用途                                              |
+| --------------------- | ------------------------------------------------- |
+| `listProjectSectors`  | 列出项目下的分组，可展开分组内画板                |
+| `listProjectImages`   | 列出项目下的画板（可按分组过滤、搜索、分页）      |
+| `getDesignVdom`       | 获取画板底图与虚拟 DOM（HTML），元素带 `lid` 标记 |
+| `runDesignRuntime`    | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式      |
+| `downloadDesignImage` | 下载整张画板原图                                  |
+| `downloadDesignSlice` | 按 `lid` 导出切图（PNG / SVG）                    |
+| `getDesignNodeImage`  | 按 `lid` 从底图裁剪任意图层截图                   |
+
+完整的参数、返回值和示例见 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)。
+
+### 典型流程
+
+1. 从蓝湖 URL 读取项目与画板：`?pid=<project_id>`、`?image_id=<image_id>`。
+2. 只有项目 ID 时，先用 `listProjectSectors` / `listProjectImages` 定位画板；也可以直接用唯一的画板名称。
+3. 用 `getDesignVdom` 同时拿到底图和虚拟 DOM，先理解视觉，再按 `lid` 定位结构。
+4. 需要精确数值时用 `runDesignRuntime` 读取 `element.style` / `element.layout`。
+5. 按需导出：整图用 `downloadDesignImage`，切图用 `downloadDesignSlice`，任意节点用 `getDesignNodeImage`。
+
+## 输出说明
+
+- 图片类工具默认直接返回 MCP image 内容，适合 AI 直接查看。
+- 传 `output: "path"` 时，文件写入系统临时目录的 `swan-lake/` 命名空间，并返回绝对路径。文件名会做安全清洗并附加哈希，避免撞名。
+- `scale` 默认 `2`（蓝湖接口原图即设计标注的 2x）；传 `1` 会重采样为一半尺寸。
+- 批量切图 / 截图时，单个图层失败不会影响其他图层，失败项以文本列出。
+
+详细行为与参数默认值以 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md) 为准。
+
+## 安全提示
+
+`LANHU_COOKIE` 等同于蓝湖账号的登录凭证：
+
+- 只通过环境变量或密钥管理工具注入，不要写入仓库、日志或共享配置。
+- 不要把带真实 Cookie 的 MCP 配置提交到版本库。
+- 怀疑泄露时，在蓝湖退出登录使旧会话失效，并重新获取 Cookie。
+
+## 开发
+
+> 开发工具链（脚本、测试、打包）只能使用 Bun，纯 Node.js 无法正常开发；发布产物在 Node 下运行。
+
+```bash
+bun install
+
+bun run dev        # 以 stdio 模式启动 server
+bun run build      # 打包到 dist/
+bun run test       # 跑测试
+bun run typecheck  # 类型检查
+bun run check      # biome lint + format 检查
+bun run format     # biome 格式化
+
+bun run check:dist     # 构建并在 Node 下验证 MCP 握手
+bun run release:verify # 发布前完整校验（check + typecheck + test + check:dist）
+```
+
+`npm pack` / `npm publish` 会通过 `prepack` 自动执行 `check:dist`，确保发布的是本次源码构建出的产物。
+
+## 发布
+
+推送到 `v*` tag 会触发 `.github/workflows/release.yml`：完整校验后通过 npm Trusted Publishing（OIDC，无需 `NPM_TOKEN`）发布，并创建 GitHub Release。
+
+首次发布需要先完成一次 bootstrap 创建 npm 包并配置 Trusted Publishing，详见 [发布流程](https://github.com/flycran/swan-lake/blob/main/docs/release.md)。
 
 ## 验证样本
 
 - `demo.fig` — 项目验证用的设计图案例：可导入 Figma，再用 Figma 插件推送蓝湖。
 - `mocks/` — 测试与差分验证用的样本（设计源 JSON、API 响应样本）。
 
-## 开发
+## 深入文档
 
-> 项目依赖`Bun`运行时，纯`NodeJs`无法正常开发
+- [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)
+- [发布流程](https://github.com/flycran/swan-lake/blob/main/docs/release.md)
+- [蓝湖前端逆向差分流水线](https://github.com/flycran/swan-lake/blob/main/docs/reverse-runbook.md)
+- [标注文本对比脚本](https://github.com/flycran/swan-lake/blob/main/scripts/design-compare/README.md)
 
-```bash
-bun install
+## License
 
-bun run dev        # 以 stdio 模式启动 server
-bun run build      # 打包到 dist/（publish 前会自动执行）
-bun run test       # 跑测试
-bun run typecheck  # 类型检查
-bun run check      # biome lint + format 检查
-bun run format     # biome 格式化
-```
-
-深入文档：
-
-- 蓝湖前端逆向差分流水线：`docs/reverse-runbook.md`
-- 标注文本对比脚本：`scripts/design-compare/README.md`
+[MIT](https://github.com/flycran/swan-lake/blob/main/LICENSE)

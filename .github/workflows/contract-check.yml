@@ -7,6 +7,9 @@ on:
     - cron: "17 3 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     # 检查蓝湖 api 真实响应结构是否符合 OpenAPI 契约
@@ -14,7 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun install
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
       - run: bun run check:api-contract
         env:
           LANHU_COOKIE: ${{ secrets.LANHU_COOKIE }}

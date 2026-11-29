@@ -135,7 +135,7 @@ export const storeSchemaRevise = <ThrowOnError extends boolean = false>(options:
  * 用普通 GET 抓取；主机必须是受批准的蓝湖源之一
  * （lanhuapp.com / *.lanhuapp.com / lanhu.oss-cn-beijing.aliyuncs.com /
  * lanhu-dds-backend.oss-cn-beijing.aliyuncs.com），此为主机范围凭证规则。
- * 内容即 docs/lanhu-design-source-format.md 所描述的设计源数据文档。
+ * 内容为蓝湖设计源数据文档。
  * 此 path 项仅用于说明传输方式，"/resource/json_url" 不是字面路径。
  *
  */

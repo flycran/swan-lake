@@ -24,7 +24,7 @@ import type {
 
 // —— 输入读取视图 ——
 // 从转换器的读取点反推得出，随转换器一起改，不对外导出：上游 JSON 没有契约，
-// 这些形状不构成任何外部承诺。完整字段观测记录见 docs/lanhu-design-source-format.md。
+// 这些形状不构成任何外部承诺。
 
 /** 变量绑定表。槽位按名字查找（color / strokes / cornerRadius / fontSize ...），故不枚举键 */
 type SourceBindings = Record<string, unknown>;
