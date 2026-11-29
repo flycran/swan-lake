@@ -78,7 +78,7 @@ describe('虚拟 DOM 层', () => {
     expect(sibling.style.color).toBe('blue');
   });
 
-  it('富文本不拆段：多段样式的文本仍是单个 <text>，元素样式取首段字体属性', () => {
+  it('富文本拆段：每段生成独立 text 并应用自身文本样式，父节点保留首段样式与整段文本', () => {
     const color = (r: number, g: number, b: number): SketchColor => ({
       r,
       g,
@@ -130,13 +130,180 @@ describe('虚拟 DOM 层', () => {
 
     const el = buildVirtualDOM(rich);
     expect(el.tagName).toBe('TEXT');
-    expect(el.children.length).toBe(0);
+    expect(el.getAttribute('lid')).toBe('rich');
     expect(el.textContent).toBe('红蓝');
     expect(el.style.width).toBe('120px');
     expect(el.style.height).toBe('40px');
     expect(el.style.fontSize).toBe('20px');
     expect(el.style.color).toBe('#FF0000');
     expect(el.style.fontStyle).toBe('normal');
+
+    const segments = Array.from(el.children) as LanhuElement[];
+    expect(segments.map((segment) => segment.tagName)).toEqual(['TEXT', 'TEXT']);
+    expect(segments.map((segment) => segment.textContent)).toEqual(['红', '蓝']);
+    expect(segments.map((segment) => segment.getAttribute('lid'))).toEqual([null, null]);
+    expect(segments[0]?.style.color).toBe('#FF0000');
+    expect(segments[0]?.style.fontSize).toBe('20px');
+    expect(segments[1]?.style.color).toBe('#0000FF');
+    expect(segments[1]?.style.fontSize).toBe('14px');
+    expect(segments[1]?.style.fontStyle).toBe('italic');
+    // run 节点只承载文本样式，不带布局声明
+    for (const segment of segments) {
+      expect(segment.style.position).toBe('');
+      expect(segment.style.width).toBe('');
+      expect(segment.style.height).toBe('');
+      expect(segment.style.transform).toBe('');
+    }
+
+    const html = serialize(el, { inlineStyle: true });
+    expect(html).toContain('>红</text>');
+    expect(html).toContain('>蓝</text>');
+  });
+
+  it('富文本拆段：run 无 content 时按 location/length 从整段文本切出', () => {
+    const color = (r: number, g: number, b: number): SketchColor => ({
+      r,
+      g,
+      b,
+      a: 1,
+      value: `#${[r, g, b].map((v) => v.toString(16)).join('')}`,
+    });
+    const runAt = (
+      location: number,
+      length: number,
+      size: number,
+      fill: SketchColor,
+      style: string,
+    ): SketchTextStyle => ({
+      font: 'Inter-Regular',
+      size,
+      line: 40,
+      color: fill,
+      spacing: 0,
+      spacingPercent: null,
+      strikethrough: 0,
+      transform: 0,
+      style,
+      location,
+      length,
+    });
+    const red = color(255, 0, 0);
+    const blue = color(0, 0, 255);
+    const rich: SketchLayerNode = {
+      id: 'ranged',
+      parentID: null,
+      type: 'text',
+      left: 0,
+      top: 0,
+      width: 120,
+      height: 40,
+      level: 0,
+      children: [],
+      font: {
+        content: '红蓝',
+        styles: [runAt(0, 1, 20, red, 'normal'), runAt(1, 1, 14, blue, 'italic')],
+        font: 'Inter-Regular',
+        size: 20,
+        line: 40,
+        color: red,
+        spacing: 0,
+        spacingPercent: null,
+        transform: 0,
+      },
+    };
+
+    const el = buildVirtualDOM(rich);
+    expect(el.textContent).toBe('红蓝');
+    const segments = Array.from(el.children) as LanhuElement[];
+    expect(segments.map((segment) => segment.textContent)).toEqual(['红', '蓝']);
+    expect(segments[1]?.style.color).toBe('#0000FF');
+  });
+
+  it('富文本拆段：run 内容与整段文本不一致时改用 location/length 切分', () => {
+    const fill: SketchColor = { r: 255, g: 0, b: 0, a: 1, value: '#ff0000' };
+    const duplicated = (location: number, size: number): SketchTextStyle => ({
+      content: '红蓝',
+      font: 'Inter-Regular',
+      size,
+      line: 40,
+      color: fill,
+      spacing: 0,
+      spacingPercent: null,
+      strikethrough: 0,
+      transform: 0,
+      style: 'normal',
+      location,
+      length: 1,
+    });
+    const rich: SketchLayerNode = {
+      id: 'duplicated',
+      parentID: null,
+      type: 'text',
+      left: 0,
+      top: 0,
+      width: 120,
+      height: 40,
+      level: 0,
+      children: [],
+      font: {
+        content: '红蓝',
+        styles: [duplicated(0, 20), duplicated(1, 14)],
+        font: 'Inter-Regular',
+        size: 20,
+        line: 40,
+        color: fill,
+        spacing: 0,
+        spacingPercent: null,
+        transform: 0,
+      },
+    };
+
+    const el = buildVirtualDOM(rich);
+    expect(el.textContent).toBe('红蓝');
+    const segments = Array.from(el.children) as LanhuElement[];
+    expect(segments.map((segment) => segment.textContent)).toEqual(['红', '蓝']);
+    expect(segments[1]?.style.fontSize).toBe('14px');
+  });
+
+  it('富文本拆段：run 既无 content 也无区间时退回单元素整段文本', () => {
+    const fill: SketchColor = { r: 255, g: 0, b: 0, a: 1, value: '#ff0000' };
+    const bare = (size: number): SketchTextStyle => ({
+      font: 'Inter-Regular',
+      size,
+      line: 40,
+      color: fill,
+      spacing: 0,
+      spacingPercent: null,
+      strikethrough: 0,
+      transform: 0,
+      style: 'normal',
+    });
+    const rich: SketchLayerNode = {
+      id: 'bare',
+      parentID: null,
+      type: 'text',
+      left: 0,
+      top: 0,
+      width: 120,
+      height: 40,
+      level: 0,
+      children: [],
+      font: {
+        content: '红蓝',
+        styles: [bare(20), bare(14)],
+        font: 'Inter-Regular',
+        size: 20,
+        line: 40,
+        color: fill,
+        spacing: 0,
+        spacingPercent: null,
+        transform: 0,
+      },
+    };
+
+    const el = buildVirtualDOM(rich);
+    expect(el.children.length).toBe(0);
+    expect(el.textContent).toBe('红蓝');
   });
 
   it('layout：根画板为 relative 包含块，子层相对父级解算全局坐标', () => {
