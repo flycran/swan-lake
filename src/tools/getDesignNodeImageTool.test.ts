@@ -9,14 +9,23 @@ import { convertDesignSource } from '../lanhu/design/convert';
 import { loadDesignTree } from '../lanhu/design/load';
 import { buildLayerTree, flattenLayerTree } from '../lanhu/design/tree';
 import { createServer } from '../server';
+import { writeTempAsset } from '../utils/assetOutput';
 
 vi.mock('../lanhu/design/load', () => ({ loadDesignTree: vi.fn() }));
 vi.mock('../lanhu/asset/download', () => ({ downloadDesignImage: vi.fn() }));
 vi.mock('../lanhu/asset/crop', () => ({ cropLayersBatch: vi.fn() }));
+vi.mock('../utils/assetOutput', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/assetOutput')>();
+  return {
+    ...actual,
+    writeTempAsset: vi.fn(async (fileName: string) => `/tmp/swan-lake/${fileName}`),
+  };
+});
 
 const mockedLoad = vi.mocked(loadDesignTree);
 const mockedDownload = vi.mocked(downloadDesignImage);
 const mockedCrop = vi.mocked(cropLayersBatch);
+const mockedWrite = vi.mocked(writeTempAsset);
 
 const projectId = '00000000-0000-4000-8000-000000000001';
 const imageId = '00000000-0000-4000-8000-000000000002';
@@ -87,7 +96,7 @@ describe('getDesignNodeImageTool', () => {
 
     expect(result.content).toEqual([imageBlock([1, 2, 3])]);
     expect(mockedDownload).toHaveBeenCalledWith('https://example.com/board.png');
-    expect(mockedCrop).toHaveBeenCalledWith(expect.any(Buffer), tree, [nodeId]);
+    expect(mockedCrop).toHaveBeenCalledWith(expect.any(Buffer), tree, [nodeId], 2);
   });
 
   it('批量截取时按输入顺序返回多张 PNG', async () => {
@@ -106,7 +115,7 @@ describe('getDesignNodeImageTool', () => {
     });
 
     expect(result.content).toEqual([imageBlock([1]), imageBlock([2])]);
-    expect(mockedCrop).toHaveBeenCalledWith(expect.any(Buffer), tree, ['a', 'b']);
+    expect(mockedCrop).toHaveBeenCalledWith(expect.any(Buffer), tree, ['a', 'b'], 2);
   });
 
   it('部分图层失败时返回成功图片和失败清单', async () => {
@@ -228,5 +237,33 @@ describe('getDesignNodeImageTool', () => {
       expect(meta.width).toBeGreaterThan(0);
       expect(meta.height).toBeGreaterThan(0);
     }
+  });
+
+  it('scale 透传给裁图层', async () => {
+    await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      lids: [nodeId],
+      scale: 1,
+    });
+
+    expect(mockedCrop).toHaveBeenCalledWith(expect.any(Buffer), tree, [nodeId], 1);
+  });
+
+  it('output=path 时写入临时命名空间并返回本地路径', async () => {
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      lids: [nodeId],
+      output: 'path',
+    });
+
+    expect(result.content).toEqual([
+      { type: 'text', text: `${nodeId}: /tmp/swan-lake/node-${imageId}-${nodeId}-2x.png` },
+    ]);
+    expect(mockedWrite).toHaveBeenCalledWith(
+      `node-${imageId}-${nodeId}-2x.png`,
+      expect.objectContaining({ mimeType: 'image/png' }),
+    );
   });
 });

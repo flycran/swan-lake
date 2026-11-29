@@ -43,9 +43,22 @@ export const lids = z
   .describe('图层 lid 列表，取自 getDesignVdom 返回 HTML 中元素的 lid 属性值');
 export const css_vars = z
   .boolean()
-  .default(false)
+  .default(true)
   .describe(
-    '是否启用 CSS 变量模式：token 绑定值输出为 var(--token)，token 声明以 <style>:root{...}</style> 挂在文档上（与画板根元素并列）；运行时可用 document.querySelector("style") 读取 token',
+    '是否启用 CSS 变量模式（默认开启）：token 绑定值输出为 var(--token)，token 声明以 <style>:root{...}</style> 挂在文档上（与画板根元素并列）。传 false 关闭',
+  );
+
+export const scale = z
+  .number()
+  .positive()
+  .default(2)
+  .describe('导出倍率，默认 2（接口原图即设计标注的 2x）；传 1 会重采样为原图一半尺寸');
+
+export const output = z
+  .enum(['image', 'path'])
+  .default('image')
+  .describe(
+    '返回形式：image 直接返回图片（默认）；path 保存到系统临时目录的 swan-lake 命名空间并返回本地路径',
   );
 
 export const limit = z

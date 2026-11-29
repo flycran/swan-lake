@@ -9,6 +9,25 @@ export interface ImageTarget {
   name?: string;
 }
 
+export interface ImageCandidate {
+  id: string;
+  name: string;
+}
+
+/** 按名称定位画板命中多个时抛出，候选清单随异常返回给调用方 */
+export class DuplicateImageNameError extends Error {
+  readonly candidates: ImageCandidate[];
+
+  constructor(name: string, candidates: ImageCandidate[]) {
+    const list = candidates.map((candidate) => `- ${candidate.name}（${candidate.id}）`).join('\n');
+    super(
+      `画板名称不唯一：${name}（${candidates.length} 个匹配）。请从以下画板中选择并传入 image_id：\n${list}`,
+    );
+    this.name = 'DuplicateImageNameError';
+    this.candidates = candidates;
+  }
+}
+
 export async function resolveImageTarget(params: {
   project_id: string;
   image_id?: string;
@@ -24,7 +43,10 @@ export async function resolveImageTarget(params: {
   const matches = res.data.data.images.filter((image) => image.name === params.name);
   if (matches.length === 0) throw new Error(`未找到画板：${params.name}`);
   if (matches.length > 1) {
-    throw new Error(`画板名称不唯一：${params.name}（${matches.length} 个匹配），请改用 image_id`);
+    throw new DuplicateImageNameError(
+      params.name,
+      matches.map((image) => ({ id: image.id, name: image.name })),
+    );
   }
   const image = matches[0] as (typeof matches)[number];
   return { imageId: image.id, name: image.name };

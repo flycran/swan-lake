@@ -4,12 +4,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadDesignSlice } from '../lanhu/asset/download';
 import { loadDesignTree } from '../lanhu/design/load';
 import { createServer } from '../server';
+import { writeTempAsset } from '../utils/assetOutput';
 
 vi.mock('../lanhu/design/load', () => ({ loadDesignTree: vi.fn() }));
 vi.mock('../lanhu/asset/download', () => ({ downloadDesignSlice: vi.fn() }));
+vi.mock('../utils/assetOutput', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/assetOutput')>();
+  return {
+    ...actual,
+    writeTempAsset: vi.fn(async (fileName: string) => `/tmp/swan-lake/${fileName}`),
+  };
+});
 
 const mockedLoad = vi.mocked(loadDesignTree);
 const mockedDownloadSlice = vi.mocked(downloadDesignSlice);
+const mockedWrite = vi.mocked(writeTempAsset);
 
 const projectId = '00000000-0000-4000-8000-000000000001';
 const imageId = '00000000-0000-4000-8000-000000000002';
@@ -93,8 +102,8 @@ describe('downloadDesignSliceTool', () => {
       { type: 'text', text: 'b\n```svg\n<svg/>\n```' },
     ]);
     expect(mockedDownloadSlice).toHaveBeenCalledTimes(2);
-    expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png');
-    expect(mockedDownloadSlice).toHaveBeenCalledWith(svgSlice.image, 'png');
+    expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', 2);
+    expect(mockedDownloadSlice).toHaveBeenCalledWith(svgSlice.image, 'png', 2);
   });
 
   it('部分图层失败时返回成功切图和失败清单', async () => {
@@ -147,5 +156,35 @@ describe('downloadDesignSliceTool', () => {
     expect(result.content[0]?.type).toBe('text');
     expect(result.content[0].text).toContain('a：图层 id 重复，无法确定目标');
     expect(mockedDownloadSlice).not.toHaveBeenCalled();
+  });
+
+  it('按 scale 透传给下载层', async () => {
+    await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      lids: ['a'],
+      scale: 1,
+    });
+
+    expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', 1);
+  });
+
+  it('output=path 时写入临时命名空间并返回本地路径', async () => {
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      lids: ['a', 'b'],
+      output: 'path',
+    });
+
+    expect(result.content).toEqual([
+      { type: 'text', text: `a: /tmp/swan-lake/slice-${imageId}-a-2x.png` },
+      { type: 'text', text: `b: /tmp/swan-lake/slice-${imageId}-b-2x.svg` },
+    ]);
+    expect(mockedWrite).toHaveBeenCalledTimes(2);
+    expect(mockedWrite).toHaveBeenCalledWith(
+      `slice-${imageId}-a-2x.png`,
+      expect.objectContaining({ mimeType: 'image/png' }),
+    );
   });
 });

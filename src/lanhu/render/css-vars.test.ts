@@ -4,7 +4,7 @@ import type { SketchLayerNode } from '../design/tree';
 import { runScript } from './runtime';
 import { tokenFormatters } from './style';
 import { collectTokenVariables } from './tokens';
-import { buildVirtualDOM, type LanhuElement, serialize } from './vdom';
+import { buildVirtualDOM, type LanhuDocument, type LanhuElement, serialize } from './vdom';
 
 const color = (value: string, swatchName?: string): SketchColor => {
   const hex = value.replace('#', '');
@@ -185,19 +185,21 @@ describe('CSS 变量模式', () => {
     expect(html).toContain('color: var(--text-color);');
   });
 
-  it('构建时把 token 样式挂到文档 body 首位，与画板根元素并列', () => {
+  it('构建时把 token 样式挂到文档 body 首位，并暴露为 document.styleElement', () => {
     const root = buildVirtualDOM(tree, { cssVars: true });
-    const body = root.ownerDocument.body;
-    expect(body.firstElementChild?.tagName).toBe('STYLE');
-    expect(body.lastElementChild).toBe(root);
+    const doc = root.ownerDocument as LanhuDocument;
+    expect(doc.body.firstElementChild?.tagName).toBe('STYLE');
+    expect(doc.body.lastElementChild).toBe(root);
+    expect(doc.styleElement).toBe(doc.querySelector('style'));
+    expect(doc.styleElement?.textContent).toContain('--size-w: 100px;');
   });
 
-  it('运行时可从 document 读取 token 样式', () => {
+  it('运行时可从 document.styleElement 读取 token 样式', () => {
     const root = buildVirtualDOM(tree, { cssVars: true });
     const { calls, error } = runScript(
       root,
       `
-      const style = document.querySelector('style');
+      const style = document.styleElement;
       const token = style?.sheet?.cssRules[0].style.getPropertyValue('--size-w');
       console.log(style?.textContent ?? null, token, String(root.children[0].style.width));
       `,
@@ -209,9 +211,11 @@ describe('CSS 变量模式', () => {
   });
 
   it('默认模式保持原有内联 token 声明', () => {
-    const html = serialize(buildVirtualDOM(tree), { inlineStyle: true });
+    const root = buildVirtualDOM(tree);
+    const html = serialize(root, { inlineStyle: true });
     expect(html).toContain('--size-w: 100px;');
     expect(html).not.toContain('var(--size-w)');
     expect(html).not.toContain('<style>');
+    expect((root.ownerDocument as LanhuDocument).styleElement).toBeUndefined();
   });
 });

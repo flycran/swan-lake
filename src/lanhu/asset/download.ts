@@ -6,6 +6,7 @@
  */
 import { client } from '../../api/client.gen';
 import type { SketchImage } from '../design/model';
+import { resampleRaster, SOURCE_SCALE } from './resample';
 
 export type AssetFormat = 'png' | 'svg';
 
@@ -65,15 +66,32 @@ export function pickArtboardAsset(rawUrl: string): AssetRef {
 export async function downloadDesignSlice(
   image: SketchImage | undefined,
   format: AssetFormat = 'png',
+  scale: number = SOURCE_SCALE,
 ): Promise<DownloadedAsset> {
   const ref = pickSliceAsset(image, format);
   if (!ref) throw new Error('切图缺少可用资源');
-  return downloadAsset(ref.url);
+  return maybeResample(await downloadAsset(ref.url), scale);
 }
 
 /** 下载设计图（整张画板原图） */
-export async function downloadDesignImage(url: string): Promise<DownloadedAsset> {
-  return downloadAsset(pickArtboardAsset(url).url);
+export async function downloadDesignImage(
+  url: string,
+  scale: number = SOURCE_SCALE,
+): Promise<DownloadedAsset> {
+  return maybeResample(await downloadAsset(pickArtboardAsset(url).url), scale);
+}
+
+/** 仅光栅需要重采样；SVG 是矢量，倍率由使用方决定 */
+async function maybeResample(asset: DownloadedAsset, scale: number): Promise<DownloadedAsset> {
+  if (asset.mimeType !== 'image/png' || scale === SOURCE_SCALE) return asset;
+  const resampled = await resampleRaster(Buffer.from(asset.data), scale);
+  return {
+    ...asset,
+    data: resampled.data.buffer.slice(
+      resampled.data.byteOffset,
+      resampled.data.byteOffset + resampled.data.byteLength,
+    ) as ArrayBuffer,
+  };
 }
 
 function stripOssProcess(rawUrl: string): string {

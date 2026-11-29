@@ -4,8 +4,9 @@ import { type DownloadedAsset, downloadDesignSlice } from '../lanhu/asset/downlo
 import { loadDesignTree } from '../lanhu/design/load';
 import { duplicateLayerReason, indexLayerTree } from '../lanhu/design/tree';
 import { FormatContent, formatLayerFailures } from '../utils';
+import { imageContent, writeTempAsset } from '../utils/assetOutput';
 import { errorMessage, resolveImageTarget } from '../utils/designTarget';
-import { image_id, lids, name, project_id } from '../utils/schema';
+import { image_id, lids, name, output, project_id, scale } from '../utils/schema';
 
 const inputSchema = z.object({
   project_id,
@@ -16,6 +17,8 @@ const inputSchema = z.object({
     .enum(['png', 'svg'])
     .default('png')
     .describe('输出格式；PNG 返回图片，SVG 返回源码文本'),
+  scale,
+  output,
 });
 
 export type downloadDesignSliceParams = z.output<typeof inputSchema>;
@@ -25,10 +28,10 @@ export function downloadDesignSliceTool(server: McpServer) {
     'downloadDesignSlice',
     {
       description:
-        '下载切图：一次可传多个图层 lid；PNG 返回图片，SVG 返回源码文本。个别图层失败不影响其他图层，失败项以文本列出。',
+        '下载切图：一次可传多个图层 lid。PNG 默认返回 2x 图片，scale=1 重采样为一半尺寸；SVG 返回源码文本。output=path 时保存到系统临时目录并返回本地路径。个别图层失败不影响其他图层，失败项以文本列出。',
       inputSchema,
     },
-    async ({ project_id, image_id, name, lids, format }) => {
+    async ({ project_id, image_id, name, lids, format, scale, output }) => {
       try {
         const target = await resolveImageTarget({ project_id, image_id, name });
         const { tree } = await loadDesignTree(project_id, target.imageId);
@@ -47,7 +50,7 @@ export function downloadDesignSliceTool(server: McpServer) {
                 const node = byId.get(lid);
                 if (!node) throw new Error('未找到图层');
                 if (!node.image) throw new Error('图层不是切图');
-                return { lid, asset: await downloadDesignSlice(node.image, format) };
+                return { lid, asset: await downloadDesignSlice(node.image, format, scale) };
               } catch (error) {
                 return { lid, reason: errorMessage(error) };
               }
@@ -65,18 +68,21 @@ export function downloadDesignSliceTool(server: McpServer) {
             failures.push({ lid: result.lid, reason: result.reason });
             continue;
           }
-          if (result.asset.mimeType === 'image/svg+xml') {
+          const isSvg = result.asset.mimeType === 'image/svg+xml';
+          if (output === 'path') {
+            const filePath = await writeTempAsset(
+              `slice-${target.imageId}-${result.lid}-${scale}x.${isSvg ? 'svg' : 'png'}`,
+              result.asset,
+            );
+            content.push({ type: 'text', text: `${result.lid}: ${filePath}` });
+          } else if (isSvg) {
             const svg = Buffer.from(result.asset.data).toString('utf8');
             content.push({
               type: 'text',
               text: `${result.lid}\n\`\`\`svg\n${svg}\n\`\`\``,
             });
           } else {
-            content.push({
-              type: 'image',
-              data: Buffer.from(result.asset.data).toString('base64'),
-              mimeType: result.asset.mimeType,
-            });
+            content.push(imageContent(result.asset));
           }
         }
 

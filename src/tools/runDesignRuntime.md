@@ -9,7 +9,7 @@
 
 ## 入口
 
-`document.artboardElement` 返回画板根元素（`root` 是等价别名）：
+`document.artboardElement` 返回画板根元素（`root` 是等价别名）。它与下文 `document.styleElement` 都是本运行时注入的非标准属性，不是浏览器标准 DOM 接口：
 
 - `document.artboardElement.querySelector('view')` / `querySelectorAll('text')`：按标签查询
 - `document.artboardElement.querySelector('[lid="图层id"]')`：按图层 id 查询
@@ -17,12 +17,13 @@
 
 切图元素额外带 `slice` 属性，值为可用格式（如 `png svg`）。
 
-## CSS 变量（可选）
+## CSS 变量（默认开启）
 
-传 `css_vars=true` 时，token 绑定值输出为 `var(--token)`，整图 token 声明以 `<style>` 元素挂在 `document` 上（body 首位，与画板根元素并列）：
+默认（`css_vars=true`）token 绑定值输出为 `var(--token)`，整图 token 声明以 `<style>` 元素挂在 `document` 上（body 首位，与画板根元素并列），并暴露为 `document.styleElement`；传 `css_vars=false` 或没有任何 token 时该属性为 `undefined`：
 
-- `document.querySelector('style')?.textContent`：原始 CSS 文本
-- `document.querySelector('style')?.sheet?.cssRules[0].style.getPropertyValue('--token')`：按 token 名读取
+- `document.styleElement`：token 样式表节点
+- `document.styleElement?.textContent`：原始 CSS 文本
+- `document.styleElement?.sheet?.cssRules[0].style.getPropertyValue('--token')`：按 token 名读取
 
 `element.style` 里的值仍是 `var(--token)` 字面量，环境不解析 CSS 级联。
 

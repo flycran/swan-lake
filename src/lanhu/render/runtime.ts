@@ -6,7 +6,7 @@
  * 超时与运行异常以字符串形式进 error，不向调用方抛出。
  */
 import vm from 'node:vm';
-import type { LanhuElement } from './vdom';
+import type { LanhuDocument, LanhuElement } from './vdom';
 
 export type ConsoleMethod = 'log' | 'info' | 'warn' | 'error' | 'debug' | 'table';
 
@@ -34,7 +34,7 @@ export function runScript(root: LanhuElement, code: string, options: RunOptions 
     (...args: unknown[]) => {
       calls.push({ method, args });
     };
-  const document = root.ownerDocument as Document & { artboardElement?: LanhuElement };
+  const document = root.ownerDocument as LanhuDocument;
   // 每个画板有独立 document，该入口只在本画板文档上生效，无需清理
   Object.defineProperty(document, 'artboardElement', {
     get: () => root,

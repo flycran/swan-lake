@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import { duplicateLayerReason, indexLayerTree, type SketchLayerNode } from '../design/tree';
+import { resampleRaster, SOURCE_SCALE } from './resample';
 
 export type CropSource = string | Buffer | Uint8Array;
 
@@ -30,6 +31,7 @@ export async function cropLayersBatch(
   background: CropSource,
   root: SketchLayerNode,
   lids: string[],
+  scale: number = SOURCE_SCALE,
 ): Promise<CropResult> {
   const rootWidth = root.width ?? 0;
   const rootHeight = root.height ?? 0;
@@ -73,19 +75,20 @@ export async function cropLayersBatch(
         );
         if (right <= left || bottom <= top) throw new Error('截取区域超出底图范围');
 
-        const data = await base
+        const raw = await base
           .clone()
           .extract({ left, top, width: right - left, height: bottom - top })
           .png()
           .toBuffer();
+        const resampled = await resampleRaster(raw, scale);
 
         return {
           image: {
             lid,
-            data,
+            data: resampled.data,
             mimeType: 'image/png' as const,
-            width: right - left,
-            height: bottom - top,
+            width: resampled.width,
+            height: resampled.height,
           },
         };
       } catch (error) {
@@ -113,8 +116,9 @@ export async function cropLayers(
   background: CropSource,
   root: SketchLayerNode,
   lids: string[],
+  scale: number = SOURCE_SCALE,
 ): Promise<CroppedImage[]> {
-  const { images, failures } = await cropLayersBatch(background, root, lids);
+  const { images, failures } = await cropLayersBatch(background, root, lids, scale);
   if (failures.length > 0) {
     throw new Error(failures.map(({ lid, reason }) => `${lid}：${reason}`).join('；'));
   }

@@ -17,8 +17,16 @@ export type LanhuElement = HTMLElement & {
   readonly layout: NodeLayout;
 };
 
+/** 画板文档：除标准 Document 外，挂载画板与 token 样式表入口 */
+export type LanhuDocument = Document & {
+  /** 画板根元素；由 runScript 在沙箱中注入 */
+  artboardElement?: LanhuElement;
+  /** token 样式表节点；cssVars 且存在 token 时挂载在 document 上 */
+  styleElement?: HTMLStyleElement;
+};
+
 interface Engine {
-  document: Document;
+  document: LanhuDocument;
   dataMap: WeakMap<Element, SketchLayerNode>;
   infoMap: WeakMap<Element, SketchNodeInfo>;
   layoutMap: WeakMap<Element, NodeLayout>;
@@ -135,7 +143,7 @@ function buildElement(
 export interface BuildOptions {
   /**
    * token 绑定值输出为 `var(--token)`，并把整图 token 声明作为 `<style>` 元素
-   * 挂到文档 body 首位（与画板根元素并列），运行时可直接读取。
+   * 挂到文档 body 首位（与画板根元素并列），同时暴露为 `document.styleElement`。
    */
   cssVars?: boolean;
 }
@@ -148,13 +156,17 @@ function cssVariablesText(variables: Record<string, string>): string {
   return `\n:root {\n${declarations}\n}`;
 }
 
-/** token 声明 → 文档 body 首位的 style 元素，与画板根元素一样属于文档本身 */
-function attachTokenStyle(doc: Document, variables: Record<string, string>): void {
+/** token 声明 → 文档 body 首位的 style 元素，并挂载为 document.styleElement */
+function attachTokenStyle(doc: LanhuDocument, variables: Record<string, string>): void {
   const text = cssVariablesText(variables);
   if (!text) return;
   const style = doc.createElement('style');
   style.textContent = text;
   doc.body.insertBefore(style, doc.body.firstChild);
+  Object.defineProperty(doc, 'styleElement', {
+    get: () => style,
+    configurable: true,
+  });
 }
 
 /** 层树 → 虚拟 DOM 树，返回画板根元素（其 ownerDocument 即本画板文档） */
