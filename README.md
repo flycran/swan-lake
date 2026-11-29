@@ -7,6 +7,56 @@
 
 它把蓝湖项目里的设计数据暴露给支持 [Model Context Protocol](https://modelcontextprotocol.io/) 的 AI 客户端：列出分组与画板、读取设计图底图与虚拟 DOM、执行脚本查询布局和样式、导出整图 / 切图 / 任意图层截图。适合设计还原、设计走查和设计稿转代码等场景。
 
+> 维护承诺：在出现可靠的替代方案（例如官方 MCP）之前，本项目会持续维护。欢迎[报告问题](https://github.com/flycran/swan-lake/issues/new?labels=bug)、[提交想法](https://github.com/flycran/swan-lake/issues/new?labels=enhancement)、[参与贡献](https://github.com/flycran/swan-lake/pulls)。
+
+## 快速使用
+
+```json
+"swan-lake": {
+  "command": "npx",
+  "args": ["-y", "@swan-lake/mcp"],
+  "env": {
+    "LANHU_COOKIE": "<your-cookie>"
+  }
+}
+```
+
+## 为什么是 Swan Lake
+
+### 虚拟 DOM，而不是原始 JSON
+
+蓝湖接口返回的是各设计工具的源 JSON，层级、坐标、颜色、字体分散在源格式各自的字段里；要还原 UI，得先把这些字段翻译成渲染语义。Swan Lake 在读取时完成归一化，直接输出带计算样式的 HTML 虚拟 DOM，结构与最终渲染一致，AI 按 DOM 树就能理解布局。坐标、行高、颜色都已换算为最终渲染值，元素上的 `lid` 用于后续定位与切图。
+
+### VDOM Runtime：需要什么就算什么
+
+Swan Lake 通过 `runDesignRuntime` 在虚拟 DOM 上提供了一个轻量 JS 运行时。LLM 不必把整棵图层树塞进上下文，而是写一段脚本查询、计算，只返回真正需要的结果。运行时基于 linkedom，不启动真实浏览器，没有页面加载和截图开销；结果通过 `console.*` 输出，其余内容不会进入上下文。脚本里的 `root` 是画板根元素，即 `document.artboardElement` 的别名。
+
+```js
+// 统计并筛选标题文本，其余数据不进入上下文
+console.table(
+  [...root.querySelectorAll('text')]
+    .filter((e) => parseFloat(e.style.fontSize) >= 24)
+    .map((e) => ({ text: e.textContent, size: e.style.fontSize, color: e.style.color })),
+);
+```
+
+### 多来源支持
+
+Swan Lake 读取蓝湖的源数据并自行归一化，理论上兼容从任何工具导入蓝湖的设计图。目前 Figma 与 MasterGo 有完整样本，转换语义与蓝湖前端逐值对拍通过；Photoshop 与 Adobe XD 的转换链路已实现，但尚无样本验证，属于理论兼容。
+
+### 与主流方案的对比
+
+| 项目             | Swan Lake                         | [dsphper/lanhu-mcp](https://github.com/dsphper/lanhu-mcp) | [MrDgbot/lanhu-mcp](https://github.com/MrDgbot/lanhu-mcp) |
+| ---------------- | --------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
+| 实现             | TypeScript                        | Python + Playwright                                       | TypeScript                                                |
+| 设计数据形态     | 带计算样式的虚拟 DOM              | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
+| 任意脚本查询     | ✅ `runDesignRuntime`             | —                                                         | —                                                         |
+| 依赖真实浏览器   | 否，linkedom 虚拟 DOM             | 是，需要 Chromium                                         | 否                                                        |
+| 设计图与截图对比 | ✅ `compareDesignImage`（实验性） | —                                                         | —                                                         |
+| 主要定位         | 设计数据读取、还原与走查          | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
+
+以上对比依据各项目公开文档整理，能力范围以其最新说明为准。Swan Lake 的取舍是把设计数据以最接近渲染的形式交给 AI，而不是预先写死分析结果——需要什么就查什么，查询方式不受工具预设限制。
+
 ## 要求
 
 - 使用：Node.js 20+
@@ -135,11 +185,6 @@ bun run release:verify # 发布前完整校验（check + typecheck + test + chec
 推送到 `v*` tag 会触发 `.github/workflows/release.yml`：完整校验后通过 npm Trusted Publishing（OIDC，无需 `NPM_TOKEN`）发布，并创建 GitHub Release。
 
 首次发布需要先完成一次 bootstrap 创建 npm 包并配置 Trusted Publishing，详见 [发布流程](https://github.com/flycran/swan-lake/blob/main/docs/release.md)。
-
-## 验证样本
-
-- `demo.fig` — 项目验证用的设计图案例：可导入 Figma，再用 Figma 插件推送蓝湖。
-- `mocks/` — 测试与差分验证用的样本（设计源 JSON、API 响应样本）。
 
 ## 深入文档
 
