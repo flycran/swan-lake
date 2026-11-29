@@ -6,7 +6,8 @@
  * （官方「位置」即画板全局坐标），代码取 getAttribute('style') 的声明文本。
  * 官方代码块只有元素级一份，富文本各段的样式不参与比较。
  *
- * 只做文本对比，不解析 CSS、不归一化颜色：格式差异一律视为引擎待对齐项。
+ * 只做文本对比；两侧声明先经 Biome CSS formatter 归一化，纯格式差异
+ * （函数内空白、十六进制大小写、逗号后空白等）不参与判定。
  * 官方数据只能从登录页读取，因此不接入 CI，按需本地执行。
  *
  * 用法：
@@ -27,6 +28,7 @@ import {
 } from '../../src/lanhu/design/convert';
 import { buildLayerTree } from '../../src/lanhu/design/tree';
 import { buildVirtualDOM, type LanhuElement } from '../../src/lanhu/render/vdom';
+import { createCssDeclarationFormatter } from './css-normalize';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
 const DEFAULT_STATE = join(ROOT, '.playwright-mcp/design-compare-state.json');
@@ -313,7 +315,15 @@ interface CompareRow {
 }
 
 /** 官方图层的 data-id 即图层序号，与虚拟 DOM 的先序一一对应 */
-function compare(records: OfficialRecord[], root: LanhuElement, els: LanhuElement[]): CompareRow[] {
+function compare(
+  records: OfficialRecord[],
+  root: LanhuElement,
+  els: LanhuElement[],
+  formatDeclaration: (declaration: string) => string,
+): CompareRow[] {
+  // 行序不属于语义：先归一化格式，再按行字符串排序后拼接比较
+  const normalizeLines = (lines: string[]): string[] =>
+    lines.map(formatDeclaration).filter(Boolean).sort();
   return records.map((record) => {
     const el = els[record.dataId - 1];
     const engineName = el?.info?.name ?? null;
@@ -322,9 +332,11 @@ function compare(records: OfficialRecord[], root: LanhuElement, els: LanhuElemen
     const engineSize = el ? `${el.style.width} ${el.style.height}` : '';
     const officialPosition = record.position?.join(' ') ?? null;
     const officialSize = record.size?.join(' ') ?? null;
-    // 行序不属于语义：两边都按行字符串排序后再拼接比较
-    const officialLines = splitLines(record.code).sort();
-    const engineLines = (el ? engineCode(el) : []).sort();
+    const officialLines = normalizeLines(splitLines(record.code));
+    const engineLines = normalizeLines(el ? engineCode(el) : []);
+    // 官方面板读取时已 trim，引擎直接取源名；源里常有首尾空白，比较前统一裁掉
+    const officialName = record.name?.trim() ?? null;
+    const trimmedEngineName = engineName?.trim() ?? null;
     return {
       dataId: record.dataId,
       officialName: record.name,
@@ -340,8 +352,10 @@ function compare(records: OfficialRecord[], root: LanhuElement, els: LanhuElemen
         record.error ??
         (!el
           ? '未找到对应引擎节点'
-          : record.name !== null && engineName !== null && record.name !== engineName
-            ? `图层名不一致：官方=${record.name} 引擎=${engineName}`
+          : officialName !== null &&
+              trimmedEngineName !== null &&
+              officialName !== trimmedEngineName
+            ? `图层名不一致：官方=${JSON.stringify(officialName)} 引擎=${JSON.stringify(trimmedEngineName)}`
             : undefined),
     };
   });
@@ -472,7 +486,7 @@ async function main(): Promise<void> {
     console.warn(`[compare] 引擎元素与官方图层数量不一致，多出的图层将报「未找到对应引擎节点」`);
   }
 
-  const rows = compare(records, root, els);
+  const rows = compare(records, root, els, createCssDeclarationFormatter());
   const failed = rows.filter(rowFails);
   // 回放不重写录制源
   if (!options.official) {

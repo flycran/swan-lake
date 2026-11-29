@@ -55,8 +55,9 @@ bun run compare:design --source mocks/figma_json.json --kind d2c-figma
    - 位置：`layout` 沿父链累加回画板全局坐标（官方「位置」即画板全局坐标）
    - 大小：`style` 的 `width` / `height`
    - 代码：`getAttribute('style')` 按声明拆行，剔除 `position` / `transform`（官方代码块不输出定位）
-5. 两边都按行排序后再拼接比较，避免行序差异干扰判断。
-6. 只做文本对比，不解析 CSS、不归一化颜色；任何字面差异都视为引擎待对齐项。
+5. 两侧声明先经 Biome CSS formatter 归一化（统一函数内空白、十六进制大小写、逗号后空白等纯格式差异），
+   再按行排序后拼接比较，行序与格式均不干扰判断。
+6. 图层名比较前裁掉首尾空白：官方面板读取时已 `trim`，引擎保留设计源原名。
 
 ## 源类型分流
 

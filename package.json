@@ -60,6 +60,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
+    "@biomejs/js-api": "6.1.0",
+    "@biomejs/wasm-nodejs": "2.6.8",
     "@hey-api/openapi-ts": "^0.99.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@modelcontextprotocol/server": "^2.4.0",
