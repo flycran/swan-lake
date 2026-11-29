@@ -7,7 +7,8 @@
 import { parseHTML } from 'linkedom';
 import type { SketchNodeInfo } from '../design/model';
 import type { SketchLayerNode } from '../design/tree';
-import { convertNodeStyle, type NodeLayout } from './style';
+import { convertNodeStyle, type NodeLayout, tokenFormatters } from './style';
+import { collectTokenVariables } from './tokens';
 
 /** 引擎元素：linkedom 元素 + 节点自身数据与布局；样式走标准入口 `style` / `getAttribute('style')` */
 export type LanhuElement = HTMLElement & {
@@ -24,7 +25,7 @@ interface Engine {
 }
 
 /** 每个画板独立创建文档与元素类，避免跨画板共享 customElements registry */
-function createEngine(): Engine {
+function createEngine(cssVars: boolean): Engine {
   const { document, customElements, HTMLElement } = parseHTML(
     '<!DOCTYPE html><html><head></head><body></body></html>',
   );
@@ -54,7 +55,7 @@ function createEngine(): Engine {
       // 已显式写入的 style 属性不被懒计算覆盖
       const node = dataMap.get(this);
       if (!node || this.hasAttribute('style')) return;
-      const { style } = convertNodeStyle(node, { layout: this.layout });
+      const { style } = convertNodeStyle(node, { layout: this.layout, cssVars });
       const text = Object.entries(style)
         .map(([key, value]) => `${key}: ${value};`)
         .join(' ');
@@ -131,10 +132,37 @@ function buildElement(
   return el as unknown as LanhuElement;
 }
 
+export interface BuildOptions {
+  /**
+   * token 绑定值输出为 `var(--token)`，并把整图 token 声明作为 `<style>` 元素
+   * 挂到文档 body 首位（与画板根元素并列），运行时可直接读取。
+   */
+  cssVars?: boolean;
+}
+
+/** CSS 变量声明 → `:root` 规则文本；空表返回空串 */
+function cssVariablesText(variables: Record<string, string>): string {
+  const entries = Object.entries(variables);
+  if (entries.length === 0) return '';
+  const declarations = entries.map(([name, value]) => `  ${name}: ${value};`).join('\n');
+  return `\n:root {\n${declarations}\n}`;
+}
+
+/** token 声明 → 文档 body 首位的 style 元素，与画板根元素一样属于文档本身 */
+function attachTokenStyle(doc: Document, variables: Record<string, string>): void {
+  const text = cssVariablesText(variables);
+  if (!text) return;
+  const style = doc.createElement('style');
+  style.textContent = text;
+  doc.body.insertBefore(style, doc.body.firstChild);
+}
+
 /** 层树 → 虚拟 DOM 树，返回画板根元素（其 ownerDocument 即本画板文档） */
-export function buildVirtualDOM(root: SketchLayerNode): LanhuElement {
-  const engine = createEngine();
+export function buildVirtualDOM(root: SketchLayerNode, options: BuildOptions = {}): LanhuElement {
+  const cssVars = options.cssVars === true;
+  const engine = createEngine(cssVars);
   const el = buildElement(engine, root, null);
+  if (cssVars) attachTokenStyle(engine.document, collectTokenVariables(root, tokenFormatters()));
   engine.document.body.appendChild(el);
   return el;
 }
@@ -144,12 +172,12 @@ export interface SerializeOptions {
   inlineStyle?: boolean;
 }
 
-/** 虚拟树 → HTML 字符串；inlineStyle 时带 style 属性 */
+/** 虚拟树 → HTML 字符串（文档 body 内容，含 body 首位的 token 样式表） */
 export function serialize(root: LanhuElement, options: SerializeOptions = {}): string {
   if (options.inlineStyle) {
     for (const el of [root, ...root.querySelectorAll<LanhuElement>('view,text')]) {
       void el.style;
     }
   }
-  return root.outerHTML;
+  return root.ownerDocument.body.innerHTML;
 }

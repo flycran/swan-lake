@@ -6,6 +6,7 @@
  * 原始值。已有的样式声明保持不变，变量只作为 token 信息的旁支输出。
  */
 import type { SketchColor, SketchNodeInfo, SketchVarName } from '../design/model';
+import type { SketchLayerNode } from '../design/tree';
 
 export interface TokenValueFormatters {
   /** 数值 → CSS 长度值（与样式声明共用缩放规则） */
@@ -42,6 +43,40 @@ function tokenNames(value: SketchVarName, splitSpaces = false): string[] {
   return [];
 }
 
+/**
+ * 绑定名（按优先级）→ `var(--name)` 引用；无有效绑定时返回 undefined。
+ * 同一槽位可能同时有变量绑定与共享样式名，样式取值时优先用前者。
+ */
+export function tokenReference(...bindings: SketchVarName[]): string | undefined {
+  for (const binding of bindings) {
+    for (const token of tokenNames(binding)) {
+      const name = varName(token);
+      if (name) return `var(${name})`;
+    }
+  }
+  return undefined;
+}
+
+function radiusValues(radius: SketchNodeInfo['radius']): number[] {
+  if (typeof radius === 'number') return [radius];
+  return Array.isArray(radius) ? radius : [];
+}
+
+/**
+ * 圆角绑定与圆角值按位对齐：四角变量数量一致时逐角返回；
+ * 仅一个变量时只作用于首个圆角值（与声明的变量值保持一致）。
+ */
+export function radiusTokenBindings(node: SketchNodeInfo): Array<string | undefined> {
+  const tokens = tokenNames(node._varCornerName, true);
+  if (tokens.length === 0) return [];
+  const values = radiusValues(node.radius);
+  if (tokens.length === values.length) return tokens;
+  if (tokens.length === 1 && values.length > 0) {
+    return [tokens[0], ...Array<string | undefined>(values.length - 1).fill(undefined)];
+  }
+  return [];
+}
+
 function assignColor(
   out: Record<string, string>,
   color: SketchColor | undefined,
@@ -60,15 +95,11 @@ function assignRadius(
   node: SketchNodeInfo,
   fmt: TokenValueFormatters,
 ): void {
-  const tokens = tokenNames(node._varCornerName, true);
-  if (tokens.length === 0) return;
-  const radius = node.radius;
-  const values = typeof radius === 'number' ? [radius] : Array.isArray(radius) ? radius : [];
-  if (values.length === tokens.length) {
-    tokens.forEach((token, index) => assign(out, token, fmt.length(values[index])));
-  } else if (tokens.length === 1 && values.length > 0) {
-    assign(out, tokens[0], fmt.length(values[0]));
-  }
+  const bindings = radiusTokenBindings(node);
+  const values = radiusValues(node.radius);
+  bindings.forEach((token, index) => {
+    if (token) assign(out, token, fmt.length(values[index]));
+  });
 }
 
 /** 节点 → CSS 自定义属性表；token 名冲突时后写覆盖（同一 token 应只有一种值） */
@@ -157,5 +188,22 @@ export function tokenDeclarations(
     }
   }
 
+  return out;
+}
+
+/**
+ * 递归收集整棵层树的 token 声明，供 `:root { --token: 值 }` 样式表注入。
+ * 同名 token 后写覆盖，与单节点内的合并规则一致（同一 token 应只有一个值）。
+ */
+export function collectTokenVariables(
+  root: SketchLayerNode,
+  fmt: TokenValueFormatters,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (node: SketchLayerNode): void => {
+    Object.assign(out, tokenDeclarations(node, fmt));
+    for (const child of node.children) walk(child);
+  };
+  walk(root);
   return out;
 }

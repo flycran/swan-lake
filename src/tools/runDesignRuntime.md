@@ -17,6 +17,15 @@
 
 切图元素额外带 `slice` 属性，值为可用格式（如 `png svg`）。
 
+## CSS 变量（可选）
+
+传 `css_vars=true` 时，token 绑定值输出为 `var(--token)`，整图 token 声明以 `<style>` 元素挂在 `document` 上（body 首位，与画板根元素并列）：
+
+- `document.querySelector('style')?.textContent`：原始 CSS 文本
+- `document.querySelector('style')?.sheet?.cssRules[0].style.getPropertyValue('--token')`：按 token 名读取
+
+`element.style` 里的值仍是 `var(--token)` 字面量，环境不解析 CSS 级联。
+
 ## API
 
 ### element.style

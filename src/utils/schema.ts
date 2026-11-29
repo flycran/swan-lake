@@ -37,6 +37,13 @@ export const name = z
   .max(200)
   .optional()
   .describe('画板名称，未传 image_id 时使用；必须唯一匹配，否则报错');
+export const css_vars = z
+  .boolean()
+  .default(false)
+  .describe(
+    '是否启用 CSS 变量模式：token 绑定值输出为 var(--token)，token 声明以 <style>:root{...}</style> 挂在文档上（与画板根元素并列）；运行时可用 document.querySelector("style") 读取 token',
+  );
+
 export const limit = z
   .number()
   .int()

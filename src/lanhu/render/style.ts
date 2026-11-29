@@ -13,8 +13,14 @@ import type {
   SketchGradient,
   SketchNodeInfo,
   SketchTextStyle,
+  SketchVarName,
 } from '../design/model';
-import { tokenDeclarations } from './tokens';
+import {
+  radiusTokenBindings,
+  type TokenValueFormatters,
+  tokenDeclarations,
+  tokenReference,
+} from './tokens';
 
 export interface NodeStyleResult {
   /** CSS 属性字典；值为拼接后的字符串（数值带单位）或数字（opacity） */
@@ -36,6 +42,11 @@ export interface StyleOptions {
    * 官方 Web 代码面板不输出定位，缺省时不计入 style。
    */
   layout?: NodeLayout;
+  /**
+   * 将 token 绑定值输出为 `var(--token)` 引用，并省略节点内的 token 声明。
+   * 变量声明由 `buildVirtualDOM` 收集后挂到文档的 `<style>` 上。
+   */
+  cssVars?: boolean;
 }
 
 /**
@@ -122,31 +133,45 @@ interface Ctx {
   model: (value: number | undefined, rem?: boolean) => string | number;
   dem: string;
   rem: boolean;
+  /** token 绑定 → `var(--token)`；未启用 cssVars 或没有绑定时返回 undefined */
+  ref: (...bindings: SketchVarName[]) => string | undefined;
+  /** 有 token 绑定则用变量引用，否则用原值 */
+  value: (raw: string, ...bindings: SketchVarName[]) => string;
 }
 
-function convertGradientStopsText(gradient: SketchGradient): string {
+/** 与 convertNodeStyle 共用同一套格式化规则，供整图 token 收集使用 */
+export function tokenFormatters(options: StyleOptions = {}): TokenValueFormatters {
+  const model = makeGetModel(options.scale ?? 1);
+  return {
+    length: (value) => `${model(value, false)}px`,
+    color: colorFormat,
+  };
+}
+
+function convertGradientStopsText(gradient: SketchGradient, ctx: Ctx): string {
   return gradient.colorStops
     .map((stop, index) => {
-      const piece = `${colorFormat(stop.color)} ${Math.round(stop.position * 100)}%`;
+      const color = ctx.value(colorFormat(stop.color), stop._varColorName);
+      const piece = `${color} ${Math.round(stop.position * 100)}%`;
       return index + 1 === gradient.colorStops.length ? piece : `${piece}, `;
     })
     .join('');
 }
 
 /** 形状填充：官方把非 color 一律按 linear-gradient 输出（radial 也不例外），stops 颜色在前 */
-function convertShapeBackground(fills: NonNullable<SketchNodeInfo['fills']>): string {
+function convertShapeBackground(fills: NonNullable<SketchNodeInfo['fills']>, ctx: Ctx): string {
   let background = '';
   for (const fill of fills) {
     background = background ? `${background} ` : '';
     if (fill.type === 'color') {
-      background += colorFormat(fill.color);
+      background += ctx.value(colorFormat(fill.color), fill._varColorName, fill.color.swatchName);
       continue;
     }
     if (background.includes('linear-gradient')) {
       background = `${background.trim()}, `;
     }
     background += `linear-gradient(${gradientDeg(fill.gradient.from, fill.gradient.to)}deg, `;
-    background += convertGradientStopsText(fill.gradient);
+    background += convertGradientStopsText(fill.gradient, ctx);
     background += ')';
   }
   return background;
@@ -167,11 +192,11 @@ function convertBoxShadow(
     if (shadow.type !== '内阴影' && shadow.type !== '外阴影') {
       unrepresented.push(`未知阴影类型: ${shadow.type}`);
     }
-    out += `${ctx.model(shadow.offsetX)}${ctx.dem} `;
-    out += `${ctx.model(shadow.offsetY)}${ctx.dem} `;
-    out += `${ctx.model(shadow.blurRadius)}${ctx.dem} `;
-    out += `${ctx.model(shadow.spread)}${ctx.dem} `;
-    out += colorFormat(shadow.color);
+    out += `${ctx.value(`${ctx.model(shadow.offsetX)}${ctx.dem}`, shadow._varShadowXName)} `;
+    out += `${ctx.value(`${ctx.model(shadow.offsetY)}${ctx.dem}`, shadow._varShadowYName)} `;
+    out += `${ctx.value(`${ctx.model(shadow.blurRadius)}${ctx.dem}`, shadow._varShadowBlurName)} `;
+    out += `${ctx.value(`${ctx.model(shadow.spread)}${ctx.dem}`, shadow._varShadowSpreadName)} `;
+    out += ctx.value(colorFormat(shadow.color), shadow._varColorName, shadow.color.swatchName);
     if (index + 1 !== shadows.length) out += ', ';
   });
   return out;
@@ -179,20 +204,30 @@ function convertBoxShadow(
 
 /** 官方只支持数组形态 radius（逐项空格连接，不折叠）；数字与未知形态记入 unrepresented */
 function convertBorderRadius(
-  radius: SketchNodeInfo['radius'],
+  node: SketchNodeInfo,
   ctx: Ctx,
   unrepresented: string[],
 ): string | undefined {
+  const radius = node.radius;
   if (radius === undefined || radius === null) return undefined;
+  let values: number[];
   if (typeof radius === 'number') {
     unrepresented.push('radius 为单值数字（官方代码路径仅处理数组），按数组语义输出单值');
-    return `${ctx.model(radius)}${ctx.dem}`;
+    values = [radius];
+  } else if (Array.isArray(radius) && radius.every((v) => typeof v === 'number')) {
+    values = radius;
+  } else {
+    unrepresented.push(`radius 形态无法解析: ${JSON.stringify(radius)}`);
+    return undefined;
   }
-  if (Array.isArray(radius) && radius.every((v) => typeof v === 'number')) {
-    return radius.map((v) => `${ctx.model(v)}${ctx.dem}`).join(' ');
-  }
-  unrepresented.push(`radius 形态无法解析: ${JSON.stringify(radius)}`);
-  return undefined;
+  const bindings = radiusTokenBindings(node);
+  return values
+    .map((value, index) => {
+      const raw = `${ctx.model(value)}${ctx.dem}`;
+      const binding = bindings[index];
+      return binding ? ctx.value(raw, binding) : raw;
+    })
+    .join(' ');
 }
 
 function convertBorder(
@@ -205,17 +240,20 @@ function convertBorder(
   // 官方取最后一条边框（多边框时前面的是历史层），position（内/外边框）不参与输出
   const border = borders[borders.length - 1];
   if (!border) return {};
-  const thickness = ctx.model(border.thickness);
+  const thicknessRaw = `${ctx.model(border.thickness)}${ctx.dem}`;
+  const thickness = ctx.value(thicknessRaw, node._varBorderLeftName);
 
   // 官方非 color 边框恒输出无色 border，渐变子类型再追加 border-image
   if (border.type && border.type !== 'color') {
-    const result: Record<string, string> = { border: `${thickness}${ctx.dem} solid` };
+    const result: Record<string, string> = { border: `${thickness} solid` };
     if (border.type === 'gradient' && border.gradient) {
       if (border.gradient.type !== 'linear' && border.gradient.type !== 'radial') {
         unrepresented.push(`渐变边框类型 "${border.gradient.type}" 无 border-image 方案`);
         return result;
       }
-      const colors = border.gradient.colorStops.map((stop) => colorFormat(stop.color)).join(', ');
+      const colors = border.gradient.colorStops
+        .map((stop) => ctx.value(colorFormat(stop.color), stop._varColorName))
+        .join(', ');
       const image =
         border.gradient.type === 'linear'
           ? `linear-gradient(${gradientDeg(border.gradient.from, border.gradient.to)}deg, ${colors})`
@@ -225,13 +263,22 @@ function convertBorder(
     return result;
   }
   if (border.type === 'color' && border.color) {
-    return { border: `${thickness}${ctx.dem} solid ${colorFormat(border.color)}` };
+    const color = ctx.value(
+      colorFormat(border.color),
+      border._varColorName,
+      border.color.swatchName,
+    );
+    return { border: `${thickness} solid ${color}` };
   }
   return {};
 }
 
 /** 官方 getBlurInfo：数组形态只认首个"高斯模糊"，radius 原值不缩放；背景模糊被忽略 */
-function convertBlur(node: SketchNodeInfo, unrepresented: string[]): Record<string, string> {
+function convertBlur(
+  node: SketchNodeInfo,
+  ctx: Ctx,
+  unrepresented: string[],
+): Record<string, string> {
   const blurs = node.blur ?? [];
   const gaussian = blurs.filter((blur) => blur.type === '高斯模糊')[0];
   if (!gaussian) {
@@ -242,7 +289,7 @@ function convertBlur(node: SketchNodeInfo, unrepresented: string[]): Record<stri
     }
     return {};
   }
-  return { filter: `blur(${gaussian.radius ?? 0}px)` };
+  return { filter: ctx.value(`blur(${gaussian.radius ?? 0}px)`, gaussian.swatchName) };
 }
 
 /** 字体名双段输出，字重后缀剥离后两段相同："Roboto-Medium" → "Roboto, Roboto"；"PingFangSC" → "PingFang SC" */
@@ -287,6 +334,10 @@ function convertTextStyles(
     align?: string;
     transform?: number;
     style?: string;
+    _varColorName?: SketchVarName;
+    _varFontSizeName?: SketchVarName;
+    _varLineHeightName?: SketchVarName;
+    _varLetterSpacingName?: SketchVarName;
   },
   d2cWeight: SketchFont['d2cFontWeight'],
   ctx: Ctx,
@@ -295,16 +346,22 @@ function convertTextStyles(
   const fontName = font.font;
   const family = convertFontFamily(fontName);
   if (family) style['font-family'] = family;
-  if (font.size) style['font-size'] = `${ctx.model(font.size)}${ctx.dem}`;
+  if (font.size) {
+    style['font-size'] = ctx.value(`${ctx.model(font.size)}${ctx.dem}`, font._varFontSizeName);
+  }
   const weight = convertFontWeight(fontName, d2cWeight);
   if (weight !== undefined) style['font-weight'] = weight;
   if (!Array.isArray(font.color) && font.color) {
-    style['color'] = colorFormat(font.color);
+    style['color'] = ctx.value(colorFormat(font.color), font._varColorName, font.color.swatchName);
   }
-  if (font.line) style['line-height'] = `${ctx.model(font.line)}${ctx.dem}`;
+  if (font.line) {
+    style['line-height'] = ctx.value(`${ctx.model(font.line)}${ctx.dem}`, font._varLineHeightName);
+  }
   // 官方 letter-spacing：parseInt 取整且恒 px，不随 scale 缩放，仅正值输出
   const spacing = Number.parseInt(String(font.spacing ?? ''), 10);
-  if (spacing > 0) style['letter-spacing'] = `${spacing}px`;
+  if (spacing > 0) {
+    style['letter-spacing'] = ctx.value(`${spacing}px`, font._varLetterSpacingName);
+  }
   if (font.align) style['text-align'] = font.align;
   // 官方 font-style / text-transform 恒输出，无对应数据时取默认值
   style['font-style'] = font.style === 'italic' ? 'italic' : 'normal';
@@ -319,17 +376,26 @@ function convertTextExtras(node: SketchNodeInfo, ctx: Ctx): StyleMap {
   const shadows = node.shadow ?? [];
   if (shadows.length > 0) {
     // text-shadow 无 spread，仅三段偏移/模糊 + 颜色
-    const parts = shadows.map(
-      (shadow) =>
-        `${ctx.model(shadow.offsetX)}px ${ctx.model(shadow.offsetY)}px ${ctx.model(shadow.blurRadius)}px ${colorFormat(shadow.color)}`,
-    );
+    const parts = shadows.map((shadow) => {
+      const x = ctx.value(`${ctx.model(shadow.offsetX)}px`, shadow._varShadowXName);
+      const y = ctx.value(`${ctx.model(shadow.offsetY)}px`, shadow._varShadowYName);
+      const blur = ctx.value(`${ctx.model(shadow.blurRadius)}px`, shadow._varShadowBlurName);
+      const color = ctx.value(
+        colorFormat(shadow.color),
+        shadow._varColorName,
+        shadow.color.swatchName,
+      );
+      return `${x} ${y} ${blur} ${color}`;
+    });
     style['text-shadow'] = parts.join(', ');
   }
 
   const borders = node.borders ?? [];
   const last = borders[borders.length - 1];
   if (last?.type === 'color' && last.color) {
-    style['text-stroke'] = `${ctx.model(last.thickness)}px ${colorFormat(last.color)}`;
+    const thickness = ctx.value(`${ctx.model(last.thickness)}px`, node._varBorderLeftName);
+    const color = ctx.value(colorFormat(last.color), last._varColorName, last.color.swatchName);
+    style['text-stroke'] = `${thickness} ${color}`;
   }
 
   const gradientPieces: string[] = [];
@@ -337,13 +403,20 @@ function convertTextExtras(node: SketchNodeInfo, ctx: Ctx): StyleMap {
     if (fill.type === 'gradient') {
       // 文本路径保留渐变类型前缀（radial-gradient 等），与形状路径不同
       const stops = fill.gradient.colorStops
-        .map((stop) => `${colorFormat(stop.color)} ${Math.round(stop.position * 100)}%`)
+        .map((stop) => {
+          const color = ctx.value(colorFormat(stop.color), stop._varColorName);
+          return `${color} ${Math.round(stop.position * 100)}%`;
+        })
         .join(', ');
       gradientPieces.push(
         `${fill.gradient.type}-gradient(${gradientDeg(fill.gradient.from, fill.gradient.to)}deg, ${stops})`,
       );
     } else if (fill.type === 'color') {
-      style['color'] = colorFormat(fill.color);
+      style['color'] = ctx.value(
+        colorFormat(fill.color),
+        fill._varColorName,
+        fill.color.swatchName,
+      );
     }
   }
   if (gradientPieces.length > 0) style['background'] = gradientPieces.join(', ');
@@ -366,15 +439,22 @@ export function convertNodeStyle(
 ): NodeStyleResult {
   const result: NodeStyleResult = { style: {}, unrepresented: [], textRuns: [] };
   const scale = options.scale ?? 1;
+  const ref: Ctx['ref'] = options.cssVars ? tokenReference : () => undefined;
   const ctx: Ctx = {
     model: (value, rem = false) => makeGetModel(scale)(value, rem),
     dem: 'px',
     rem: false,
+    ref,
+    value: (raw, ...bindings) => ref(...bindings) ?? raw,
   };
   const style = result.style;
 
-  if (node.width !== undefined) style['width'] = `${ctx.model(node.width)}${ctx.dem}`;
-  if (node.height !== undefined) style['height'] = `${ctx.model(node.height)}${ctx.dem}`;
+  if (node.width !== undefined) {
+    style['width'] = ctx.value(`${ctx.model(node.width)}${ctx.dem}`, node._varWidthName);
+  }
+  if (node.height !== undefined) {
+    style['height'] = ctx.value(`${ctx.model(node.height)}${ctx.dem}`, node._varHeightName);
+  }
 
   // 定位由虚拟 DOM 层解算后传入，偏移保持设计稿原值（与预览底图同一坐标系）
   const { layout } = options;
@@ -385,13 +465,13 @@ export function convertNodeStyle(
     }
   }
 
-  const radius = convertBorderRadius(node.radius, ctx, result.unrepresented);
+  const radius = convertBorderRadius(node, ctx, result.unrepresented);
   if (radius) style['border-radius'] = radius;
 
   // 官方 webPlCode（Lo9p.js:520-531）仅 shape（或无类型）把 fills 写入 background；
   // text 节点的填充由文本专属路径输出 color/background，避免与字体色同源双写
   if (!node.font && node.fills && node.fills.length > 0) {
-    style['background'] = convertShapeBackground(node.fills);
+    style['background'] = convertShapeBackground(node.fills, ctx);
   }
 
   if (node.image?.imageUrl) {
@@ -406,11 +486,13 @@ export function convertNodeStyle(
   // 官方 truthy 且 ≠100 才输出（1 与 0 都省略）
   if (node.opacity !== undefined) {
     const opacity = Number(node.opacity) / 100;
-    if (opacity && opacity !== 1) style['opacity'] = opacity;
+    if (opacity && opacity !== 1) {
+      style['opacity'] = ctx.ref(node._varOpacityName) ?? opacity;
+    }
   }
 
   Object.assign(style, convertBorder(node, ctx, result.unrepresented));
-  Object.assign(style, convertBlur(node, result.unrepresented));
+  Object.assign(style, convertBlur(node, ctx, result.unrepresented));
 
   if (node.font) {
     Object.assign(
@@ -426,13 +508,10 @@ export function convertNodeStyle(
     result.textRuns = convertTextRuns(node.font, ctx);
   }
 
-  // token 以 CSS 自定义属性旁支输出，不改动上面的样式声明
-  Object.assign(
-    style,
-    tokenDeclarations(node, {
-      length: (value) => `${ctx.model(value)}${ctx.dem}`,
-      color: colorFormat,
-    }),
-  );
+  // 默认把 token 作为 CSS 自定义属性旁支输出；cssVars 模式下改为 var() 引用，
+  // 变量声明统一挂在文档的 <style> 上，避免每个元素重复声明。
+  if (!options.cssVars) {
+    Object.assign(style, tokenDeclarations(node, tokenFormatters({ scale })));
+  }
   return result;
 }

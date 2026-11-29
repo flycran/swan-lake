@@ -6,7 +6,7 @@ import { buildVirtualDOM } from '../lanhu/render/vdom';
 import { FormatContent } from '../utils';
 import { errorMessage, resolveImageTarget } from '../utils/designTarget';
 import { formatConsole } from '../utils/formatConsole';
-import { image_id, name, project_id } from '../utils/schema';
+import { css_vars, image_id, name, project_id } from '../utils/schema';
 import runDesignRuntimeDescription from './runDesignRuntime.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -14,6 +14,7 @@ const inputSchema = z.object({
   image_id,
   name,
   code: z.string().min(1).describe('在画板虚拟 DOM 上执行的 JS 代码'),
+  css_vars,
 });
 
 export type runDesignRuntimeParams = z.output<typeof inputSchema>;
@@ -25,11 +26,11 @@ export function runDesignRuntimeTool(server: McpServer) {
       description: runDesignRuntimeDescription,
       inputSchema,
     },
-    async ({ project_id, image_id, name, code }) => {
+    async ({ project_id, image_id, name, code, css_vars }) => {
       try {
         const target = await resolveImageTarget({ project_id, image_id, name });
         const { tree } = await loadDesignTree(project_id, target.imageId);
-        const result = runScript(buildVirtualDOM(tree), code);
+        const result = runScript(buildVirtualDOM(tree, { cssVars: css_vars }), code);
         const output = formatConsole(result.calls);
         const text = result.error
           ? [output, `执行错误：${result.error}`].filter(Boolean).join('\n\n')
