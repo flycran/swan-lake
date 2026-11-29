@@ -1,0 +1,271 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import sharp from 'sharp';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  clampDesignRect,
+  cropToDesignRect,
+  cropToScreenshotRect,
+  mapIgnoreRegions,
+  normalizeImage,
+  readScreenshotSource,
+  resolveCompareSize,
+  toRawRgba,
+} from './raster';
+
+const tempDirs: string[] = [];
+
+async function solidPng(
+  width: number,
+  height: number,
+  color = { r: 255, g: 255, b: 255, alpha: 1 },
+): Promise<Buffer> {
+  return sharp({ create: { width, height, channels: 4, background: color } })
+    .png()
+    .toBuffer();
+}
+
+async function twoColorPng(width: number, height: number): Promise<Buffer> {
+  const data = Buffer.alloc(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const index = (y * width + x) * 4;
+      const left = x < width / 2;
+      data[index] = left ? 255 : 0;
+      data[index + 1] = 0;
+      data[index + 2] = left ? 0 : 255;
+      data[index + 3] = 255;
+    }
+  }
+  return sharp(data, { raw: { width, height, channels: 4 } })
+    .png()
+    .toBuffer();
+}
+
+async function makeTempDir(): Promise<string> {
+  const dir = await mkdtemp(path.join(tmpdir(), 'swan-lake-compare-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(async () => {
+  await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
+describe('readScreenshotSource', () => {
+  it('读取裸 base64', async () => {
+    const png = await solidPng(10, 20);
+    const source = await readScreenshotSource({ base64: png.toString('base64') });
+
+    expect(source).toMatchObject({ width: 10, height: 20, format: 'png', source: 'base64' });
+  });
+
+  it('读取 data URL', async () => {
+    const png = await solidPng(8, 6);
+    const source = await readScreenshotSource({
+      base64: `data:image/png;base64,${png.toString('base64')}`,
+    });
+
+    expect(source).toMatchObject({ width: 8, height: 6, format: 'png' });
+  });
+
+  it('读取本地绝对路径', async () => {
+    const dir = await makeTempDir();
+    const filePath = path.join(dir, 'shot.png');
+    await writeFile(filePath, await solidPng(4, 5));
+
+    const source = await readScreenshotSource({ path: filePath });
+
+    expect(source).toMatchObject({ width: 4, height: 5, source: 'path' });
+  });
+
+  it('拒绝非绝对路径', async () => {
+    await expect(readScreenshotSource({ path: 'relative.png' })).rejects.toThrow('绝对路径');
+  });
+
+  it('拒绝 URL', async () => {
+    await expect(readScreenshotSource({ path: 'https://example.com/shot.png' })).rejects.toThrow(
+      '不支持 URL',
+    );
+  });
+
+  it('拒绝目录', async () => {
+    await expect(readScreenshotSource({ path: tmpdir() })).rejects.toThrow('不是普通文件');
+  });
+
+  it('文件不存在时报错', async () => {
+    const dir = await makeTempDir();
+    await expect(readScreenshotSource({ path: path.join(dir, 'missing.png') })).rejects.toThrow(
+      '不存在',
+    );
+  });
+
+  it('拒绝同时传 path 和 base64', async () => {
+    await expect(readScreenshotSource({ path: '/tmp/a.png', base64: 'aGVsbG8=' })).rejects.toThrow(
+      '只能传入',
+    );
+  });
+
+  it('拒绝都不传', async () => {
+    await expect(readScreenshotSource({})).rejects.toThrow('只能传入');
+  });
+
+  it('拒绝 data URL 声明格式与实际不一致', async () => {
+    const png = await solidPng(4, 4);
+    await expect(
+      readScreenshotSource({ base64: `data:image/jpeg;base64,${png.toString('base64')}` }),
+    ).rejects.toThrow('不一致');
+  });
+
+  it('拒绝损坏图片', async () => {
+    const base64 = Buffer.from('not an image').toString('base64');
+    await expect(readScreenshotSource({ base64 })).rejects.toThrow();
+  });
+});
+
+describe('normalizeImage', () => {
+  it('拒绝无法解码的格式', async () => {
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    await expect(normalizeImage(svg)).rejects.toThrow('无法解码');
+  });
+});
+
+describe('resolveCompareSize', () => {
+  const base = { aspectMode: 'strict' as const, maxComparePixels: 10_000_000 };
+
+  it('auto 不放大较截图', () => {
+    const size = resolveCompareSize(
+      { width: 200, height: 100 },
+      { width: 100, height: 50 },
+      { ...base, compareSize: 'auto' },
+    );
+
+    expect(size).toMatchObject({ width: 100, height: 50 });
+  });
+
+  it('design 以设计尺寸为准', () => {
+    const size = resolveCompareSize(
+      { width: 200, height: 100 },
+      { width: 100, height: 50 },
+      { ...base, compareSize: 'design' },
+    );
+
+    expect(size).toMatchObject({ width: 200, height: 100 });
+    expect(size.warnings.join('')).toContain('放大');
+  });
+
+  it('宽高比不一致时 strict 报错', () => {
+    expect(() =>
+      resolveCompareSize(
+        { width: 200, height: 100 },
+        { width: 100, height: 100 },
+        { ...base, compareSize: 'auto' },
+      ),
+    ).toThrow('宽高比不一致');
+  });
+
+  it('宽高比不一致时 fill 给出警告', () => {
+    const size = resolveCompareSize(
+      { width: 200, height: 100 },
+      { width: 100, height: 100 },
+      { ...base, compareSize: 'design', aspectMode: 'fill' },
+    );
+
+    expect(size).toMatchObject({ width: 200, height: 100 });
+    expect(size.warnings.join('')).toContain('拉伸');
+  });
+
+  it('超过像素上限时等比缩小', () => {
+    const size = resolveCompareSize(
+      { width: 2000, height: 1000 },
+      { width: 2000, height: 1000 },
+      { ...base, compareSize: 'design', maxComparePixels: 100_000 },
+    );
+
+    expect(size.width * size.height).toBeLessThanOrEqual(100_000);
+    expect(size.warnings.join('')).toContain('缩小');
+  });
+});
+
+describe('裁剪坐标', () => {
+  it('design_crop percent 相对画板', () => {
+    const rect = cropToDesignRect(
+      { x: 10, y: 10, width: 50, height: 50, unit: 'percent' },
+      { width: 100, height: 200 },
+    );
+
+    expect(rect).toEqual({ x: 10, y: 20, width: 50, height: 100 });
+  });
+
+  it('clampDesignRect 把越界部分钳制回画板', () => {
+    const rect = clampDesignRect(
+      { x: -10, y: 0, width: 120, height: 50 },
+      { width: 100, height: 100 },
+    );
+
+    expect(rect).toEqual({ x: 0, y: 0, width: 100, height: 50 });
+  });
+
+  it('screenshot_crop 按截图尺寸换算', () => {
+    const rect = cropToScreenshotRect(
+      { x: 10, y: 10, width: 20, height: 20, unit: 'percent' },
+      { width: 100, height: 200 },
+    );
+
+    expect(rect).toEqual({ left: 10, top: 20, width: 20, height: 40 });
+  });
+
+  it('screenshot_crop 越界报错', () => {
+    expect(() =>
+      cropToScreenshotRect(
+        { x: 90, y: 0, width: 20, height: 20, unit: 'px' },
+        { width: 100, height: 100 },
+      ),
+    ).toThrow('超出截图范围');
+  });
+
+  it('ignore_regions 从截图坐标映射到对比画布', () => {
+    const rects = mapIgnoreRegions(
+      [{ x: 10, y: 20, width: 20, height: 40, unit: 'px' }],
+      { left: 10, top: 20, width: 100, height: 200 },
+      { width: 50, height: 100 },
+    );
+
+    expect(rects).toEqual([{ left: 5, top: 10, width: 10, height: 20 }]);
+  });
+
+  it('ignore_regions 支持 percent', () => {
+    const rects = mapIgnoreRegions(
+      [{ x: 10, y: 10, width: 20, height: 20, unit: 'percent' }],
+      { left: 0, top: 0, width: 100, height: 100 },
+      { width: 50, height: 100 },
+    );
+
+    expect(rects).toEqual([{ left: 5, top: 10, width: 10, height: 20 }]);
+  });
+});
+
+describe('toRawRgba', () => {
+  it('先裁剪再缩放到目标尺寸', async () => {
+    const png = await solidPng(100, 100);
+    const raw = await toRawRgba(png, {
+      extract: { left: 10, top: 10, width: 40, height: 20 },
+      resize: { width: 20, height: 10 },
+    });
+
+    expect(raw.width).toBe(20);
+    expect(raw.height).toBe(10);
+    expect(raw.data.length).toBe(20 * 10 * 4);
+  });
+
+  it('裁剪顺序在缩放之前', async () => {
+    const png = await twoColorPng(20, 10);
+    const raw = await toRawRgba(png, {
+      extract: { left: 10, top: 0, width: 10, height: 10 },
+      resize: { width: 4, height: 4 },
+    });
+
+    expect([...raw.data.subarray(0, 3)]).toEqual([0, 0, 255]);
+  });
+});

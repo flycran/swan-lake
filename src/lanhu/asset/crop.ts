@@ -22,6 +22,42 @@ export interface CropResult {
   failures: CropFailure[];
 }
 
+export interface PixelRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * 设计坐标 → 底图像素矩形。
+ *
+ * 坐标以画板左上角为原点，按底图与画板的尺寸比例换算；越界部分钳制到底图边界。
+ */
+export function designRectToPixelRect(
+  root: Pick<SketchLayerNode, 'width' | 'height'>,
+  image: { width: number; height: number },
+  rect: { x: number; y: number; width: number; height: number },
+): PixelRect {
+  const rootWidth = root.width ?? 0;
+  const rootHeight = root.height ?? 0;
+  if (rootWidth <= 0 || rootHeight <= 0) throw new Error('设计图缺少有效尺寸');
+
+  const scaleX = image.width / rootWidth;
+  const scaleY = image.height / rootHeight;
+  // 四条边分别取整，避免 x + width 与 round 累积误差
+  const left = clamp(Math.round(rect.x * scaleX), 0, image.width);
+  const top = clamp(Math.round(rect.y * scaleY), 0, image.height);
+  const right = clamp(Math.round((rect.x + rect.width) * scaleX), left, image.width);
+  const bottom = clamp(Math.round((rect.y + rect.height) * scaleY), top, image.height);
+  if (right <= left || bottom <= top) throw new Error('截取区域超出底图范围');
+  return { left, top, width: right - left, height: bottom - top };
+}
+
 /**
  * 按图层 id 从底图并行截取，失败按图层隔离。
  *
@@ -45,9 +81,6 @@ export async function cropLayersBatch(
 
   const rootLeft = root.left ?? 0;
   const rootTop = root.top ?? 0;
-  // 设计坐标 → 底图像素：元素相对设计图的百分比 × 底图尺寸
-  const scaleX = meta.width / rootWidth;
-  const scaleY = meta.height / rootHeight;
 
   const results = await Promise.all(
     lids.map(async (lid): Promise<{ image: CroppedImage } | { failure: CropFailure }> => {
@@ -63,23 +96,12 @@ export async function cropLayersBatch(
 
         const nodeLeft = node.left ?? 0;
         const nodeTop = node.top ?? 0;
-        const left = Math.max(0, Math.round((nodeLeft - rootLeft) * scaleX));
-        const top = Math.max(0, Math.round((nodeTop - rootTop) * scaleY));
-        const right = Math.min(
-          meta.width as number,
-          Math.round((nodeLeft - rootLeft + width) * scaleX),
+        const rect = designRectToPixelRect(
+          root,
+          { width: meta.width as number, height: meta.height as number },
+          { x: nodeLeft - rootLeft, y: nodeTop - rootTop, width, height },
         );
-        const bottom = Math.min(
-          meta.height as number,
-          Math.round((nodeTop - rootTop + height) * scaleY),
-        );
-        if (right <= left || bottom <= top) throw new Error('截取区域超出底图范围');
-
-        const raw = await base
-          .clone()
-          .extract({ left, top, width: right - left, height: bottom - top })
-          .png()
-          .toBuffer();
+        const raw = await base.clone().extract(rect).png().toBuffer();
         const resampled = await resampleRaster(raw, scale);
 
         return {
