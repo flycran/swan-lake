@@ -14,7 +14,7 @@
   "homepage": "https://github.com/flycran/swan-lake#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/flycran/swan-lake.git"
+    "url": "git+https://github.com/flycran/swan-lake.git"
   },
   "bugs": {
     "url": "https://github.com/flycran/swan-lake/issues"
@@ -24,7 +24,7 @@
   "type": "module",
   "main": "./dist/index.js",
   "bin": {
-    "swan-lake": "./dist/index.js"
+    "swan-lake": "dist/index.js"
   },
   "files": [
     "dist"

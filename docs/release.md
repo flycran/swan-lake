@@ -39,7 +39,7 @@
 
    `--file` 必须与 workflow 文件名完全一致（大小写敏感）。本机 npm 需 11.15+ 才提供 `npm trust` 命令。
 
-4. **GitHub 仓库**：创建仓库并推送 `main`，本地配置 `origin` 指向该仓库。`package.json` 中的 `repository.url` 必须与实际仓库一致（当前为 `https://github.com/flycran/swan-lake.git`），否则 provenance 校验会失败。仓库非公开时不会自动生成 provenance。
+4. **GitHub 仓库**：创建仓库并推送 `main`，本地配置 `origin` 指向该仓库。`package.json` 中的 `repository.url` 必须与实际仓库一致（当前为 `git+https://github.com/flycran/swan-lake.git`），否则 provenance 校验会失败。仓库非公开时不会自动生成 provenance。
 5. **Actions 权限**：仓库需允许 GitHub Actions 运行。workflow 已声明 `contents: write`（创建 Release）与 `id-token: write`（OIDC），无需额外 secret。
 
 > 迁移完成后，请删除仓库里遗留的 `NPM_TOKEN` secret，并撤销不再使用的 npm token。npm 可能优先使用配置中的 token，导致 OIDC 不生效。
