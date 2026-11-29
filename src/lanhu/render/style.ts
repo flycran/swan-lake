@@ -448,7 +448,10 @@ export function convertTextRunStyles(
   font: SketchFont,
   options: Pick<StyleOptions, 'scale' | 'cssVars'> = {},
 ): Array<Record<string, string | number>> {
-  return convertTextRuns(font, createCtx(options));
+  // 段元素会继承父级首段样式：字距为 0 时也须显式声明，避免拿到首段的正字距
+  return convertTextRuns(font, createCtx(options)).map((style) =>
+    'letter-spacing' in style ? style : { ...style, 'letter-spacing': '0px' },
+  );
 }
 
 export function convertNodeStyle(

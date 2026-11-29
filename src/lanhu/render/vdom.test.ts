@@ -19,7 +19,10 @@ describe('虚拟 DOM 层', () => {
 
   it('标签映射与层树 DFS 先序一一对应：text → <text>，其余 → <view>', () => {
     const flat = flattenLayerTree(sourceTree);
-    const nodes = [root, ...root.querySelectorAll<LanhuElement>('view,text')];
+    // 富文本段元素没有层节点，按层节点过滤后才是与层树一一对应的序列
+    const nodes = [root, ...root.querySelectorAll<LanhuElement>('view,text')].filter(
+      (el) => el.info !== null,
+    );
     expect(nodes.length).toBe(flat.length);
     nodes.forEach((el, i) => {
       const node = flat[i];
@@ -30,7 +33,7 @@ describe('虚拟 DOM 层', () => {
   });
 
   it('text 节点带文本内容', () => {
-    const texts = [...root.querySelectorAll<LanhuElement>('text')];
+    const texts = [...root.querySelectorAll<LanhuElement>('text')].filter((el) => el.info !== null);
     expect(texts.length).toBeGreaterThan(0);
     for (const el of texts) {
       expect(el.textContent).toBe(el.info?.font?.content ?? '');
@@ -158,6 +161,50 @@ describe('虚拟 DOM 层', () => {
     const html = serialize(el, { inlineStyle: true });
     expect(html).toContain('>红</text>');
     expect(html).toContain('>蓝</text>');
+  });
+
+  it('富文本拆段：段元素显式输出 letter-spacing，避免继承父级首段字距', () => {
+    const fill: SketchColor = { r: 255, g: 0, b: 0, a: 1, value: '#ff0000' };
+    const run = (content: string, spacing: number): SketchTextStyle => ({
+      content,
+      font: 'Inter-Regular',
+      size: 20,
+      line: 40,
+      color: fill,
+      spacing,
+      spacingPercent: null,
+      strikethrough: 0,
+      transform: 0,
+      style: 'normal',
+    });
+    const first = run('红', 20);
+    const rich: SketchLayerNode = {
+      id: 'spaced',
+      parentID: null,
+      type: 'text',
+      left: 0,
+      top: 0,
+      width: 120,
+      height: 40,
+      level: 0,
+      children: [],
+      font: {
+        content: '红蓝',
+        styles: [first, run('蓝', 0)],
+        font: first.font,
+        size: first.size,
+        line: 40,
+        color: fill,
+        spacing: 20,
+        spacingPercent: null,
+        transform: 0,
+      },
+    };
+
+    const el = buildVirtualDOM(rich);
+    const segments = Array.from(el.children) as LanhuElement[];
+    expect(segments[0]?.style.letterSpacing).toBe('20px');
+    expect(segments[1]?.style.letterSpacing).toBe('0px');
   });
 
   it('富文本拆段：run 无 content 时按 location/length 从整段文本切出', () => {
