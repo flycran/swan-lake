@@ -1,0 +1,84 @@
+name: Bug 报告
+description: 报告可复现的问题
+title: "[Bug] "
+labels: [ "bug" ]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请先确认使用的是最新版本，并**不要粘贴 `LANHU_COOKIE`、蓝湖分享链接中的敏感参数或其他凭据**。
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索现有 issue，确认不是重复问题
+          required: true
+        - label: 我已移除 Cookie、token 等敏感信息
+          required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 发生了什么？
+      placeholder: 简要描述问题
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请带上使用的工具名和参数（脱敏后）
+      placeholder: |
+        1. 配置 MCP client ...
+        2. 调用 getDesignVdom，传入 project_id / image_id ...
+        3. 出现 ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: 期望行为与实际行为
+      description: 你期望发生什么？实际发生了什么？
+      placeholder: |
+        期望：...
+        实际：...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 错误输出
+      description: 粘贴 MCP client 或服务端 stderr 输出；注意脱敏
+      render: shell
+    validations:
+      required: false
+
+  - type: input
+    id: version
+    attributes:
+      label: Swan Lake 版本
+      placeholder: 例如 0.1.1，或 main@<commit>
+    validations:
+      required: true
+
+  - type: input
+    id: node
+    attributes:
+      label: Node.js 版本（可选）
+      placeholder: 例如 24.14.0
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充信息
+      description: 其他上下文、相关 issue 或已尝试的排查
+    validations:
+      required: false
