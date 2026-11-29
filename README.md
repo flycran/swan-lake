@@ -63,7 +63,7 @@ Swan Lake 读取蓝湖的源数据并自行归一化，理论上兼容从任何�
 
 转换器是独立的 TypeScript 实现：带完整类型，不包含蓝湖的代码。它与蓝湖前端转换器的关系是行为级对拍，不是移植——自研实现按源格式语义重写，再以黑盒输出作为兼容性基准。
 
-可靠性来自两条自动漂移检测，都在独立的 [contract-check 工作流](https://github.com/flycran/swan-lake/blob/main/.github/workflows/contract-check.yml) 中每日执行（也可手动触发），不占用常规 CI：
+可靠性来自两条漂移检测，都在独立的 [contract-check 工作流](https://github.com/flycran/swan-lake/blob/main/.github/workflows/contract-check.yml) 中手动触发执行，不占用常规 CI：
 
 - **API 契约**：用真实请求取回蓝湖接口响应，把响应结构与仓库内的 `lanhu-api-reverse.openapi.json` 对照，检查字段和类型是否仍然吻合。
 - **转换语义**：把蓝湖前端转换器当作黑盒，对同一份样本逐值比较输出。黑盒输出的字段必须相等；自研实现允许携带额外的补全字段。目前样本覆盖 Figma 与 MasterGo，其余来源尚无样本。

@@ -45,9 +45,9 @@ bun run reverse:prepare --target d2c --force   # 需要阅读新代码时再解�
 
 chunk 文件名带内容 hash，发现与下载自动完成，无需手改常量。
 
-## 定时漂移探测（contract-check）
+## 手动漂移探测（contract-check）
 
-`.github/workflows/contract-check.yml` 的 `converter-drift` job 每日执行一次 `reverse:diff`，无需 secret。
+`.github/workflows/contract-check.yml` 的 `converter-drift` job 手动触发时执行一次 `reverse:diff`，无需 secret。
 该 job 不再需要 Wakaru：只下载 chunk，在内存中加载转换器。
 
 **失败含义是"蓝湖改了转换语义"**，不是本仓库代码有 bug：需要按新行为适配 `src/lanhu/design/convert.ts`，再以 `reverse:diff` 完成兼容性验证。

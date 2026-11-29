@@ -1,10 +1,7 @@
 name: contract-check
 # 上游漂移探测：蓝湖 API 响应结构 / 蓝湖前端转换语义
-# 由于依赖第三方实现，这些检测不随CI执行，而是固定一段时间执行一次
+# 由于依赖第三方实现，这些检测不随CI执行，需要时手动触发（workflow_dispatch）
 on:
-  schedule:
-    # 每日一次，避开整点高峰
-    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
