@@ -62,9 +62,9 @@ Swan Lake 读取蓝湖的源数据并自行归一化，理论上兼容从任何�
 
 Swan Lake 希望你在它这里看到的效果，和蓝湖网站上一模一样。
 
-为此，Swan Lake 会把两边对同一份设计稿的生成结果放在一起严格比对：你在蓝湖看到的每一个节点，大小、位置和样式都要和 Swan Lake 的解析结果一致。这套解析代码是独立实现的，用 TypeScript 编写，不包含蓝湖的代码。
+为此，Swan Lake 会把两边对同一份设计稿的生成结果放在一起严格比对：你在蓝湖看到的每一个节点，大小、位置和样式都要和 Swan Lake 的解析结果一致。
 
-蓝湖的接口和页面逻辑会更新，所以 Swan Lake 也会检查蓝湖接口返回的数据结构有没有变（对照仓库里的 `lanhu-api-reverse.openapi.json`）。比对或检查发现不一致时，通常说明蓝湖那边改了；维护者会先确认原因，再按新行为调整，并重新验证结果是否仍然一致。
+Swan Lake 会检查蓝湖接口返回的数据结构有没有变（对照仓库里的 `lanhu-api-reverse.openapi.json`）。比对或检查发现不一致时，修复流程马上就会安排。
 
 ## 📋要求
 
@@ -103,11 +103,6 @@ Claude Desktop、Cursor 等客户端的配置文件：
 }
 ```
 
-常见配置位置：
-
-- Claude Desktop：macOS `~/Library/Application Support/Claude/claude_desktop_config.json`；Windows `%APPDATA%\Claude\claude_desktop_config.json`；Linux `~/.config/Claude/claude_desktop_config.json`
-- Cursor：全局 `~/.cursor/mcp.json`，或项目内 `.cursor/mcp.json`
-
 Claude Code 可以直接用命令注册：
 
 ```bash
@@ -121,13 +116,6 @@ Windows 下 `command` 需改为 `cmd`，`args` 前置 `/c`：
   "command": "cmd",
   "args": ["/c", "npx", "-y", "@swan-lake/mcp"]
 }
-```
-
-也可以全局安装后直接运行：
-
-```bash
-npm install -g @swan-lake/mcp
-swan-lake
 ```
 
 ## 🧰工具
