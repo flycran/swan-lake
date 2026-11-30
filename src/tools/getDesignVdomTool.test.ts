@@ -74,6 +74,46 @@ beforeEach(async () => {
 });
 
 describe('getDesignVdomTool', () => {
+  it('vdom 输出带缩进换行，文本节点保持内联', async () => {
+    const tree: SketchLayerNode = {
+      id: 'root',
+      parentID: null,
+      type: 'frame',
+      width: 200,
+      height: 100,
+      level: 0,
+      children: [
+        {
+          id: 'child',
+          parentID: 'root',
+          type: 'shape',
+          left: 10,
+          top: 10,
+          width: 50,
+          height: 20,
+          level: 1,
+          children: [],
+        },
+        {
+          ...textNode([run({ size: 20 })]),
+          parentID: 'root',
+          left: 0,
+          top: 0,
+          level: 1,
+        },
+      ],
+    };
+    mockedLoad.mockResolvedValue({ info: {}, version: {}, tree } as never);
+
+    const result = await callGetDesignVdom(client);
+    const text = result.content[0].text as string;
+
+    expect(text).toContain('```html\n<view');
+    expect(text).toMatch(
+      /<view[^>]*>\n {2}<view[^>]*><\/view>\n {2}<text[^>]*>红蓝<\/text>\n<\/view>/,
+    );
+  });
+
   it('富文本分段无法还原整段文本时，输出末尾给出带 issue 入口的提示', async () => {
     mockedLoad.mockResolvedValue({
       info: {},

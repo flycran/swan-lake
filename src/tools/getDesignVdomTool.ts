@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import { downloadDesignImage } from '../lanhu/asset/download';
 import { loadDesignTree } from '../lanhu/design/load';
+import { formatHtml } from '../lanhu/render/format';
 import { buildVirtualDOM } from '../lanhu/render/vdom';
 import { FormatContent, formatWarnings } from '../utils';
 import { errorMessage, resolveImageTarget } from '../utils/designTarget';
@@ -38,7 +39,7 @@ export function getDesignVdomTool(server: McpServer) {
           onWarning: (message) => warnings.push(message),
         });
         // body 内容即完整虚拟树，cssVars 模式下 body 首位还有 token 样式表
-        const html = root.ownerDocument.body.innerHTML;
+        const html = formatHtml(root.ownerDocument.body);
         const text = {
           type: 'text' as const,
           text: [`\`\`\`html\n${html}\n\`\`\``, formatWarnings(warnings)]
