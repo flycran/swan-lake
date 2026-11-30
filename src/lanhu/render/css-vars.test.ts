@@ -4,7 +4,7 @@ import type { SketchLayerNode } from '../design/tree';
 import { runScript } from './runtime';
 import { tokenFormatters } from './style';
 import { collectTokenVariables } from './tokens';
-import { buildVirtualDOM, type LanhuDocument, type LanhuElement, serialize } from './vdom';
+import { buildVirtualDOM, type LanhuDocument, type LanhuElement } from './vdom';
 
 const color = (value: string, swatchName?: string): SketchColor => {
   const hex = value.replace('#', '');
@@ -113,7 +113,7 @@ describe('CSS 变量模式', () => {
 
   it('样式值改写为 var(--token)，变量声明只出现在开头的 style 标签', () => {
     const root = buildVirtualDOM(tree, { cssVars: true });
-    const html = serialize(root);
+    const html = root.ownerDocument.body.innerHTML;
 
     expect(html.startsWith('<style>\n:root {')).toBe(true);
     expect(html).toContain('  --size-w: 100px;');
@@ -170,7 +170,7 @@ describe('CSS 变量模式', () => {
     };
     const variables = collectTokenVariables(textTree, tokenFormatters());
     const root = buildVirtualDOM(textTree, { cssVars: true });
-    const html = serialize(root);
+    const html = root.ownerDocument.body.innerHTML;
 
     expect(variables).toMatchObject({
       '--text-color': '#182337',
@@ -212,7 +212,7 @@ describe('CSS 变量模式', () => {
 
   it('默认模式保持原有内联 token 声明', () => {
     const root = buildVirtualDOM(tree);
-    const html = serialize(root);
+    const html = root.ownerDocument.body.innerHTML;
     expect(html).toContain('--size-w: 100px;');
     expect(html).not.toContain('var(--size-w)');
     expect(html).not.toContain('<style>');

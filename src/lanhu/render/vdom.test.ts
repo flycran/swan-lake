@@ -4,7 +4,7 @@ import { convertDesignSource } from '../design/convert';
 import type { SketchColor, SketchTextStyle } from '../design/model';
 import { buildLayerTree, flattenLayerTree, type SketchLayerNode } from '../design/tree';
 import { convertNodeStyle } from './style';
-import { buildVirtualDOM, type LanhuElement, serialize } from './vdom';
+import { buildVirtualDOM, type LanhuElement } from './vdom';
 
 /** mock 管线：figma 源 → 归一化 → 层树 */
 const sourceTree = buildLayerTree(convertDesignSource(figmaJson, 'd2c-figma'));
@@ -157,7 +157,7 @@ describe('虚拟 DOM 层', () => {
       expect(segment.style.transform).toBe('');
     }
 
-    const html = serialize(el);
+    const html = el.ownerDocument.body.innerHTML;
     expect(html).toContain('>红</text>');
     expect(html).toContain('>蓝</text>');
   });
@@ -385,13 +385,13 @@ describe('虚拟 DOM 层', () => {
     expect(childEl.style.transform).toBe(`translate(${expected.left}px, ${expected.top}px)`);
   });
 
-  it('serialize：始终输出完整 HTML（含构建时的内联样式）', () => {
-    const html = serialize(buildVirtualDOM(sourceTree));
+  it('构建结果直接输出完整 HTML（含构建时的内联样式）', () => {
+    const html = buildVirtualDOM(sourceTree).ownerDocument.body.innerHTML;
     expect(html).toMatch(/^<view style="width: \d+px/);
     expect(html).toContain(`lid="${sourceTree.id}"`);
     expect(html).toContain('style=');
-    // 序列化不做任何按需触发：同一输入两次构建输出一致，且所有层元素都带 style
-    expect(html).toBe(serialize(buildVirtualDOM(sourceTree)));
+    // 输出不做任何按需触发：同一输入两次构建输出一致，且所有层元素都带 style
+    expect(html).toBe(buildVirtualDOM(sourceTree).ownerDocument.body.innerHTML);
     const elements = [...buildVirtualDOM(sourceTree).querySelectorAll<LanhuElement>('view,text')];
     expect(elements.length).toBeGreaterThan(0);
     for (const el of elements) expect(el.hasAttribute('style')).toBe(true);

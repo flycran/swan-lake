@@ -248,8 +248,3 @@ export function buildVirtualDOM(root: SketchLayerNode, options: BuildOptions = {
   engine.document.body.appendChild(el);
   return el;
 }
-
-/** 虚拟树 → HTML 字符串（文档 body 内容，含 body 首位的 token 样式表）；样式已随构建落盘 */
-export function serialize(root: LanhuElement): string {
-  return root.ownerDocument.body.innerHTML;
-}
