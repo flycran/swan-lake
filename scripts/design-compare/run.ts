@@ -473,7 +473,9 @@ async function main(): Promise<void> {
 
   const { doc, kind } = await loadDesignDocument(options);
   const root = buildVirtualDOM(buildLayerTree(convertDesignSource(doc as { meta: unknown }, kind)));
-  const els = [root, ...root.querySelectorAll<LanhuElement>('view,text')];
+  const els = [root, ...root.querySelectorAll<LanhuElement>('view,text')].filter(
+    (el) => el.info !== null,
+  );
   console.log(`[compare] 引擎元素 ${els.length}`);
 
   const records = options.official

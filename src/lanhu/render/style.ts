@@ -139,6 +139,19 @@ interface Ctx {
   value: (raw: string, ...bindings: SketchVarName[]) => string;
 }
 
+/** 与 convertNodeStyle 共用的格式化上下文 */
+function createCtx(options: StyleOptions = {}): Ctx {
+  const scale = options.scale ?? 1;
+  const ref: Ctx['ref'] = options.cssVars ? tokenReference : () => undefined;
+  return {
+    model: (value, rem = false) => makeGetModel(scale)(value, rem),
+    dem: 'px',
+    rem: false,
+    ref,
+    value: (raw, ...bindings) => ref(...bindings) ?? raw,
+  };
+}
+
 /** 与 convertNodeStyle 共用同一套格式化规则，供整图 token 收集使用 */
 export function tokenFormatters(options: StyleOptions = {}): TokenValueFormatters {
   const model = makeGetModel(options.scale ?? 1);
@@ -427,10 +440,18 @@ function convertTextRuns(font: SketchFont, ctx: Ctx): StyleMap[] {
   const runs = font.styles ?? [];
   if (runs.length <= 1) return [];
   // 官方 run 级的 d2cFontWeight 读取落在字符串属性上恒 undefined，实际只有字体名后缀查表
-  return runs.map((run: SketchTextStyle) => {
-    // 官方 run 级的 d2cFontWeight 读取落在字符串属性上恒 undefined，实际只有字体名后缀查表
-    return convertTextStyles(run, undefined, ctx);
-  });
+  return runs.map((run: SketchTextStyle) => convertTextStyles(run, undefined, ctx));
+}
+
+/** 富文本 run 级样式：一段一份，供虚拟 DOM 为每段生成独立 text 节点；不含布局声明 */
+export function convertTextRunStyles(
+  font: SketchFont,
+  options: Pick<StyleOptions, 'scale' | 'cssVars'> = {},
+): Array<Record<string, string | number>> {
+  // 段元素会继承父级首段样式：字距为 0 时也须显式声明，避免拿到首段的正字距
+  return convertTextRuns(font, createCtx(options)).map((style) =>
+    'letter-spacing' in style ? style : { ...style, 'letter-spacing': '0px' },
+  );
 }
 
 export function convertNodeStyle(
@@ -438,15 +459,7 @@ export function convertNodeStyle(
   options: StyleOptions = {},
 ): NodeStyleResult {
   const result: NodeStyleResult = { style: {}, unrepresented: [], textRuns: [] };
-  const scale = options.scale ?? 1;
-  const ref: Ctx['ref'] = options.cssVars ? tokenReference : () => undefined;
-  const ctx: Ctx = {
-    model: (value, rem = false) => makeGetModel(scale)(value, rem),
-    dem: 'px',
-    rem: false,
-    ref,
-    value: (raw, ...bindings) => ref(...bindings) ?? raw,
-  };
+  const ctx = createCtx(options);
   const style = result.style;
 
   if (node.width !== undefined) {
@@ -511,7 +524,7 @@ export function convertNodeStyle(
   // 默认把 token 作为 CSS 自定义属性旁支输出；cssVars 模式下改为 var() 引用，
   // 变量声明统一挂在文档的 <style> 上，避免每个元素重复声明。
   if (!options.cssVars) {
-    Object.assign(style, tokenDeclarations(node, tokenFormatters({ scale })));
+    Object.assign(style, tokenDeclarations(node, tokenFormatters(options)));
   }
   return result;
 }

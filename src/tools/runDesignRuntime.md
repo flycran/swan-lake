@@ -15,6 +15,8 @@
 - `document.artboardElement.querySelector('[lid="图层id"]')`：按图层 id 查询
 - `document.artboardElement.children`：子元素集合
 
+富文本拆出的段元素同样是 `text` 标签，但没有对应图层：`info` 为 `null`，也不带 `lid`；按图层定位时优先用 `[lid]` 选择器。
+
 切图元素额外带 `slice` 属性，值为可用格式（如 `png svg`）。
 
 ## CSS 变量（默认开启）
