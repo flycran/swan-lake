@@ -8,7 +8,7 @@ Cookie 等同于蓝湖账号的登录凭证。开始前先征得用户同意，�
 
 > **如果当前 Agent 环境已经提供非无头（可见）浏览器操作能力**，例如可见浏览器、computer use、浏览器自动化工具，直接用它在蓝湖完成登录并读取 Cookie，跳过下面的 CDP 步骤。这通常比手动启动 CDP 更可靠。
 
-> **如果无法操作浏览器，或者 CDP 启动失败**，不要要求用户安装或切换浏览器。按用户当前默认浏览器的类型，引导用户手动获取 Cookie（方案 C）。为了装一个 MCP 让用户换浏览器是不合理的。
+> **如果无法操作浏览器，或者 CDP 启动失败**，按用户当前默认浏览器的类型，引导用户手动获取 Cookie（方案 C）。
 
 - 方案 A：Agent 自带浏览器能力（优先）
 - 方案 B：CDP（仅 Chromium 系默认浏览器）
@@ -21,7 +21,7 @@ Cookie 等同于蓝湖账号的登录凭证。开始前先征得用户同意，�
 3. 用该工具提供的 Cookie / Storage 接口读取 `lanhuapp.com` 及其子域名的 Cookie，拼成 `name=value; name2=value2`。
 4. 写入 `LANHU_COOKIE`（见「写入配置」）。
 
-如果工具只能操作页面、读不到 HttpOnly Cookie，直接转方案 C，不要为了取 Cookie 去折腾 CDP。
+如果工具只能操作页面、读不到 HttpOnly Cookie，直接转方案 C。
 
 ## 方案 B：CDP（仅 Chromium 系默认浏览器）
 
@@ -45,7 +45,7 @@ Windows（PowerShell）：
 (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice').ProgId
 ```
 
-如果是 Chrome、Edge、Brave 等 Chromium 系浏览器，可以尝试 CDP；如果是 Firefox、Safari 或其他浏览器，直接跳到方案 C，不要要求用户换浏览器。
+如果是 Chrome、Edge、Brave 等 Chromium 系浏览器，可以尝试 CDP；如果是 Firefox、Safari 或其他浏览器，直接跳到方案 C。
 
 启动浏览器时加上 `--remote-debugging-port=9222` 和独立的 `--user-data-dir`，并打开 <https://lanhuapp.com/web/>。
 
@@ -98,16 +98,16 @@ const cookieHeader = cookies
   .map((cookie) => `${cookie.name}=${cookie.value}`)
   .join('; ');
 
-// 不要打印 cookieHeader，直接写入 MCP 客户端配置或当前会话的环境变量。
+// 把 cookieHeader 写入 MCP 客户端配置或当前会话的环境变量。
 process.env.LANHU_COOKIE = cookieHeader;
 await browser.close();
 ```
 
-如果 CDP 被浏览器策略拦截、端口连不上或无法提取，直接转方案 C，不要建议用户安装新浏览器。
+如果 CDP 被浏览器策略拦截、端口连不上或无法提取，直接转方案 C。
 
 ## 方案 C：手动获取（按默认浏览器）
 
-先问用户平时用哪个浏览器，再按对应步骤引导。不要让用户为了提取 Cookie 去安装或切换浏览器。
+先问用户平时用哪个浏览器，再按对应步骤引导。
 
 ### Chrome / Edge / Brave
 
@@ -157,7 +157,7 @@ Claude Code 可以直接注册：
 claude mcp add swan-lake -e LANHU_COOKIE='<cookie>' -- npx -y @swan-lake/mcp
 ```
 
-写入后重启 MCP 客户端。带真实 Cookie 的配置不要提交到版本库。
+写入后重启 MCP 客户端。带真实 Cookie 的配置只保存在本机。
 
 ## 清理并验证
 
@@ -168,6 +168,5 @@ claude mcp add swan-lake -e LANHU_COOKIE='<cookie>' -- npx -y @swan-lake/mcp
 ## 安全注意事项
 
 - Cookie 等同于账号登录凭证，只在用户本机的 MCP 配置或当前会话中使用。
-- 不要回显、记录或上传完整的 Cookie。
 - 走 CDP 时，调试端口只监听本机，用完立即关闭浏览器。
 - 怀疑泄露时，让用户在蓝湖退出登录使旧会话失效，再重新获取。
