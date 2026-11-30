@@ -1,8 +1,7 @@
 /**
  * 虚拟 DOM 层：层树 → linkedom 虚拟 HTML。
  *
- * 样式在构建时（布局解算后）直接算好并写入 style 属性，不做访问时懒计算；
- * 因此构建完成的树已带完整内联样式，序列化无需再遍历触发。
+ * 样式在构建时（布局解算后）直接算好并写入 style 属性，构建完成的树即带完整内联样式。
  *
  * linkedom 的 customElements registry 是 per-document 的，且同一个类不能注册到第二个
  * registry，因此每个画板构建时创建独立 document 并现场定义元素类。
@@ -56,24 +55,18 @@ function createEngine(cssVars: boolean, warn: (message: string) => void): Engine
       return layoutMap.get(this) ?? { position: 'relative' };
     }
 
-    /**
-     * 读写配对仅为保留 `style` 的标准类型与读取行为；样式已在构建时落盘，读取不再触发计算。
-     */
+    /** 读取入口：样式已在构建时写入属性，这里直接返回 linkedom 的声明对象 */
     get style(): CSSStyleDeclaration {
       return super.style;
     }
 
-    /**
-     * linkedom 未实现 CSSOM 的 PutForwards：对 style 的赋值等同赋给 cssText。
-     * 与样式计算时机无关，仅为补齐标准行为。
-     */
+    /** linkedom 未实现 CSSOM 的 PutForwards：对 style 的赋值等同赋给 cssText */
     set style(value: string) {
       this.style.cssText = value;
     }
 
     getAttribute(name: string): string | null {
-      // linkedom 不做属性名小写化；DOM 标准要求 HTML 文档中的元素按 ASCII 小写匹配。
-      // 与样式计算时机无关，仅补齐标准行为。
+      // linkedom 不做属性名小写化；DOM 标准要求 HTML 文档中的元素按 ASCII 小写匹配
       return super.getAttribute(name.toLowerCase());
     }
   }
@@ -87,7 +80,7 @@ function createEngine(cssVars: boolean, warn: (message: string) => void): Engine
 /**
  * 样式字典 → style 属性文本。
  *
- * 落盘走属性字符串而不是 CSSOM：值里可能含分号（如 data URI），CSSOM 会截断。
+ * 写入走属性字符串而不是 CSSOM：值里可能含分号（如 data URI），CSSOM 会截断。
  */
 function styleText(style: Record<string, string | number>): string {
   return Object.entries(style)
@@ -158,7 +151,7 @@ function splitTextRuns(node: SketchLayerNode, engine: Engine): TextRunSegment[] 
   return contents.map((content, index) => ({ content, style: styles[index] ?? {} }));
 }
 
-/** 富文本 run 的 text 元素：只带文本样式，不带布局声明；样式在构建时落盘 */
+/** 富文本 run 的 text 元素：只带文本样式，不带布局声明 */
 function buildRunElement(engine: Engine, segment: TextRunSegment): LanhuElement {
   const el = engine.document.createElement('text');
   applyStyle(el, segment.style);

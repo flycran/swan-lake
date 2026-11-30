@@ -390,7 +390,7 @@ describe('虚拟 DOM 层', () => {
     expect(html).toMatch(/^<view style="width: \d+px/);
     expect(html).toContain(`lid="${sourceTree.id}"`);
     expect(html).toContain('style=');
-    // 输出不做任何按需触发：同一输入两次构建输出一致，且所有层元素都带 style
+    // 同一输入两次构建输出一致，且所有层元素都带 style
     expect(html).toBe(buildVirtualDOM(sourceTree).ownerDocument.body.innerHTML);
     const elements = [...buildVirtualDOM(sourceTree).querySelectorAll<LanhuElement>('view,text')];
     expect(elements.length).toBeGreaterThan(0);
