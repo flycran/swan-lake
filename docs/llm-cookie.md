@@ -1,17 +1,31 @@
 # LLM 自动获取蓝湖 Cookie 指南
 
-这份指南写给 AI 助手。当用户没有提供 `LANHU_COOKIE`，而你又可以在用户的电脑上执行命令时，可以按下面的步骤打开浏览器、让用户登录蓝湖，然后自动提取 Cookie。
+这份指南写给 AI 助手。当用户没有提供 `LANHU_COOKIE` 时，按下面的顺序选择方案。
 
 Cookie 等同于蓝湖账号的登录凭证。开始前先征得用户同意，并遵守文末的安全注意事项。
 
-## 开始前
+## 先选择方案
 
-- 优先使用系统默认的 Chromium 系浏览器（Chrome、Edge、Brave 等）。如果默认浏览器是 Safari、Firefox 等不支持 CDP 的浏览器，先让用户确认改用哪个 Chromium 系浏览器。
-- 使用独立的临时用户数据目录，不要复用用户正在使用的浏览器配置。
-- 让浏览器只监听本机调试端口；完成后关闭浏览器并删除临时目录。
-- 不要把 Cookie 写入仓库、日志、聊天记录或共享配置，只写入 MCP 客户端配置或当前会话的环境变量。
+> **如果当前 Agent 环境已经提供非无头（可见）浏览器操作能力**，例如可见浏览器、computer use、浏览器自动化工具，直接用它在蓝湖完成登录并读取 Cookie，跳过下面的 CDP 步骤。这通常比手动启动 CDP 更可靠。
 
-## 1. 找到默认浏览器
+> **如果无法操作浏览器，或者 CDP 启动失败**，不要要求用户安装或切换浏览器。按用户当前默认浏览器的类型，引导用户手动获取 Cookie（方案 C）。为了装一个 MCP 让用户换浏览器是不合理的。
+
+- 方案 A：Agent 自带浏览器能力（优先）
+- 方案 B：CDP（仅 Chromium 系默认浏览器）
+- 方案 C：手动获取（按默认浏览器）
+
+## 方案 A：Agent 自带浏览器能力
+
+1. 用环境提供的浏览器打开 <https://lanhuapp.com/web/>。
+2. 让用户登录。
+3. 用该工具提供的 Cookie / Storage 接口读取 `lanhuapp.com` 及其子域名的 Cookie，拼成 `name=value; name2=value2`。
+4. 写入 `LANHU_COOKIE`（见「写入配置」）。
+
+如果工具只能操作页面、读不到 HttpOnly Cookie，直接转方案 C，不要为了取 Cookie 去折腾 CDP。
+
+## 方案 B：CDP（仅 Chromium 系默认浏览器）
+
+先确认默认浏览器：
 
 Linux：
 
@@ -31,11 +45,9 @@ Windows（PowerShell）：
 (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice').ProgId
 ```
 
-把结果对应到浏览器的可执行文件；如果无法确定，直接问用户平时用哪个 Chromium 系浏览器。
+如果是 Chrome、Edge、Brave 等 Chromium 系浏览器，可以尝试 CDP；如果是 Firefox、Safari 或其他浏览器，直接跳到方案 C，不要要求用户换浏览器。
 
-## 2. 用 CDP 模式打开蓝湖
-
-启动浏览器时加上 `--remote-debugging-port=9222` 和独立的 `--user-data-dir`，并直接打开 <https://lanhuapp.com/web/>。
+启动浏览器时加上 `--remote-debugging-port=9222` 和独立的 `--user-data-dir`，并打开 <https://lanhuapp.com/web/>。
 
 macOS（Chrome 示例）：
 
@@ -73,27 +85,7 @@ Edge 把可执行文件换成 `msedge`，Brave 换成 `brave-browser`。启动�
 curl -s http://127.0.0.1:9222/json/version
 ```
 
-## 3. 让用户登录
-
-告诉用户：「浏览器已经打开蓝湖，请在里面登录；登录后回复我。」
-
-用户回复后，再确认登录状态。可以用 Playwright 连接 CDP，检查 `lanhuapp.com` 下是否已经有登录态 Cookie，或者页面是否已经进入项目列表：
-
-```js
-import { chromium } from 'playwright';
-
-const browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
-const context = browser.contexts()[0];
-const cookies = await context.cookies();
-const lanhuCookies = cookies.filter((cookie) => cookie.domain.endsWith('lanhuapp.com'));
-console.log(`lanhu cookies: ${lanhuCookies.length}`);
-```
-
-如果没看到登录态，让用户确认登录是否完成，再重新检查。
-
-## 4. 提取 Cookie
-
-确认登录后，把 `lanhuapp.com` 及其子域名的 Cookie 拼成完整的 `Cookie` 请求头：
+让用户在弹出的浏览器里登录蓝湖。登录后用 Playwright 连接 CDP 提取 Cookie：
 
 ```js
 import { chromium } from 'playwright';
@@ -111,9 +103,37 @@ process.env.LANHU_COOKIE = cookieHeader;
 await browser.close();
 ```
 
-如果环境里没有 Playwright，也可以使用任意 CDP 客户端执行 `Network.getAllCookies` 或 `Storage.getCookies`，再按同样的方式筛选和拼接。
+如果 CDP 被浏览器策略拦截、端口连不上或无法提取，直接转方案 C，不要建议用户安装新浏览器。
 
-## 5. 写入配置
+## 方案 C：手动获取（按默认浏览器）
+
+先问用户平时用哪个浏览器，再按对应步骤引导。不要让用户为了提取 Cookie 去安装或切换浏览器。
+
+### Chrome / Edge / Brave
+
+1. 打开 <https://lanhuapp.com/web/> 并登录。
+2. 按 F12 打开开发者工具，切到 Network，刷新页面。
+3. 点任一发往 `lanhuapp.com` 的请求，在 Request Headers 里找到 `Cookie`，复制完整值。
+4. 写入 `LANHU_COOKIE`（见「写入配置」）。
+
+### Firefox
+
+1. 打开 <https://lanhuapp.com/web/> 并登录。
+2. 按 F12 打开开发者工具，切到 Network，刷新页面。
+3. 点任一发往 `lanhuapp.com` 的请求，在 Headers → Request Headers 里找到 `Cookie`，复制完整值。
+4. 写入 `LANHU_COOKIE`（见「写入配置」）。
+
+### Safari
+
+1. 打开 <https://lanhuapp.com/web/> 并登录。
+2. 如果没有「开发」菜单：Safari → 设置 → 高级 → 勾选「显示开发菜单」。
+3. 选择「开发」→「显示 Web 检查器」，切到 Network，刷新页面。
+4. 点任一发往 `lanhuapp.com` 的请求，在 Headers → Request 里找到 `Cookie`，复制完整值。
+5. 写入 `LANHU_COOKIE`（见「写入配置」）。
+
+如果请求列表为空，先刷新页面；仍然看不到 Cookie，就让用户确认是否已经登录，或换一个发往 `lanhuapp.com` 的请求。
+
+## 写入配置
 
 把提取到的值写到 MCP 客户端配置的 `env.LANHU_COOKIE`：
 
@@ -139,9 +159,9 @@ claude mcp add swan-lake -e LANHU_COOKIE='<cookie>' -- npx -y @swan-lake/mcp
 
 写入后重启 MCP 客户端。带真实 Cookie 的配置不要提交到版本库。
 
-## 6. 清理并验证
+## 清理并验证
 
-关闭浏览器，删除临时用户数据目录，以及过程中产生的临时脚本。
+走了 CDP 方案时，关闭浏览器、删除临时用户数据目录，以及过程中产生的临时脚本；手动方案不需要清理。
 
 最后调用 `listProjectImages`（或让客户端执行一次）确认能返回项目列表。如果失败，检查 Cookie 是否过期、是否包含 `lanhuapp.com` 子域名的 Cookie，或重新执行上面的登录流程。
 
@@ -149,5 +169,5 @@ claude mcp add swan-lake -e LANHU_COOKIE='<cookie>' -- npx -y @swan-lake/mcp
 
 - Cookie 等同于账号登录凭证，只在用户本机的 MCP 配置或当前会话中使用。
 - 不要回显、记录或上传完整的 Cookie。
-- 调试端口只监听本机，用完立即关闭浏览器。
+- 走 CDP 时，调试端口只监听本机，用完立即关闭浏览器。
 - 怀疑泄露时，让用户在蓝湖退出登录使旧会话失效，再重新获取。
