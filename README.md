@@ -7,8 +7,6 @@
 
 它把蓝湖项目里的设计数据暴露给支持 [Model Context Protocol](https://modelcontextprotocol.io/) 的 AI 客户端：列出分组与画板、读取设计图底图与虚拟 DOM、执行脚本查询布局和样式、导出整图 / 切图 / 任意图层截图。适合设计还原、设计走查和设计稿转代码等场景。
 
-> 维护承诺：蓝湖官方 MCP（[LanhuMCP](https://lanhumcp.com)）已发布，本项目仍将持续更新维护。欢迎[报告问题](https://github.com/flycran/swan-lake/issues/new?labels=bug)、[提交想法](https://github.com/flycran/swan-lake/issues/new?labels=enhancement)、[参与贡献](https://github.com/flycran/swan-lake/pulls)。
-
 > 免责声明：本项目与蓝湖官方无关联；使用者需自行确认账号权限与蓝湖服务条款。
 
 ## 帮我接入
