@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 使用文档
+  - name: 📖 使用文档
     url: https://github.com/flycran/swan-lake#readme
     about: 安装、MCP client 配置、工具和发布说明
-  - name: 工具参考
+  - name: 🧰 工具参考
     url: https://github.com/flycran/swan-lake/blob/main/docs/tools.md
     about: 各工具的参数、返回值和典型用法
-  - name: npm 包
+  - name: 📦 npm 包
     url: https://www.npmjs.com/package/@swan-lake/mcp
     about: 查看版本、发布记录和安装方式

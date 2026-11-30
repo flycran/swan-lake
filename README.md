@@ -1,4 +1,4 @@
-# Swan Lake
+# 🦢Swan Lake
 
 ![npm version](https://img.shields.io/npm/v/@swan-lake/mcp.svg)
 ![ci](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)
@@ -11,7 +11,7 @@
 
 > 免责声明：本项目与蓝湖官方无关联；使用者需自行确认账号权限与蓝湖服务条款。
 
-## 帮我接入
+## 🤝帮我接入
 
 把下面这句发给 AI 客户端：
 
@@ -21,7 +21,7 @@
 
 手动配置见 [快速开始](#快速开始)。
 
-## 为什么是 Swan Lake
+## ✨为什么是 Swan Lake
 
 ### 虚拟 DOM，而不是原始 JSON
 
@@ -58,7 +58,7 @@ Swan Lake 读取蓝湖的源数据并自行归一化，理论上兼容从任何�
 
 以上对比依据各项目公开文档整理，能力范围以其最新说明为准；官方免费额度为账户累计次数，以个人中心显示为准。Swan Lake 的取舍是把设计数据以最接近渲染的形式交给 AI，而不是预先写死分析结果——需要什么就查什么，查询方式不受工具预设限制。
 
-## 可靠性是怎么保证的
+## 🧪可靠性是怎么保证的
 
 Swan Lake 希望你在它这里看到的效果，和蓝湖网站上一模一样。
 
@@ -68,12 +68,12 @@ Swan Lake 希望你在它这里看到的效果，和蓝湖网站上一模一样�
 
 视觉对比使用的是一份拷贝自真实项目的元数据，随仓库一起维护；仓库和测试里的样本都是这类元数据，没有生产设计数据。比对时下载的文件只留在本地，不进入版本库。比对通过只代表当前样本一致。
 
-## 要求
+## 📋要求
 
 - 使用：Node.js 20+
 - 开发与发布：Bun 1.4.2（见 `packageManager`）
 
-## 快速开始
+## 🚀快速开始
 
 ### 1. 获取蓝湖 Cookie
 
@@ -132,7 +132,7 @@ npm install -g @swan-lake/mcp
 swan-lake
 ```
 
-## 工具
+## 🧰工具
 
 | 工具                           | 用途                                              |
 | ------------------------------ | ------------------------------------------------- |
@@ -156,7 +156,7 @@ swan-lake
 5. 按需导出：整图用 `downloadDesignImage`，切图用 `downloadDesignSlice`，任意节点用 `getDesignNodeImage`。
 6. 还原后走查：用 `compareDesignImage` 对比设计图与实现截图，按差异区域和候选 `lid` 定位问题。
 
-## 输出说明
+## 📤输出说明
 
 - 图片类工具默认直接返回 MCP image 内容，适合 AI 直接查看。
 - 传 `output: "path"` 时，文件写入系统临时目录的 `swan-lake/` 命名空间，并返回绝对路径。文件名会做安全清洗并附加哈希，避免撞名。
@@ -165,7 +165,7 @@ swan-lake
 
 详细行为与参数默认值以 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md) 为准。
 
-## 安全提示
+## 🔒安全提示
 
 `LANHU_COOKIE` 等同于蓝湖账号的登录凭证：
 
@@ -173,7 +173,7 @@ swan-lake
 - 不要把带真实 Cookie 的 MCP 配置提交到版本库。
 - 怀疑泄露时，在蓝湖退出登录使旧会话失效，并重新获取 Cookie。
 
-## 开发
+## 🧑‍💻开发
 
 > 开发工具链（脚本、测试、打包）只能使用 Bun，纯 Node.js 无法正常开发；发布产物在 Node 下运行。
 
@@ -193,19 +193,19 @@ bun run release:verify # 发布前完整校验（check + typecheck + test + chec
 
 `npm pack` / `npm publish` 会通过 `prepack` 自动执行 `check:dist`，确保发布的是本次源码构建出的产物。
 
-## 发布
+## 📦发布
 
 推送到 `v*` tag 会触发 `.github/workflows/release.yml`：完整校验后通过 npm Trusted Publishing（OIDC，无需 `NPM_TOKEN`）发布，并创建 GitHub Release。
 
 首次发布需要先完成一次 bootstrap 创建 npm 包并配置 Trusted Publishing，详见 [发布流程](https://github.com/flycran/swan-lake/blob/main/docs/release.md)。
 
-## 深入文档
+## 📚深入文档
 
 - [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)
 - [发布流程](https://github.com/flycran/swan-lake/blob/main/docs/release.md)
 - [蓝湖前端逆向差分流水线](https://github.com/flycran/swan-lake/blob/main/docs/reverse-runbook.md)
 - [标注文本对比脚本](https://github.com/flycran/swan-lake/blob/main/scripts/design-compare/README.md)
 
-## License
+## 📄License
 
 [MIT](https://github.com/flycran/swan-lake/blob/main/LICENSE)
