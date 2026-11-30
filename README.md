@@ -16,7 +16,7 @@
 把下面这句发给 AI 客户端：
 
 ```text
-帮我接入 Swan Lake MCP server（npx -y @swan-lake/mcp）；没有 LANHU_COOKIE 就按 https://github.com/flycran/swan-lake/blob/main/docs/llm-cookie.md 自动获取。
+帮我接入 [Swan Lake](github.com/flycran/swan-lake)
 ```
 
 手动配置见 [快速开始](#快速开始)。
