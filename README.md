@@ -1,7 +1,7 @@
 # Swan Lake
 
-[![npm version](https://img.shields.io/npm/v/@swan-lake/mcp.svg)](https://www.npmjs.com/package/@swan-lake/mcp)
-[![ci](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flycran/swan-lake/actions/workflows/ci.yml)
+![npm version](https://img.shields.io/npm/v/@swan-lake/mcp.svg)
+![ci](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)
 
 蓝湖 (Lanhu) 设计图 MCP server，TypeScript 实现。
 
@@ -9,25 +9,23 @@
 
 > 维护承诺：在出现可靠的替代方案（例如官方 MCP）之前，本项目会持续维护。欢迎[报告问题](https://github.com/flycran/swan-lake/issues/new?labels=bug)、[提交想法](https://github.com/flycran/swan-lake/issues/new?labels=enhancement)、[参与贡献](https://github.com/flycran/swan-lake/pulls)。
 
-> 非官方项目，与蓝湖官方无关联；使用者需自行确认账号权限与蓝湖服务条款。
+> 免责声明：本项目与蓝湖官方无关联；使用者需自行确认账号权限与蓝湖服务条款。
 
-## 快速使用
+## 帮我接入
 
-```json
-"swan-lake": {
-  "command": "npx",
-  "args": ["-y", "@swan-lake/mcp"],
-  "env": {
-    "LANHU_COOKIE": "<your-cookie>"
-  }
-}
+把下面这句发给 AI 客户端：
+
+```text
+帮我接入 Swan Lake MCP server（npx -y @swan-lake/mcp）；没有 LANHU_COOKIE 就按 https://github.com/flycran/swan-lake/blob/main/docs/llm-cookie.md 自动获取。
 ```
+
+手动配置见 [快速开始](#快速开始)。
 
 ## 为什么是 Swan Lake
 
 ### 虚拟 DOM，而不是原始 JSON
 
-蓝湖接口返回的是各设计工具的源 JSON，层级、坐标、颜色、字体分散在源格式各自的字段里；要还原 UI，得先把这些字段翻译成渲染语义。Swan Lake 在读取时完成归一化，直接输出带计算样式的 HTML 虚拟 DOM，结构与最终渲染一致，AI 按 DOM 树就能理解布局。坐标、行高、颜色都已换算为最终渲染值，元素上的 `lid` 用于后续定位与切图。
+蓝湖接口返回的是各设计工具的源 JSON，层级、坐标、颜色、字体分散在源格式各自的字段里；要还原 UI，得先把这些字段翻译成渲染语义。Swan Lake 在读取时完成归一化，直接输出带`style`样式的类 HTML 节点，AI 按 DOM 树就能理解布局，就跟你在蓝湖面板看到的一样。
 
 ### VDOM Runtime：需要什么就算什么
 
@@ -80,9 +78,11 @@ Swan Lake 希望你在它这里看到的效果，和蓝湖网站上一模一样�
 
 `LANHU_COOKIE` 是蓝湖 Web 端的登录态 Cookie：
 
-1. 浏览器登录 <https://lanhuapp.com/web/>。
+1. 浏览器登录 [https://lanhuapp.com/web/](https://lanhuapp.com/web/)。
 2. 打开开发者工具 → Network，任选一个发往 `lanhuapp.com` 的请求。
 3. 复制 Request Headers 中的完整 `Cookie` 值。
+
+也可以让 AI 助手按 [LLM 自动获取 Cookie 指南](https://github.com/flycran/swan-lake/blob/main/docs/llm-cookie.md) 用系统默认浏览器通过 CDP 打开蓝湖，登录后自动提取。
 
 Cookie 在 server 启动时读取一次，修改后需要重启 MCP client / server。
 
@@ -201,6 +201,7 @@ bun run release:verify # 发布前完整校验（check + typecheck + test + chec
 ## 深入文档
 
 - [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)
+- [LLM 自动获取 Cookie 指南](https://github.com/flycran/swan-lake/blob/main/docs/llm-cookie.md)
 - [发布流程](https://github.com/flycran/swan-lake/blob/main/docs/release.md)
 - [蓝湖前端逆向差分流水线](https://github.com/flycran/swan-lake/blob/main/docs/reverse-runbook.md)
 - [标注文本对比脚本](https://github.com/flycran/swan-lake/blob/main/scripts/design-compare/README.md)
