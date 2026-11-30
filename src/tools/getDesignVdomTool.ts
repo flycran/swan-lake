@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import { downloadDesignImage } from '../lanhu/asset/download';
 import { loadDesignTree } from '../lanhu/design/load';
-import { buildVirtualDOM, serialize } from '../lanhu/render/vdom';
+import { buildVirtualDOM } from '../lanhu/render/vdom';
 import { FormatContent, formatWarnings } from '../utils';
 import { errorMessage, resolveImageTarget } from '../utils/designTarget';
 import { css_vars, image_id, name, project_id } from '../utils/schema';
@@ -33,13 +33,12 @@ export function getDesignVdomTool(server: McpServer) {
         const target = await resolveImageTarget({ project_id, image_id, name });
         const { version, tree } = await loadDesignTree(project_id, target.imageId);
         const warnings: string[] = [];
-        const html = serialize(
-          buildVirtualDOM(tree, {
-            cssVars: css_vars,
-            onWarning: (message) => warnings.push(message),
-          }),
-          { inlineStyle: true },
-        );
+        const root = buildVirtualDOM(tree, {
+          cssVars: css_vars,
+          onWarning: (message) => warnings.push(message),
+        });
+        // body 内容即完整虚拟树，cssVars 模式下 body 首位还有 token 样式表
+        const html = root.ownerDocument.body.innerHTML;
         const text = {
           type: 'text' as const,
           text: [`\`\`\`html\n${html}\n\`\`\``, formatWarnings(warnings)]
