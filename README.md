@@ -82,7 +82,7 @@ Swan Lake 希望你在它这里看到的效果，和蓝湖网站上一模一样�
 2. 打开开发者工具 → Network，任选一个发往 `lanhuapp.com` 的请求。
 3. 复制 Request Headers 中的完整 `Cookie` 值。
 
-也可以让 AI 助手按 [LLM 自动获取 Cookie 指南](https://github.com/flycran/swan-lake/blob/main/docs/llm-cookie.md) 用系统默认浏览器通过 CDP 打开蓝湖，登录后自动提取。
+也可以让 AI 助手自动获取，见 [LLM 自动获取 Cookie 指南](docs/llm-cookie.md)。
 
 Cookie 在 server 启动时读取一次，修改后需要重启 MCP client / server。
 
@@ -201,7 +201,7 @@ bun run release:verify # 发布前完整校验（check + typecheck + test + chec
 ## 深入文档
 
 - [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)
-- [LLM 自动获取 Cookie 指南](https://github.com/flycran/swan-lake/blob/main/docs/llm-cookie.md)
+- [LLM 自动获取 Cookie 指南](docs/llm-cookie.md)
 - [发布流程](https://github.com/flycran/swan-lake/blob/main/docs/release.md)
 - [蓝湖前端逆向差分流水线](https://github.com/flycran/swan-lake/blob/main/docs/reverse-runbook.md)
 - [标注文本对比脚本](https://github.com/flycran/swan-lake/blob/main/scripts/design-compare/README.md)
