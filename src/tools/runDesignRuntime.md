@@ -33,7 +33,7 @@
 
 ### element.style
 
-标准 `CSSStyleDeclaration`，首次读取时才生成。常用属性：`width`、`height`、`transform`、`position`、`background`、`border`、`box-shadow`、`font-*`、`color`。
+标准 `CSSStyleDeclaration`，构建时已写入完整内联样式。常用属性：`width`、`height`、`transform`、`position`、`background`、`border`、`box-shadow`、`font-*`、`color`。
 
 ### element.layout
 
