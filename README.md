@@ -1,7 +1,7 @@
 # Swan Lake
 
-[![npm version](https://img.shields.io/npm/v/@swan-lake/mcp.svg)](https://www.npmjs.com/package/@swan-lake/mcp)
-[![ci](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flycran/swan-lake/actions/workflows/ci.yml)
+![npm version](https://img.shields.io/npm/v/@swan-lake/mcp.svg)
+![ci](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)
 
 蓝湖 (Lanhu) 设计图 MCP server，TypeScript 实现。
 
@@ -9,23 +9,23 @@
 
 > 维护承诺：在出现可靠的替代方案（例如官方 MCP）之前，本项目会持续维护。欢迎[报告问题](https://github.com/flycran/swan-lake/issues/new?labels=bug)、[提交想法](https://github.com/flycran/swan-lake/issues/new?labels=enhancement)、[参与贡献](https://github.com/flycran/swan-lake/pulls)。
 
-## 快速使用
+> 免责声明：本项目与蓝湖官方无关联；使用者需自行确认账号权限与蓝湖服务条款。
 
-```json
-"swan-lake": {
-  "command": "npx",
-  "args": ["-y", "@swan-lake/mcp"],
-  "env": {
-    "LANHU_COOKIE": "<your-cookie>"
-  }
-}
+## 帮我接入
+
+把下面这句发给 AI 客户端：
+
+```text
+帮我接入 [Swan Lake](github.com/flycran/swan-lake)
 ```
+
+手动配置见 [快速开始](#快速开始)。
 
 ## 为什么是 Swan Lake
 
 ### 虚拟 DOM，而不是原始 JSON
 
-蓝湖接口返回的是各设计工具的源 JSON，层级、坐标、颜色、字体分散在源格式各自的字段里；要还原 UI，得先把这些字段翻译成渲染语义。Swan Lake 在读取时完成归一化，直接输出带计算样式的 HTML 虚拟 DOM，结构与最终渲染一致，AI 按 DOM 树就能理解布局。坐标、行高、颜色都已换算为最终渲染值，元素上的 `lid` 用于后续定位与切图。
+蓝湖接口返回的是各设计工具的源 JSON，层级、坐标、颜色、字体分散在源格式各自的字段里；要还原 UI，得先把这些字段翻译成渲染语义。Swan Lake 在读取时完成归一化，直接输出带`style`样式的类 HTML 节点，AI 按 DOM 树就能理解布局，就跟你在蓝湖面板看到的一样。
 
 ### VDOM Runtime：需要什么就算什么
 
@@ -57,6 +57,16 @@ Swan Lake 读取蓝湖的源数据并自行归一化，理论上兼容从任何�
 
 以上对比依据各项目公开文档整理，能力范围以其最新说明为准。Swan Lake 的取舍是把设计数据以最接近渲染的形式交给 AI，而不是预先写死分析结果——需要什么就查什么，查询方式不受工具预设限制。
 
+## 可靠性是怎么保证的
+
+Swan Lake 希望你在它这里看到的效果，和蓝湖网站上一模一样。
+
+为此，Swan Lake 会把两边对同一份设计稿的生成结果放在一起严格比对：你在蓝湖看到的每一个节点，大小、位置和样式都要和 Swan Lake 的解析结果一致。这套解析代码是独立实现的，用 TypeScript 编写，不包含蓝湖的代码。
+
+蓝湖的接口和页面逻辑会更新，所以 Swan Lake 也会检查蓝湖接口返回的数据结构有没有变（对照仓库里的 `lanhu-api-reverse.openapi.json`）。比对或检查发现不一致时，通常说明蓝湖那边改了；维护者会先确认原因，再按新行为调整，并重新验证结果是否仍然一致。
+
+视觉对比使用的是一份拷贝自真实项目的元数据，随仓库一起维护；仓库和测试里的样本都是这类元数据，没有生产设计数据。比对时下载的文件只留在本地，不进入版本库。比对通过只代表当前样本一致。
+
 ## 要求
 
 - 使用：Node.js 20+
@@ -68,9 +78,11 @@ Swan Lake 读取蓝湖的源数据并自行归一化，理论上兼容从任何�
 
 `LANHU_COOKIE` 是蓝湖 Web 端的登录态 Cookie：
 
-1. 浏览器登录 <https://lanhuapp.com/web/>。
+1. 浏览器登录 [https://lanhuapp.com/web/](https://lanhuapp.com/web/)。
 2. 打开开发者工具 → Network，任选一个发往 `lanhuapp.com` 的请求。
 3. 复制 Request Headers 中的完整 `Cookie` 值。
+
+- 让 AI 助手自动获取：[LLM 自动获取 Cookie 指南](docs/llm-cookie.md)
 
 Cookie 在 server 启动时读取一次，修改后需要重启 MCP client / server。
 
