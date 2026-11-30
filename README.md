@@ -172,18 +172,7 @@ bun run test       # 跑测试
 bun run typecheck  # 类型检查
 bun run check      # biome lint + format 检查
 bun run format     # biome 格式化
-
-bun run check:dist     # 构建并在 Node 下验证 MCP 握手
-bun run release:verify # 发布前完整校验（check + typecheck + test + check:dist）
 ```
-
-`npm pack` / `npm publish` 会通过 `prepack` 自动执行 `check:dist`，确保发布的是本次源码构建出的产物。
-
-## 📦发布
-
-推送到 `v*` tag 会触发 `.github/workflows/release.yml`：完整校验后通过 npm Trusted Publishing（OIDC，无需 `NPM_TOKEN`）发布，并创建 GitHub Release。
-
-首次发布需要先完成一次 bootstrap 创建 npm 包并配置 Trusted Publishing，详见 [发布流程](https://github.com/flycran/swan-lake/blob/main/docs/release.md)。
 
 ## 📚深入文档
 
