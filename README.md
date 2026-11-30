@@ -82,7 +82,7 @@ Swan Lake 希望你在它这里看到的效果，和蓝湖网站上一模一样�
 2. 打开开发者工具 → Network，任选一个发往 `lanhuapp.com` 的请求。
 3. 复制 Request Headers 中的完整 `Cookie` 值。
 
-- 让 AI 助手自动获取：[LLM 自动获取 Cookie 指南](https://github.com/flycran/swan-lake/blob/main/docs/llm-cookie.md)
+- 让 AI 助手自动获取：[LLM 自动获取 Cookie 指南](docs/llm-cookie.md)
 
 Cookie 在 server 启动时读取一次，修改后需要重启 MCP client / server。
 
