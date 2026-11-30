@@ -1,6 +1,9 @@
 /**
  * 虚拟 DOM 层：层树 → linkedom 虚拟 HTML。
  *
+ * 样式在构建时（布局解算后）直接算好并写入 style 属性，不做访问时懒计算；
+ * 因此构建完成的树已带完整内联样式，序列化无需再遍历触发。
+ *
  * linkedom 的 customElements registry 是 per-document 的，且同一个类不能注册到第二个
  * registry，因此每个画板构建时创建独立 document 并现场定义元素类。
  */
@@ -11,7 +14,7 @@ import { issueReason } from '../issue';
 import { convertNodeStyle, convertTextRunStyles, type NodeLayout, tokenFormatters } from './style';
 import { collectTokenVariables } from './tokens';
 
-/** 引擎元素：linkedom 元素 + 节点自身数据与布局；样式走标准入口 `style` / `getAttribute('style')` */
+/** 引擎元素：linkedom 元素 + 节点自身数据与布局；style 属性在构建时已算好 */
 export type LanhuElement = HTMLElement & {
   /** 节点自身数据（不含子树），供运行时与渲染读取 */
   readonly info: SketchNodeInfo | null;
@@ -28,11 +31,8 @@ export type LanhuDocument = Document & {
 
 interface Engine {
   document: LanhuDocument;
-  dataMap: WeakMap<Element, SketchLayerNode>;
   infoMap: WeakMap<Element, SketchNodeInfo>;
   layoutMap: WeakMap<Element, NodeLayout>;
-  /** 富文本 run 元素的文本样式：无层节点，样式在构建时算好，仍按需落盘 */
-  runStyleMap: WeakMap<Element, Record<string, string | number>>;
   cssVars: boolean;
   /** 数据异常但不影响构建的警告 */
   warn: (message: string) => void;
@@ -43,10 +43,8 @@ function createEngine(cssVars: boolean, warn: (message: string) => void): Engine
   const { document, customElements, HTMLElement } = parseHTML(
     '<!DOCTYPE html><html><head></head><body></body></html>',
   );
-  const dataMap = new WeakMap<Element, SketchLayerNode>();
   const infoMap = new WeakMap<Element, SketchNodeInfo>();
   const layoutMap = new WeakMap<Element, NodeLayout>();
-  const runStyleMap = new WeakMap<Element, Record<string, string | number>>();
 
   /** 块与文本元素的公共基类 */
   class LanhuElement extends HTMLElement {
@@ -58,59 +56,49 @@ function createEngine(cssVars: boolean, warn: (message: string) => void): Engine
       return layoutMap.get(this) ?? { position: 'relative' };
     }
 
-    #styled = false;
-
     /**
-     * 首次访问时把样式落盘为 style 属性。落盘后声明由 linkedom 从属性字符串解析，
-     * 值内含分号（如 data URI）时 `style` 对象会截断，属性字符串保持完整。
+     * 读写配对仅为保留 `style` 的标准类型与读取行为；样式已在构建时落盘，读取不再触发计算。
      */
-    #flushStyle(): void {
-      if (this.#styled) return;
-      this.#styled = true;
-      // 已显式写入的 style 属性不被懒计算覆盖
-      if (this.hasAttribute('style')) return;
-      // 富文本 run 元素没有层节点，直接取构建时算好的文本样式
-      const runStyle = runStyleMap.get(this);
-      if (runStyle) {
-        const text = styleText(runStyle);
-        if (text) this.setAttribute('style', text);
-        return;
-      }
-      const node = dataMap.get(this);
-      if (!node) return;
-      const text = styleText(convertNodeStyle(node, { layout: this.layout, cssVars }).style);
-      if (text) this.setAttribute('style', text);
-    }
-
     get style(): CSSStyleDeclaration {
-      this.#flushStyle();
       return super.style;
     }
 
-    /** linkedom 未实现 CSSOM 的 PutForwards：对 style 的赋值等同赋给 cssText */
+    /**
+     * linkedom 未实现 CSSOM 的 PutForwards：对 style 的赋值等同赋给 cssText。
+     * 与样式计算时机无关，仅为补齐标准行为。
+     */
     set style(value: string) {
       this.style.cssText = value;
     }
 
     getAttribute(name: string): string | null {
-      // linkedom 不做属性名小写化；DOM 标准要求 HTML 文档中的元素按 ASCII 小写匹配
-      const key = name.toLowerCase();
-      if (key === 'style') this.#flushStyle();
-      return super.getAttribute(key);
+      // linkedom 不做属性名小写化；DOM 标准要求 HTML 文档中的元素按 ASCII 小写匹配。
+      // 与样式计算时机无关，仅补齐标准行为。
+      return super.getAttribute(name.toLowerCase());
     }
   }
 
   customElements.define('view', class ViewElement extends LanhuElement {});
   customElements.define('text', class TextElement extends LanhuElement {});
 
-  return { document, dataMap, infoMap, layoutMap, runStyleMap, cssVars, warn };
+  return { document, infoMap, layoutMap, cssVars, warn };
 }
 
-/** 样式字典 → style 属性文本 */
+/**
+ * 样式字典 → style 属性文本。
+ *
+ * 落盘走属性字符串而不是 CSSOM：值里可能含分号（如 data URI），CSSOM 会截断。
+ */
 function styleText(style: Record<string, string | number>): string {
   return Object.entries(style)
     .map(([key, value]) => `${key}: ${value};`)
     .join(' ');
+}
+
+/** 把样式字典写入元素的 style 属性；空字典不写属性 */
+function applyStyle(el: Element, style: Record<string, string | number>): void {
+  const text = styleText(style);
+  if (text) el.setAttribute('style', text);
 }
 
 /** 剥离子树结构，只保留节点自身数据 */
@@ -170,10 +158,10 @@ function splitTextRuns(node: SketchLayerNode, engine: Engine): TextRunSegment[] 
   return contents.map((content, index) => ({ content, style: styles[index] ?? {} }));
 }
 
-/** 富文本 run 的 text 元素：只带文本样式，不带布局声明 */
+/** 富文本 run 的 text 元素：只带文本样式，不带布局声明；样式在构建时落盘 */
 function buildRunElement(engine: Engine, segment: TextRunSegment): LanhuElement {
   const el = engine.document.createElement('text');
-  engine.runStyleMap.set(el, segment.style);
+  applyStyle(el, segment.style);
   el.textContent = segment.content;
   return el as unknown as LanhuElement;
 }
@@ -184,7 +172,7 @@ function buildElement(
   node: SketchLayerNode,
   origin: { left: number; top: number } | null,
 ): LanhuElement {
-  const { document, dataMap, infoMap, layoutMap } = engine;
+  const { document, infoMap, layoutMap } = engine;
   const el = document.createElement(tagNameFor(node.type));
   if (node.id !== undefined) el.setAttribute('lid', node.id);
   // slice 标记可用导出格式，切图下载按 lids 与 format 取图
@@ -192,19 +180,19 @@ function buildElement(
   if (node.image?.imageUrl) formats.push('png');
   if (node.image?.svgUrl) formats.push('svg');
   if (formats.length > 0) el.setAttribute('slice', formats.join(' '));
-  dataMap.set(el, node);
   infoMap.set(el, nodeInfo(node));
   // 全局坐标 → 相对父级的偏移；根画板不参与偏移
-  layoutMap.set(
-    el,
+  const layout: NodeLayout =
     origin === null
       ? { position: 'relative' }
       : {
           position: 'absolute',
           left: (node.left ?? 0) - origin.left,
           top: (node.top ?? 0) - origin.top,
-        },
-  );
+        };
+  layoutMap.set(el, layout);
+  // 布局已解算，构建时直接把样式写进 style 属性
+  applyStyle(el, convertNodeStyle(node, { layout, cssVars: engine.cssVars }).style);
   // 富文本按 run 拆成独立 text 节点：每段只带文本样式；父元素保留首段样式与布局
   if (node.type === 'text') {
     const segments = splitTextRuns(node, engine);
@@ -261,17 +249,7 @@ export function buildVirtualDOM(root: SketchLayerNode, options: BuildOptions = {
   return el;
 }
 
-export interface SerializeOptions {
-  /** 为 true 时先触发各元素的懒样式落盘（元素上会多出 style 属性） */
-  inlineStyle?: boolean;
-}
-
-/** 虚拟树 → HTML 字符串（文档 body 内容，含 body 首位的 token 样式表） */
-export function serialize(root: LanhuElement, options: SerializeOptions = {}): string {
-  if (options.inlineStyle) {
-    for (const el of [root, ...root.querySelectorAll<LanhuElement>('view,text')]) {
-      void el.style;
-    }
-  }
+/** 虚拟树 → HTML 字符串（文档 body 内容，含 body 首位的 token 样式表）；样式已随构建落盘 */
+export function serialize(root: LanhuElement): string {
   return root.ownerDocument.body.innerHTML;
 }

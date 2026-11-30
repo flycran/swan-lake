@@ -38,7 +38,6 @@ export function getDesignVdomTool(server: McpServer) {
             cssVars: css_vars,
             onWarning: (message) => warnings.push(message),
           }),
-          { inlineStyle: true },
         );
         const text = {
           type: 'text' as const,

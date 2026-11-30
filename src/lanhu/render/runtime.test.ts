@@ -25,7 +25,7 @@ describe('执行层', () => {
     expect(root.querySelector('text')?.textContent).toBe('HELLO');
   });
 
-  it('用户代码可读取懒样式', () => {
+  it('用户代码可读取构建时写入的样式', () => {
     const { calls, error } = runScript(
       build(),
       `

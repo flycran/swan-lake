@@ -40,8 +40,8 @@ describe('虚拟 DOM 层', () => {
     }
   });
 
-  it('懒样式：构建不写 style 属性，首次读取才落盘且声明与 convertNodeStyle 一致', () => {
-    expect(root.hasAttribute('style')).toBe(false);
+  it('构建即写 style 属性，声明与 convertNodeStyle 结果一致', () => {
+    expect(root.hasAttribute('style')).toBe(true);
     const views = root.querySelectorAll<LanhuElement>('view');
     expect(views.length).toBeGreaterThan(1);
     const target = views[1] as LanhuElement;
@@ -51,8 +51,6 @@ describe('虚拟 DOM 层', () => {
     const keys = Object.keys(expected);
 
     const style = target.style;
-    expect(target.hasAttribute('style')).toBe(true);
-    expect(target.style).toBe(style);
     expect([...style]).toEqual(keys);
     for (const key of keys) {
       expect(style.getPropertyValue(key)).toBe(String(expected[key]));
@@ -64,11 +62,12 @@ describe('虚拟 DOM 层', () => {
     );
   });
 
-  it('标准入口：属性名大小写不敏感，style 赋值等同 cssText，已写入的 style 不被覆盖', () => {
+  it('标准入口：属性名大小写不敏感，style 赋值等同 cssText，显式写入覆盖构建时样式', () => {
     const children = Array.from(
       buildVirtualDOM(sourceTree).children as HTMLCollectionOf<LanhuElement>,
     );
     const preset = children[0] as LanhuElement;
+    expect(preset.hasAttribute('style')).toBe(true);
     preset.setAttribute('style', 'color: red');
     expect(preset.style.color).toBe('red');
     expect(preset.style.width).toBe('');
@@ -158,7 +157,7 @@ describe('虚拟 DOM 层', () => {
       expect(segment.style.transform).toBe('');
     }
 
-    const html = serialize(el, { inlineStyle: true });
+    const html = serialize(el);
     expect(html).toContain('>红</text>');
     expect(html).toContain('>蓝</text>');
   });
@@ -386,15 +385,15 @@ describe('虚拟 DOM 层', () => {
     expect(childEl.style.transform).toBe(`translate(${expected.left}px, ${expected.top}px)`);
   });
 
-  it('serialize：默认纯结构，inlineStyle 落盘懒样式', () => {
-    // 读取过样式的元素已带 style 属性，纯结构断言用新建的树
-    const raw = serialize(buildVirtualDOM(sourceTree));
-    expect(raw).not.toContain('style=');
-    expect(raw).toContain('<view');
-
-    const inline = serialize(buildVirtualDOM(sourceTree), { inlineStyle: true });
-    expect(inline).toMatch(/^<view style="width: \d+px/);
-    expect(inline).toContain(`lid="${sourceTree.id}"`);
-    expect(inline).toContain('style=');
+  it('serialize：始终输出完整 HTML（含构建时的内联样式）', () => {
+    const html = serialize(buildVirtualDOM(sourceTree));
+    expect(html).toMatch(/^<view style="width: \d+px/);
+    expect(html).toContain(`lid="${sourceTree.id}"`);
+    expect(html).toContain('style=');
+    // 序列化不做任何按需触发：同一输入两次构建输出一致，且所有层元素都带 style
+    expect(html).toBe(serialize(buildVirtualDOM(sourceTree)));
+    const elements = [...buildVirtualDOM(sourceTree).querySelectorAll<LanhuElement>('view,text')];
+    expect(elements.length).toBeGreaterThan(0);
+    for (const el of elements) expect(el.hasAttribute('style')).toBe(true);
   });
 });
