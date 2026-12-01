@@ -3,7 +3,7 @@ import { z } from 'zod/v4';
 import { type DownloadedAsset, downloadDesignSlice } from '../lanhu/asset/download';
 import { loadDesignTree } from '../lanhu/design/load';
 import { duplicateLayerReason, indexLayerTree } from '../lanhu/design/tree';
-import { image, notice, text, wrap } from '../tool-result';
+import { ToolResult, toolWrap } from '../tool-result';
 import { imageContent, writeTempAsset } from '../utils/assetOutput';
 import { errorMessage, resolveImageTarget } from '../utils/designTarget';
 import { image_id, lids, name, output, project_id, scale } from '../utils/schema';
@@ -31,7 +31,7 @@ export function downloadDesignSliceTool(server: McpServer) {
         '下载切图：一次可传多个图层 lid。PNG 默认返回 2x 图片，scale=1 重采样为一半尺寸；SVG 返回源码文本。output=path 时保存到系统临时目录并返回本地路径。个别图层失败不影响其他图层，失败项以提示列出。',
       inputSchema,
     },
-    wrap(async ({ project_id, image_id, name, lids, format, scale, output }) => {
+    toolWrap(async ({ project_id, image_id, name, lids, format, scale, output }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
       const { tree } = await loadDesignTree(project_id, target.imageId);
       const { byId, duplicated } = indexLayerTree(tree);
@@ -57,7 +57,7 @@ export function downloadDesignSliceTool(server: McpServer) {
 
       for (const result of results) {
         if (!('asset' in result)) {
-          notice(`图层 ${result.lid} 处理失败：${result.reason}`);
+          ToolResult.notice(`图层 ${result.lid} 处理失败：${result.reason}`);
           continue;
         }
         const isSvg = result.asset.mimeType === 'image/svg+xml';
@@ -66,12 +66,12 @@ export function downloadDesignSliceTool(server: McpServer) {
             `slice-${target.imageId}-${result.lid}-${scale}x.${isSvg ? 'svg' : 'png'}`,
             result.asset,
           );
-          text(`${result.lid}: ${filePath}`);
+          ToolResult.text(`${result.lid}: ${filePath}`);
         } else if (isSvg) {
           const svg = Buffer.from(result.asset.data).toString('utf8');
-          text(`${result.lid}\n\`\`\`svg\n${svg}\n\`\`\``);
+          ToolResult.text(`${result.lid}\n\`\`\`svg\n${svg}\n\`\`\``);
         } else {
-          image(imageContent(result.asset));
+          ToolResult.image(imageContent(result.asset));
         }
       }
     }),

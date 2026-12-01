@@ -2,8 +2,9 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import type { ImageSummary } from '../api';
 import { listProjectImages, listProjectSectors } from '../api';
-import { unwrap, wrap } from '../tool-result';
+import { toolWrap } from '../tool-result';
 import { paginateSlice } from '../utils';
+import { unwrap } from '../utils/request-result-helpers';
 import { limit, offset, project_id, search, sector_id, text_offset } from '../utils/schema';
 
 const inputSchema = z.object({
@@ -24,7 +25,7 @@ export function listProjectImagesTool(server: McpServer) {
       description: '返回该Project下所有Images（画板）',
       inputSchema,
     },
-    wrap(async ({ project_id, sector_id, limit, offset, search }) => {
+    toolWrap(async ({ project_id, sector_id, limit, offset, search }) => {
       const data = unwrap(await listProjectImages({ query: { project_id } }));
       let images = data.images;
 

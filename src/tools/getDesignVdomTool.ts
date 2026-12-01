@@ -4,7 +4,7 @@ import { downloadDesignImage } from '../lanhu/asset/download';
 import { loadDesignTree } from '../lanhu/design/load';
 import { formatHtml } from '../lanhu/render/format';
 import { buildVirtualDOM } from '../lanhu/render/vdom';
-import { image, notice, wrap } from '../tool-result';
+import { ToolResult, toolWrap } from '../tool-result';
 import { imageContent } from '../utils/assetOutput';
 import { resolveImageTarget } from '../utils/designTarget';
 import { css_vars, image_id, name, project_id } from '../utils/schema';
@@ -30,15 +30,16 @@ export function getDesignVdomTool(server: McpServer) {
       description: getDesignVdomDescription,
       inputSchema,
     },
-    wrap(async ({ project_id, image_id, name, include_image, css_vars }) => {
+    toolWrap(async ({ project_id, image_id, name, include_image, css_vars }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
       const { version, tree } = await loadDesignTree(project_id, target.imageId);
       const root = buildVirtualDOM(tree, {
         cssVars: css_vars,
-        onWarning: (message) => notice(message),
+        onWarning: (message) => ToolResult.notice(message),
       });
       // body 内容即完整虚拟树，cssVars 模式下 body 首位还有 token 样式表
-      if (include_image && version.url) image(imageContent(await downloadDesignImage(version.url)));
+      if (include_image && version.url)
+        ToolResult.image(imageContent(await downloadDesignImage(version.url)));
       return `\`\`\`html\n${formatHtml(root.ownerDocument.body)}\n\`\`\``;
     }),
   );

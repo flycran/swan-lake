@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import { downloadDesignImage } from '../lanhu/asset/download';
 import { loadDesignTree } from '../lanhu/design/load';
-import { image, wrap } from '../tool-result';
+import { ToolResult, toolWrap } from '../tool-result';
 import { imageContent, writeTempAsset } from '../utils/assetOutput';
 import { resolveImageTarget } from '../utils/designTarget';
 import { image_id, name, output, project_id, scale } from '../utils/schema';
@@ -25,7 +25,7 @@ export function downloadDesignImageTool(server: McpServer) {
         '下载设计图（整张画板原图）。默认返回 2x PNG；scale=1 返回重采样后的一半尺寸。output=path 时保存到系统临时目录并返回本地路径，否则直接返回图片。',
       inputSchema,
     },
-    wrap(async ({ project_id, image_id, name, scale, output }) => {
+    toolWrap(async ({ project_id, image_id, name, scale, output }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
       const { version } = await loadDesignTree(project_id, target.imageId);
       if (!version.url) throw new Error('画板缺少原图 URL');
@@ -33,7 +33,7 @@ export function downloadDesignImageTool(server: McpServer) {
       const asset = await downloadDesignImage(version.url, scale);
       if (output === 'path')
         return await writeTempAsset(`board-${target.imageId}-${scale}x.png`, asset);
-      image(imageContent(asset));
+      ToolResult.image(imageContent(asset));
     }),
   );
 }

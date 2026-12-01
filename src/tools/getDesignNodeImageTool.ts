@@ -3,7 +3,7 @@ import { z } from 'zod/v4';
 import { cropLayersBatch } from '../lanhu/asset/crop';
 import { downloadDesignImage } from '../lanhu/asset/download';
 import { loadDesignTree } from '../lanhu/design/load';
-import { image, notice, ToolError, text, wrap } from '../tool-result';
+import { ToolError, ToolResult, toolWrap } from '../tool-result';
 import { formatLayerFailures } from '../utils';
 import { imageContent, writeTempAsset } from '../utils/assetOutput';
 import { resolveImageTarget } from '../utils/designTarget';
@@ -28,7 +28,7 @@ export function getDesignNodeImageTool(server: McpServer) {
         '按图层 lid 从设计图底图截取节点图片，一次可传多个 lid，按输入顺序返回 PNG；默认 2x，scale=1 重采样为一半尺寸。output=path 时保存到系统临时目录并返回本地路径。个别图层失败不影响其他图层，失败项以提示列出。与 downloadDesignSlice 不同，不要求图层是切图，任意有尺寸的图层都可以截取；lid 直接使用 getDesignVdom 返回 HTML 中元素的 lid 属性值。',
       inputSchema,
     },
-    wrap(async ({ project_id, image_id, name, lids, scale, output }) => {
+    toolWrap(async ({ project_id, image_id, name, lids, scale, output }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
       const { version, tree } = await loadDesignTree(project_id, target.imageId);
       if (!version.url) throw new Error('画板缺少原图 URL');
@@ -44,12 +44,12 @@ export function getDesignNodeImageTool(server: McpServer) {
             `node-${target.imageId}-${cropped.lid}-${scale}x.png`,
             cropped,
           );
-          text(`${cropped.lid}: ${filePath}`);
+          ToolResult.text(`${cropped.lid}: ${filePath}`);
         } else {
-          image(imageContent(cropped));
+          ToolResult.image(imageContent(cropped));
         }
       }
-      for (const { lid, reason } of failures) notice(`图层 ${lid} 处理失败：${reason}`);
+      for (const { lid, reason } of failures) ToolResult.notice(`图层 ${lid} 处理失败：${reason}`);
     }),
   );
 }

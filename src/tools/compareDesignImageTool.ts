@@ -25,7 +25,7 @@ import {
   toRawRgba,
 } from '../lanhu/compare/raster';
 import { loadDesignTree } from '../lanhu/design/load';
-import { image, notice, text, wrap } from '../tool-result';
+import { ToolResult, toolWrap } from '../tool-result';
 import { imageContent, writeTempAsset } from '../utils/assetOutput';
 import { resolveImageTarget } from '../utils/designTarget';
 import { image_id, name, output, project_id } from '../utils/schema';
@@ -325,7 +325,7 @@ async function handle(params: compareDesignImageParams): Promise<void> {
   });
 
   for (const warning of [...design.warnings, ...screenshot.warnings, ...size.warnings]) {
-    notice(warning);
+    ToolResult.notice(warning);
   }
   const report = formatReport({
     targetName: target.name,
@@ -341,7 +341,7 @@ async function handle(params: compareDesignImageParams): Promise<void> {
     result,
     attributed,
   });
-  text(report);
+  ToolResult.text(report);
 
   const diffImage = await renderDiffImage(designRaw, result);
   if (params.output === 'path') {
@@ -349,10 +349,10 @@ async function handle(params: compareDesignImageParams): Promise<void> {
       data: diffImage,
       mimeType: 'image/png',
     });
-    text(`差异图：${filePath}`);
+    ToolResult.text(`差异图：${filePath}`);
     return;
   }
-  image(imageContent({ data: diffImage, mimeType: 'image/png' }));
+  ToolResult.image(imageContent({ data: diffImage, mimeType: 'image/png' }));
 }
 
 export function compareDesignImageTool(server: McpServer) {
@@ -365,6 +365,6 @@ export function compareDesignImageTool(server: McpServer) {
       inputSchema,
       _meta: { 'swan-lake/experimental': true },
     },
-    wrap(handle),
+    toolWrap(handle),
   );
 }

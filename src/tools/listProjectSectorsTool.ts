@@ -2,8 +2,9 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import type { ImageSummary } from '../api';
 import { listProjectImages, listProjectSectors } from '../api';
-import { unwrap, wrap } from '../tool-result';
+import { toolWrap } from '../tool-result';
 import { paginateSlice } from '../utils';
+import { unwrap } from '../utils/request-result-helpers';
 import { limit, offset, project_id, search, text_offset } from '../utils/schema';
 
 const inputSchema = z.object({
@@ -27,7 +28,7 @@ export function listProjectSectorsTool(server: McpServer) {
       description: '返回该Project下所有Sectors（分组）',
       inputSchema,
     },
-    wrap(async ({ project_id, limit, offset, search, expand_images }) => {
+    toolWrap(async ({ project_id, limit, offset, search, expand_images }) => {
       const sectors = unwrap(await listProjectSectors({ query: { project_id } })).sectors;
 
       // 画板 id -> 画板摘要，用于把分组的 images_ids 展开为 images

@@ -1,18 +1,10 @@
 /**
- * 工具返回的统一装配管线（注入式）。注册处原样使用 server.registerTool，仅处理器就地包 wrap：
- * `server.registerTool(name, cfg, wrap(async (args) => { image(x); return '...' }))`。
- * handler 内可经 text()/json()/image() 注入结果块，按调用顺序呈现；
- * 返回值自动变为一次文本/JSON 注入（undefined 不注入）。
- * 工具入参 text_offset 由管线统一消费：对所有文本注入（含返回值）生效并自动上报截断提示。
- * notice() 收集的警告与版本更新等全局提示拼成一个 Markdown 块，在主体执行结束后注入，无内容则不注入。
- * 阻断性失败以抛 ToolError 表达；块结构、提示区块、isError 等呈现规则只存在于本模块。
+ * 工具返回的统一装配管线。
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { CallToolResult, ContentBlock, ImageContent } from '@modelcontextprotocol/server';
 import packageJson from '../package.json';
-import type { Envelope } from './api';
 import { getNewerVersion, kickUpdateCheck } from './update-check';
-import { isBusinessSuccess, isFailureResult } from './utils/request-result-helpers';
 
 /** 工具异常 */
 export class ToolError extends Error {
@@ -22,35 +14,9 @@ export class ToolError extends Error {
   }
 }
 
-/** 把 api 层的传输/业务失败塌缩为抛出，成功时直接返回响应 */
-export function unwrap<T extends Envelope = Envelope>(
-  res: (
-    | {
-        data: undefined;
-        error: unknown;
-      }
-    | {
-        data: T;
-        error: undefined;
-      }
-  ) & {
-    request?: Request;
-    response?: Response;
-  },
-) {
-  if (isFailureResult(res)) {
-    throw new ToolError(`接口请求失败：${String(res.error)}`);
-  }
-  if (!isBusinessSuccess(res)) {
-    throw new ToolError(res.data.msg ?? '接口返回业务失败');
-  }
-  return res.data.data;
-}
-
 interface ToolStore {
   blocks: ContentBlock[];
   notices: string[];
-  /** 由 wrap 从工具入参 text_offset 读入，对所有文本注入（含返回值）统一生效 */
   offset: number;
 }
 
@@ -66,28 +32,36 @@ function pushText(store: ToolStore, content: string): void {
 }
 
 /** 注入文本块 */
-export function text(content: string): void {
+function text(content: string): void {
   const store = toolStore.getStore();
   if (store) pushText(store, content);
 }
 
 /** 注入 JSON 块 */
-export function json(value: unknown): void {
+function json(value: unknown): void {
   const store = toolStore.getStore();
   if (store) pushText(store, JSON.stringify(value));
 }
 
 /** 注入图片块 */
-export function image(block: ImageContent): void {
+function image(block: ImageContent): void {
   toolStore.getStore()?.blocks.push(block);
 }
 
 /**
  * 添加提示
  */
-export function notice(content: string): void {
+function notice(content: string): void {
   toolStore.getStore()?.notices.push(content);
 }
+
+/** 向工具结果添加内容 */
+export const ToolResult = {
+  image,
+  json,
+  text,
+  notice,
+};
 
 function noticeBlockIfAny(notices: string[]): ContentBlock[] {
   if (notices.length === 0) return [];
@@ -99,11 +73,11 @@ function toFailureMessage(error: unknown): string {
 }
 
 /**
- * 管线高阶函数：把 handler 包装成 SDK 兼容的 handler。
- * 唤起版本检测 → 建立注入上下文 → 调 handler → 返回值自动注入 → 末尾拼提示块（含更新提醒）。
- * SDK 真实的 ctx 参数原样传给 handler，不做重解释。
+ * 工具 handler 的包装器
+ *
+ * 自动处理工具结果
  */
-export function wrap<Args, Ctx>(
+export function toolWrap<Args, Ctx>(
   handler: (args: Args, ctx: Ctx) => unknown,
 ): (args: Args, ctx: Ctx) => Promise<CallToolResult> {
   return async (args, ctx) => {

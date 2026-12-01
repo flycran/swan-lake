@@ -2,7 +2,8 @@
  * 画板定位：image_id 优先；缺失时按名称在项目画板列表中唯一匹配。
  */
 import { listProjectImages } from '../api';
-import { isBusinessSuccess, isFailureResult } from './request-result-helpers';
+import { ToolError } from '../tool-result';
+import { unwrap } from './request-result-helpers';
 
 export interface ImageTarget {
   imageId: string;
@@ -15,13 +16,15 @@ export interface ImageCandidate {
 }
 
 /** 按名称定位画板命中多个时抛出，候选清单随异常返回给调用方 */
-export class DuplicateImageNameError extends Error {
+export class DuplicateImageNameError extends ToolError {
   readonly candidates: ImageCandidate[];
 
-  constructor(name: string, candidates: ImageCandidate[]) {
-    const list = candidates.map((candidate) => `- ${candidate.name}（${candidate.id}）`).join('\n');
+  constructor(candidates: ImageCandidate[]) {
     super(
-      `画板名称不唯一：${name}（${candidates.length} 个匹配）。请从以下画板中选择并传入 image_id：\n${list}`,
+      `**画板名称不唯一**，请从以下画板中选择：
+\`\`\`json
+${JSON.stringify(candidates)}
+\`\`\``,
     );
     this.name = 'DuplicateImageNameError';
     this.candidates = candidates;
@@ -36,17 +39,12 @@ export async function resolveImageTarget(params: {
   if (params.image_id) return { imageId: params.image_id };
   if (!params.name) throw new Error('必须传入 image_id 或 name');
 
-  const res = await listProjectImages({ query: { project_id: params.project_id } });
-  if (isFailureResult(res)) throw new Error(String(res.error));
-  if (!isBusinessSuccess(res)) throw new Error(res.data.msg);
+  const res = unwrap(await listProjectImages({ query: { project_id: params.project_id } }));
 
-  const matches = res.data.data.images.filter((image) => image.name === params.name);
+  const matches = res.images.filter((image) => image.name === params.name);
   if (matches.length === 0) throw new Error(`未找到画板：${params.name}`);
   if (matches.length > 1) {
-    throw new DuplicateImageNameError(
-      params.name,
-      matches.map((image) => ({ id: image.id, name: image.name })),
-    );
+    throw new DuplicateImageNameError(matches.map((image) => ({ id: image.id, name: image.name })));
   }
   const image = matches[0] as (typeof matches)[number];
   return { imageId: image.id, name: image.name };
