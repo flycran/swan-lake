@@ -7,26 +7,11 @@ import type { RequestResult } from '../api/client';
  */
 type AwaitedFieldsNoThrow<TData, TError> = Awaited<RequestResult<TData, TError, false, 'fields'>>;
 
-/** fields 模式非抛错 - 成功分支 */
-export type SuccessFieldsResult<TData, TError = unknown> = Extract<
-  AwaitedFieldsNoThrow<TData, TError>,
-  { error: undefined }
->;
-
 /** fields 模式非抛错 - 失败分支：data 为 undefined */
-export type FailureFieldsResult<TData, TError = unknown> = Extract<
+type FailureFieldsResult<TData, TError = unknown> = Extract<
   AwaitedFieldsNoThrow<TData, TError>,
   { data: undefined }
 >;
-
-/**
- * 类型守卫：判断是否为 成功结果
- */
-export function isSuccessResult<TData, TError>(
-  res: unknown,
-): res is SuccessFieldsResult<TData, TError> {
-  return typeof res === 'object' && res !== null && 'error' in res && res.error === undefined;
-}
 
 /**
  * 类型守卫：判断是否为 失败结果

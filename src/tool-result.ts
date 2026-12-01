@@ -5,7 +5,7 @@
  * 返回值自动变为一次文本/JSON 注入（undefined 不注入）。
  * 工具入参 text_offset 由管线统一消费：对所有文本注入（含返回值）生效并自动上报截断提示。
  * notice() 收集的警告与版本更新等全局提示拼成一个 Markdown 块，在主体执行结束后注入，无内容则不注入。
- * 阻断性失败以抛 ToolFailure 表达；块结构、提示区块、isError 等呈现规则只存在于本模块。
+ * 阻断性失败以抛 ToolError 表达；块结构、提示区块、isError 等呈现规则只存在于本模块。
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { CallToolResult, ContentBlock, ImageContent } from '@modelcontextprotocol/server';
@@ -22,7 +22,7 @@ export class ToolError extends Error {
   }
 }
 
-/** 把 api 层的传输/业务失败塌缩为抛出，成功时直接返回封套载荷 */
+/** 把 api 层的传输/业务失败塌缩为抛出，成功时直接返回响应 */
 export function unwrap<T extends Envelope = Envelope>(
   res: (
     | {
@@ -56,7 +56,7 @@ interface ToolStore {
 
 const toolStore = new AsyncLocalStorage<ToolStore>();
 
-/** 文本注入；offset 越界由 slice 天然钳位，截断情况自动上报提示 */
+/** 文本注入 */
 function pushText(store: ToolStore, content: string): void {
   const sliced = store.offset > 0 ? content.slice(store.offset) : content;
   if (sliced.length !== content.length) {
@@ -89,7 +89,6 @@ export function notice(content: string): void {
   toolStore.getStore()?.notices.push(content);
 }
 
-/** 警告与更新拼成一个 `## 提示` Markdown 块；无内容返回空数组 */
 function noticeBlockIfAny(notices: string[]): ContentBlock[] {
   if (notices.length === 0) return [];
   return [{ type: 'text', text: ['## 提示', ...notices.map((n) => `- ${n}`)].join('\n') }];
