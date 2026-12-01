@@ -15,14 +15,6 @@ export const CONTRACT_SPEC_PATH = 'lanhu-api-reverse.openapi.json';
  */
 const UNRELIABLE_MARKER = /unverified|unreliable/i;
 
-/** 参与每日契约校验的 endpoint 注册表，新增 API 时在此加一行 */
-export const contractEndpoints = {
-  'GET /api/project/images':
-    '#/paths/~1api~1project~1images/get/responses/200/content/application~1json/schema',
-} as const satisfies Record<string, string>;
-
-export type ContractEndpoint = keyof typeof contractEndpoints;
-
 type JsonValue = unknown;
 type SchemaNode = { [key: string]: JsonValue };
 type SchemaVisitor = (parent: SchemaNode, key: string, child: SchemaNode) => void;
@@ -30,6 +22,114 @@ type SchemaVisitor = (parent: SchemaNode, key: string, child: SchemaNode) => voi
 // OpenAPI spec 为动态 YAML 结构，字段访问全部走索引签名
 // biome-ignore lint/suspicious/noExplicitAny: 没有稳定的静态 schema 可声明
 export type ContractSpec = any;
+
+/** OpenAPI 允许的 operation 键；`paths` 下的其它键（parameters/summary 等）不是接口 */
+export const HTTP_METHODS = [
+  'get',
+  'put',
+  'post',
+  'delete',
+  'options',
+  'head',
+  'patch',
+  'trace',
+] as const;
+
+export type HttpMethod = (typeof HTTP_METHODS)[number];
+
+export interface ContractOperationParameter {
+  name: string;
+  in: string;
+}
+
+export interface ContractOperation {
+  method: HttpMethod;
+  path: string;
+  /** 报告里的接口标识，如 `GET /api/project/images` */
+  endpoint: string;
+  operationId?: string;
+  /** 200 application/json 响应 schema 的 JSON Pointer；spec 未定义时为 null */
+  schemaPointer: string | null;
+  /** spec 中必填的参数（探测实现需要自行满足） */
+  requiredParameters: readonly ContractOperationParameter[];
+}
+
+export function isRecord(value: JsonValue): value is SchemaNode {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** JSON Pointer 转义：`~` → `~0`，`/` → `~1` */
+export function escapeJsonPointer(segment: string): string {
+  return segment.replace(/~/g, '~0').replace(/\//g, '~1');
+}
+
+/** 200 application/json 响应 schema 的 JSON Pointer */
+export function responseSchemaPointer(path: string, method: HttpMethod): string {
+  return [
+    '#',
+    'paths',
+    escapeJsonPointer(path),
+    method,
+    'responses',
+    '200',
+    'content',
+    escapeJsonPointer('application/json'),
+    'schema',
+  ].join('/');
+}
+
+function readOperationParameters(
+  item: SchemaNode,
+  operation: SchemaNode,
+): ContractOperationParameter[] {
+  const merged = [
+    ...(Array.isArray(item.parameters) ? item.parameters : []),
+    ...(Array.isArray(operation.parameters) ? operation.parameters : []),
+  ];
+  return merged
+    .filter(isRecord)
+    .filter((parameter) => parameter.required === true)
+    .map((parameter) => ({
+      name: typeof parameter.name === 'string' ? parameter.name : '',
+      in: typeof parameter.in === 'string' ? parameter.in : '',
+    }))
+    .filter((parameter) => parameter.name.length > 0);
+}
+
+function readResponseSchema(operation: SchemaNode): SchemaNode | null {
+  const responses = isRecord(operation.responses) ? operation.responses : null;
+  const response = responses ? responses['200'] : null;
+  if (!isRecord(response) || !isRecord(response.content)) return null;
+  const mediaType = response.content['application/json'];
+  if (!isRecord(mediaType) || !isRecord(mediaType.schema)) return null;
+  return mediaType.schema;
+}
+
+/**
+ * 从 spec 枚举全部 path + method，不维护手工接口清单。
+ * 没有 200 application/json 响应 schema 的 operation 也会列出（schemaPointer=null），
+ * 由调用方显式跳过并说明原因，避免新增接口被静默漏掉。
+ */
+export function enumerateContractOperations(spec: ContractSpec): ContractOperation[] {
+  const paths = isRecord(spec?.paths) ? spec.paths : {};
+  const operations: ContractOperation[] = [];
+  for (const [path, item] of Object.entries(paths)) {
+    if (!isRecord(item)) continue;
+    for (const method of HTTP_METHODS) {
+      const operation = item[method];
+      if (!isRecord(operation)) continue;
+      operations.push({
+        method,
+        path,
+        endpoint: `${method.toUpperCase()} ${path}`,
+        operationId: typeof operation.operationId === 'string' ? operation.operationId : undefined,
+        schemaPointer: readResponseSchema(operation) ? responseSchemaPointer(path, method) : null,
+        requiredParameters: readOperationParameters(item, operation),
+      });
+    }
+  }
+  return operations;
+}
 
 /** description 命中未验证标记的 schema 节点 */
 export function isUnreliableSchema(node: JsonValue): boolean {
@@ -89,30 +189,38 @@ export function loadContractSpec(): ContractSpec {
 
 const SPEC_ID = 'lanhu-api-contract';
 
-// endpoint 响应 schema 含内部 $ref（如 ImageSummary），整体挂进 ajv 才能解析
-const validators = new Map<ContractEndpoint, ReturnType<Ajv2020['compile']>>();
-
-function getValidator(endpoint: ContractEndpoint): ReturnType<Ajv2020['compile']> {
-  const cached = validators.get(endpoint);
-  if (cached) return cached;
-  const spec = stripUnreliableProperties(loadContractSpec()) as SchemaNode;
-  spec.$id = SPEC_ID;
-  // spec 根节点含 openapi/info 等非 schema 关键字，整文档挂载需关闭 strict
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
-  ajv.addSchema(spec);
-  const validator = ajv.compile({ $ref: `${SPEC_ID}${contractEndpoints[endpoint]}` });
-  validators.set(endpoint, validator);
-  return validator;
-}
+export type ContractValidator = (
+  operation: ContractOperation,
+  payload: JsonValue,
+) => ErrorObject[] | null;
 
 /**
- * 校验真实响应是否符合契约。
- * 返回 ajv 错误列表（含全部失败项），通过时返回 null。
+ * 基于同一份 spec 构建校验器（响应 schema 常含内部 $ref，整份文档挂进 ajv 才能解析）。
+ * spec 会先剔除未验证属性，并按 schemaPointer 缓存编译结果。
  */
-export function validateResponse(
-  endpoint: ContractEndpoint,
-  payload: JsonValue,
-): ErrorObject[] | null {
-  const validate = getValidator(endpoint);
-  return validate(payload) ? null : (validate.errors ?? []);
+export function createContractValidator(spec: ContractSpec): ContractValidator {
+  const document = stripUnreliableProperties(structuredClone(spec)) as SchemaNode;
+  document.$id = SPEC_ID;
+  // spec 根节点含 openapi/info 等非 schema 关键字，整文档挂载需关闭 strict
+  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  ajv.addSchema(document);
+  const cache = new Map<string, ReturnType<Ajv2020['compile']>>();
+
+  return (operation, payload) => {
+    if (!operation.schemaPointer) {
+      throw new Error(`${operation.endpoint} 未定义 200 application/json 响应 schema`);
+    }
+    let validate = cache.get(operation.schemaPointer);
+    if (!validate) {
+      validate = ajv.compile({ $ref: `${SPEC_ID}${operation.schemaPointer}` });
+      cache.set(operation.schemaPointer, validate);
+    }
+    return validate(payload) ? null : (validate.errors ?? []);
+  };
+}
+
+/** 供报告/测试复用的校验错误格式化 */
+export function formatValidationError(error: ErrorObject): string {
+  const location = error.instancePath || '/';
+  return error.message ? `${location} ${error.message}` : location;
 }

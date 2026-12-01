@@ -11,6 +11,7 @@ jobs:
   check:
     # 检查蓝湖 api 真实响应结构是否符合 OpenAPI 契约
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -21,6 +22,9 @@ jobs:
         env:
           LANHU_COOKIE: ${{ secrets.LANHU_COOKIE }}
           CONTRACT_CHECK_PROJECT_ID: ${{ secrets.CONTRACT_CHECK_PROJECT_ID }}
+          # 可选：GET /api/project/product_documents 的 spec 必填 team_id。
+          # 未配置时该接口在结果里显式标记为跳过，不影响其它接口。
+          CONTRACT_CHECK_TEAM_ID: ${{ secrets.CONTRACT_CHECK_TEAM_ID }}
 
   converter-drift:
     # 拉取蓝湖前端 bundle、重建黑盒转换器，与自研实现逐值对拍。
