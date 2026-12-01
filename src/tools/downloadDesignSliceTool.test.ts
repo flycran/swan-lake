@@ -121,7 +121,7 @@ describe('downloadDesignSliceTool', () => {
       },
       {
         type: 'text',
-        text: '以下图层处理失败：\n- missing：未找到图层\n- c：图层不是切图',
+        text: '## 提示\n- 图层 missing 处理失败：未找到图层\n- 图层 c 处理失败：图层不是切图',
       },
     ]);
   });
@@ -134,7 +134,7 @@ describe('downloadDesignSliceTool', () => {
     });
 
     expect(result.content).toEqual([
-      { type: 'text', text: '以下图层处理失败：\n- missing：未找到图层' },
+      { type: 'text', text: '## 提示\n- 图层 missing 处理失败：未找到图层' },
     ]);
     expect(mockedDownloadSlice).not.toHaveBeenCalled();
   });
@@ -154,7 +154,7 @@ describe('downloadDesignSliceTool', () => {
     });
 
     expect(result.content[0]?.type).toBe('text');
-    expect(result.content[0].text).toContain('a：图层 id 重复，无法确定目标');
+    expect(result.content[0].text).toContain('图层 a 处理失败：图层 id 重复，无法确定目标');
     expect(mockedDownloadSlice).not.toHaveBeenCalled();
   });
 

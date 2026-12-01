@@ -104,12 +104,14 @@ function toFailureMessage(error: unknown): string {
  * 唤起版本检测 → 建立注入上下文 → 调 handler → 返回值自动注入 → 末尾拼提示块（含更新提醒）。
  * SDK 真实的 ctx 参数原样传给 handler，不做重解释。
  */
-export function wrap<Args extends { text_offset?: number }, Ctx>(
+export function wrap<Args, Ctx>(
   handler: (args: Args, ctx: Ctx) => unknown,
 ): (args: Args, ctx: Ctx) => Promise<CallToolResult> {
   return async (args, ctx) => {
     kickUpdateCheck();
-    const store: ToolStore = { blocks: [], notices: [], offset: args.text_offset ?? 0 };
+    // text_offset 是管线约定的通用入参，工具入参类型不感知它
+    const offset = (args as { text_offset?: number } | undefined)?.text_offset ?? 0;
+    const store: ToolStore = { blocks: [], notices: [], offset };
     try {
       const returned = await toolStore.run(store, () => handler(args, ctx));
       // 返回值注入与普通注入同规则（含 offset 截断），故先注入再取 notices

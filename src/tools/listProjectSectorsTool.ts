@@ -2,8 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import type { ImageSummary } from '../api';
 import { listProjectImages, listProjectSectors } from '../api';
-import { FormatContent, paginateSlice, textOffsetSlice } from '../utils';
-import { isBusinessSuccess, isFailureResult } from '../utils/request-result-helpers';
+import { unwrap, wrap } from '../tool-result';
+import { paginateSlice } from '../utils';
 import { limit, offset, project_id, search, text_offset } from '../utils/schema';
 
 const inputSchema = z.object({
@@ -27,41 +27,17 @@ export function listProjectSectorsTool(server: McpServer) {
       description: '返回该Project下所有Sectors（分组）',
       inputSchema,
     },
-    async ({ project_id, limit, offset, search, text_offset, expand_images }) => {
-      const listProjectSectorsRes = await listProjectSectors({
-        query: {
-          project_id,
-        },
-      });
-
-      if (isFailureResult(listProjectSectorsRes)) {
-        return FormatContent.text(String(listProjectSectorsRes.error));
-      }
-      if (!isBusinessSuccess(listProjectSectorsRes)) {
-        return FormatContent.text(listProjectSectorsRes.data.msg);
-      }
-
-      const sectors = listProjectSectorsRes.data.data.sectors;
+    wrap(async ({ project_id, limit, offset, search, expand_images }) => {
+      const sectors = unwrap(await listProjectSectors({ query: { project_id } })).sectors;
 
       // 画板 id -> 画板摘要，用于把分组的 images_ids 展开为 images
       let imageById: Map<string, ImageSummary> | undefined;
       if (expand_images) {
-        const listProjectImagesRes = await listProjectImages({
-          query: {
-            project_id,
-          },
-        });
-        if (isFailureResult(listProjectImagesRes)) {
-          return FormatContent.text(String(listProjectImagesRes.error));
-        }
-        if (!isBusinessSuccess(listProjectImagesRes)) {
-          return FormatContent.text(listProjectImagesRes.data.msg);
-        }
-        const imageList = listProjectImagesRes.data.data.images;
+        const imageList = unwrap(await listProjectImages({ query: { project_id } })).images;
         imageById = new Map(imageList.map((e) => [e.id, e]));
       }
 
-      const output = {
+      return {
         total: sectors.length,
         sectors: paginateSlice(
           search ? sectors.filter((e) => e.name.includes(search)) : sectors,
@@ -74,14 +50,14 @@ export function listProjectSectorsTool(server: McpServer) {
             ? {
                 images: e.images
                   .map((id) => imageById.get(id))
-                  .filter((image) => image !== undefined)
-                  .map((image) => ({
-                    name: image.name,
-                    id: image.id,
-                    url: image.url,
-                    width: image.width,
-                    height: image.height,
-                    update_time: image.update_time,
+                  .filter((item) => item !== undefined)
+                  .map((item) => ({
+                    name: item.name,
+                    id: item.id,
+                    url: item.url,
+                    width: item.width,
+                    height: item.height,
+                    update_time: item.update_time,
                   })),
               }
             : {
@@ -89,10 +65,6 @@ export function listProjectSectorsTool(server: McpServer) {
               }),
         })),
       };
-      if (text_offset) {
-        return FormatContent.text(textOffsetSlice(output, text_offset));
-      }
-      return FormatContent.text(JSON.stringify(output));
-    },
+    }),
   );
 }
