@@ -1,5 +1,7 @@
 // request-result-helpers.ts
+import type { Envelope } from '../api';
 import type { RequestResult } from '../api/client';
+import { ToolError } from '../tool-result';
 
 /**
  * 限定：ThrowOnError = false，TResponseStyle = 'fields'
@@ -46,4 +48,29 @@ export function isBusinessSuccess<TBody extends { code?: unknown; data?: unknown
 }): res is { data: TBody & { code: '00000'; data: NonNullable<TBody['data']> } } {
   const body = res.data;
   return body !== undefined && body.code === '00000' && body.data !== undefined;
+}
+
+/** 把 api 层的传输/业务失败塌缩为抛出，成功时直接返回响应 */
+export function unwrap<T extends Envelope = Envelope>(
+  res: (
+    | {
+        data: undefined;
+        error: unknown;
+      }
+    | {
+        data: T;
+        error: undefined;
+      }
+  ) & {
+    request?: Request;
+    response?: Response;
+  },
+) {
+  if (isFailureResult(res)) {
+    throw new ToolError(`接口请求失败：${String(res.error)}`);
+  }
+  if (!isBusinessSuccess(res)) {
+    throw new ToolError(res.data.msg ?? '接口返回业务失败');
+  }
+  return res.data.data;
 }

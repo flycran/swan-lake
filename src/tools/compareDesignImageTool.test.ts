@@ -197,8 +197,8 @@ describe('compareDesignImageTool', () => {
       output: 'path',
     });
 
-    expect(result.content).toHaveLength(1);
-    expect(result.content[0].text).toContain(`/tmp/swan-lake/compare-${imageId}-diff.png`);
+    expect(result.content).toHaveLength(2);
+    expect(result.content[1].text).toContain(`/tmp/swan-lake/compare-${imageId}-diff.png`);
     expect(mockedWrite).toHaveBeenCalledWith(
       `compare-${imageId}-diff.png`,
       expect.objectContaining({ mimeType: 'image/png' }),
@@ -215,9 +215,10 @@ describe('compareDesignImageTool', () => {
       screenshot_base64: 'aGVsbG8=',
     });
 
+    expect(result.isError).toBe(true);
     expect(result.content[0]).toEqual({
       type: 'text',
-      text: '必须且只能传入 screenshot_path 或 screenshot_base64 之一',
+      text: '# 工具执行异常\n\n必须且只能传入 screenshot_path 或 screenshot_base64 之一',
     });
   });
 

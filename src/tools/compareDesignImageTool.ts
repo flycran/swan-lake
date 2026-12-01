@@ -25,9 +25,9 @@ import {
   toRawRgba,
 } from '../lanhu/compare/raster';
 import { loadDesignTree } from '../lanhu/design/load';
-import { FormatContent } from '../utils';
+import { ToolResult, toolWrap } from '../tool-result';
 import { imageContent, writeTempAsset } from '../utils/assetOutput';
-import { errorMessage, resolveImageTarget } from '../utils/designTarget';
+import { resolveImageTarget } from '../utils/designTarget';
 import { image_id, name, output, project_id } from '../utils/schema';
 
 const cropSchema = z.object({
@@ -130,7 +130,6 @@ interface ReportInput {
   compareSize: compareDesignImageParams['compare_size'];
   result: PixelCompareResult;
   attributed: AttributedRegion[];
-  warnings: string[];
 }
 
 function formatRect(rect: { x: number; y: number; width: number; height: number }, digits = 0) {
@@ -230,12 +229,6 @@ function formatReport(input: ReportInput): string {
     }
   }
 
-  if (input.warnings.length > 0) {
-    lines.push('');
-    lines.push('## 提示');
-    for (const warning of input.warnings) lines.push(`- ${warning}`);
-  }
-
   lines.push('');
   lines.push(
     '> 实验性功能：这是像素级对比，无法直接区分颜色/布局/字体属性；文本抗锯齿和动态内容可能误报，可调整 threshold 或用 ignore_regions 排除。',
@@ -257,7 +250,7 @@ async function renderDiffImage(design: RawImage, result: PixelCompareResult): Pr
     .toBuffer();
 }
 
-async function handle(params: compareDesignImageParams) {
+async function handle(params: compareDesignImageParams): Promise<void> {
   const target = await resolveImageTarget({
     project_id: params.project_id,
     image_id: params.image_id,
@@ -331,7 +324,9 @@ async function handle(params: compareDesignImageParams) {
     return { region, designRegion, hits: attributeRegion(designRegion, layers) };
   });
 
-  const warnings = [...design.warnings, ...screenshot.warnings, ...size.warnings];
+  for (const warning of [...design.warnings, ...screenshot.warnings, ...size.warnings]) {
+    ToolResult.notice(warning);
+  }
   const report = formatReport({
     targetName: target.name,
     imageId: target.imageId,
@@ -345,8 +340,8 @@ async function handle(params: compareDesignImageParams) {
     compareSize: params.compare_size,
     result,
     attributed,
-    warnings,
   });
+  ToolResult.text(report);
 
   const diffImage = await renderDiffImage(designRaw, result);
   if (params.output === 'path') {
@@ -354,17 +349,10 @@ async function handle(params: compareDesignImageParams) {
       data: diffImage,
       mimeType: 'image/png',
     });
-    return {
-      content: [{ type: 'text' as const, text: `${report}\n\n差异图：${filePath}` }],
-    };
+    ToolResult.text(`差异图：${filePath}`);
+    return;
   }
-
-  return {
-    content: [
-      { type: 'text' as const, text: report },
-      imageContent({ data: diffImage, mimeType: 'image/png' }),
-    ],
-  };
+  ToolResult.image(imageContent({ data: diffImage, mimeType: 'image/png' }));
 }
 
 export function compareDesignImageTool(server: McpServer) {
@@ -377,12 +365,6 @@ export function compareDesignImageTool(server: McpServer) {
       inputSchema,
       _meta: { 'swan-lake/experimental': true },
     },
-    async (params) => {
-      try {
-        return await handle(params);
-      } catch (error) {
-        return FormatContent.text(errorMessage(error));
-      }
-    },
+    toolWrap(handle),
   );
 }

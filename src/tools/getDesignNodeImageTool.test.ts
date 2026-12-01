@@ -132,7 +132,7 @@ describe('getDesignNodeImageTool', () => {
 
     expect(result.content).toEqual([
       imageBlock([1]),
-      { type: 'text', text: '以下图层处理失败：\n- b：未找到图层' },
+      { type: 'text', text: '## 提示\n- 图层 b 处理失败：未找到图层' },
     ]);
   });
 
@@ -148,8 +148,9 @@ describe('getDesignNodeImageTool', () => {
       lids: [nodeId],
     });
 
+    expect(result.isError).toBe(true);
     expect(result.content).toEqual([
-      { type: 'text', text: `以下图层处理失败：\n- ${nodeId}：未找到图层` },
+      { type: 'text', text: `# 工具执行异常\n\n以下图层处理失败：\n- ${nodeId}：未找到图层` },
     ]);
   });
 
@@ -166,7 +167,8 @@ describe('getDesignNodeImageTool', () => {
       lids: [nodeId],
     });
 
-    expect(result.content[0]).toEqual({ type: 'text', text: '画板缺少原图 URL' });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]).toEqual({ type: 'text', text: '# 工具执行异常\n\n画板缺少原图 URL' });
     expect(mockedDownload).not.toHaveBeenCalled();
   });
 
@@ -179,7 +181,8 @@ describe('getDesignNodeImageTool', () => {
       lids: [nodeId],
     });
 
-    expect(result.content[0]).toEqual({ type: 'text', text: '底图尺寸未知' });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]).toEqual({ type: 'text', text: '# 工具执行异常\n\n底图尺寸未知' });
   });
 
   it('与真实裁图实现联动，返回尺寸正确的 PNG', async () => {

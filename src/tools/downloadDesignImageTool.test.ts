@@ -95,7 +95,8 @@ describe('downloadDesignImageTool', () => {
 
     const result = await callTool({ project_id: projectId, image_id: imageId }, client);
 
-    expect(result.content).toEqual([{ type: 'text', text: '画板缺少原图 URL' }]);
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([{ type: 'text', text: '# 工具执行异常\n\n画板缺少原图 URL' }]);
     expect(mockedDownload).not.toHaveBeenCalled();
   });
 });

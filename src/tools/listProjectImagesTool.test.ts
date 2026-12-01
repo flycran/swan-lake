@@ -118,7 +118,7 @@ describe('listProjectImagesTool', () => {
     expect(truncated.content[0].text).toBe(raw.slice(10));
   });
 
-  it('业务码非 00000 时返回 msg 文本', async () => {
+  it('业务码非 00000 时报错，正文为 msg', async () => {
     mockedApi.listProjectImages.mockResolvedValue({
       data: { code: '10009', msg: '画板不存在' },
     } as never);
@@ -126,7 +126,8 @@ describe('listProjectImagesTool', () => {
     const result = await callTool({
       project_id: projectImages.data.id,
     });
-    expect(result.content[0].text).toBe('画板不存在');
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toBe('# 工具执行异常\n\n画板不存在');
   });
 
   it('请求错误时返回错误文本', async () => {

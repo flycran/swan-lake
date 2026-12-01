@@ -1,8 +1,10 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
+import type { ImageSummary } from '../api';
 import { listProjectImages, listProjectSectors } from '../api';
-import { FormatContent, paginateSlice, textOffsetSlice } from '../utils';
-import { isBusinessSuccess, isFailureResult } from '../utils/request-result-helpers';
+import { toolWrap } from '../tool-result';
+import { paginateSlice } from '../utils';
+import { unwrap } from '../utils/request-result-helpers';
 import { limit, offset, project_id, search, sector_id, text_offset } from '../utils/schema';
 
 const inputSchema = z.object({
@@ -23,44 +25,20 @@ export function listProjectImagesTool(server: McpServer) {
       description: '返回该Project下所有Images（画板）',
       inputSchema,
     },
-    async ({ project_id, sector_id, limit, offset, search, text_offset }) => {
-      const listProjectImagesRes = await listProjectImages({
-        query: {
-          project_id,
-        },
-      });
-
-      if (isFailureResult(listProjectImagesRes)) {
-        return FormatContent.text(String(listProjectImagesRes.error));
-      }
-      if (!isBusinessSuccess(listProjectImagesRes)) {
-        return FormatContent.text(listProjectImagesRes.data.msg);
-      }
-
-      let images = listProjectImagesRes.data.data.images;
+    toolWrap(async ({ project_id, sector_id, limit, offset, search }) => {
+      const data = unwrap(await listProjectImages({ query: { project_id } }));
+      let images = data.images;
 
       if (sector_id) {
-        const listProjectSectorsRes = await listProjectSectors({
-          query: {
-            project_id,
-          },
-        });
-        if (isFailureResult(listProjectSectorsRes)) {
-          return FormatContent.text(String(listProjectSectorsRes.error));
-        }
-        if (!isBusinessSuccess(listProjectSectorsRes)) {
-          return FormatContent.text(listProjectSectorsRes.data.msg);
-        }
-        const sector = listProjectSectorsRes.data.data.sectors.find((e) => e.id === sector_id);
-        if (!sector) {
-          return FormatContent.text('分组不存在');
-        }
+        const sectors = unwrap(await listProjectSectors({ query: { project_id } })).sectors;
+        const sector = sectors.find((e) => e.id === sector_id);
+        if (!sector) throw new Error('分组不存在');
         const ids = new Set(sector.images);
         images = images.filter((e) => ids.has(e.id));
       }
 
-      const output = {
-        name: listProjectImagesRes.data.data.name,
+      return {
+        name: data.name,
         total: images.length,
         images: paginateSlice(
           search ? images.filter((e) => e.name.includes(search)) : images,
@@ -75,10 +53,6 @@ export function listProjectImagesTool(server: McpServer) {
           update_time: e.update_time,
         })),
       };
-      if (text_offset) {
-        return FormatContent.text(textOffsetSlice(output, text_offset));
-      }
-      return FormatContent.text(JSON.stringify(output));
-    },
+    }),
   );
 }

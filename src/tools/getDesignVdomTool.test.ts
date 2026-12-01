@@ -122,11 +122,11 @@ describe('getDesignVdomTool', () => {
     } as never);
 
     const result = await callGetDesignVdom(client);
-    const text = result.content[0].text as string;
-    expect(text).toContain('红蓝');
-    expect(text).toContain('## 提示');
-    expect(text).toContain('富文本分段无法还原整段文本');
-    expect(text).toContain('创建 issue');
-    expect(text).toContain('https://github.com/flycran/swan-lake/issues/new');
+    expect(result.content[0].text).toContain('红蓝');
+    const noticeText = result.content[result.content.length - 1].text as string;
+    expect(noticeText).toContain('## 提示');
+    expect(noticeText).toContain('富文本分段无法还原整段文本');
+    expect(noticeText).toContain('创建 issue');
+    expect(noticeText).toContain('https://github.com/flycran/swan-lake/issues/new');
   });
 });
