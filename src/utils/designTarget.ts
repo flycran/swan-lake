@@ -39,9 +39,9 @@ export async function resolveImageTarget(params: {
   if (params.image_id) return { imageId: params.image_id };
   if (!params.name) throw new Error('必须传入 image_id 或 name');
 
-  const res = unwrap(await listProjectImages({ query: { project_id: params.project_id } }));
+  const { data } = unwrap(await listProjectImages({ query: { project_id: params.project_id } }));
 
-  const matches = res.images.filter((image) => image.name === params.name);
+  const matches = data.images.filter((image) => image.name === params.name);
   if (matches.length === 0) throw new Error(`未找到画板：${params.name}`);
   if (matches.length > 1) {
     throw new DuplicateImageNameError(matches.map((image) => ({ id: image.id, name: image.name })));

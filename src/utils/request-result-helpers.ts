@@ -40,14 +40,20 @@ export function isFailureResult<TData, TError>(
 }
 
 /**
- * 类型守卫：业务封套 code 为成功码 '00000' 且 data 负载存在。
- * 窄化后 res.data 为完整封套，res.data.data 可直接访问，无需非空断言。
+ * 类型守卫：业务封套
  */
-export function isBusinessSuccess<TBody extends { code?: unknown; data?: unknown }>(res: {
-  data?: TBody | undefined;
-}): res is { data: TBody & { code: '00000'; data: NonNullable<TBody['data']> } } {
-  const body = res.data;
-  return body !== undefined && body.code === '00000' && body.data !== undefined;
+export function isBusinessSuccess<
+  TBody extends
+    | ({ code: string | number } & { data?: unknown; code: string })
+    | ({ code: string | number } & { result?: unknown }),
+>(
+  body: TBody,
+): body is TBody extends { data?: unknown }
+  ? TBody & { data: NonNullable<TBody['data']> }
+  : TBody extends { result?: unknown }
+    ? TBody & { result: NonNullable<TBody['result']> }
+    : never {
+  return body.code === '00000' || body.code === 0;
 }
 
 /** 把 api 层的传输/业务失败塌缩为抛出，成功时直接返回响应 */
@@ -69,8 +75,8 @@ export function unwrap<T extends Envelope = Envelope>(
   if (isFailureResult(res)) {
     throw new ToolError(`接口请求失败：${String(res.error)}`);
   }
-  if (!isBusinessSuccess(res)) {
+  if (!isBusinessSuccess(res.data)) {
     throw new ToolError(res.data.msg ?? '接口返回业务失败');
   }
-  return res.data.data;
+  return res.data;
 }

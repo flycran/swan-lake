@@ -51,28 +51,24 @@ chunk 文件名带内容 hash，发现与下载自动完成，无需手改常量
 
 ### API 契约探测（check）
 
-`bun run check:api-contract` 读取仓库根目录的 `lanhu-api-reverse.openapi.json`，**自动枚举**其中所有 path + method（只取有 200 `application/json` 响应 schema 的 operation），逐个串行发起真实请求，并用 ajv 按各自 schema 校验响应。
+`bun run check:api-contract` 直接执行 `scripts/api-contract/check-contract.ts` 里的 calls 列表。每个 call 都是一个 SDK 函数，返回 `RequestResult`；包装层从 `result.request.url` / `result.request.method` 现场到 `lanhu-api-reverse.openapi.json` 查对应的 200 `application/json` schema，用 ajv 校验 `unwrap(result)` 返回的完整封套。
 
-- 接口清单完全来自 spec，没有手工维护的注册表。spec 新增接口但没补探测实现时，结果里会出现 `[未覆盖]`，运行以非零退出码失败，不会静默漏掉。
-- 探测参数从 `CONTRACT_CHECK_PROJECT_ID` 出发：`image_id` 从 `GET /api/project/images` 的 `data.images[].id` 派生，`version_id` 从 `GET /api/project/image` 的 `result.versions[].id`（回退 `multi_info.images[].latest_version`）派生，设计源 JSON 直接使用 `versions[].json_url` 的动态签名 URL。
-- 单项失败不中断其余接口；无法探测的接口输出 `[跳过]` 与原因，运行结束打印「通过 / 失败 / 跳过 / 未覆盖」汇总，并单独列出未覆盖 / 跳过清单。
-- 认证沿用现有 SDK/client 与 `LANHU_COOKIE`；缺少 `LANHU_COOKIE` 或 `CONTRACT_CHECK_PROJECT_ID` 时直接报错退出，不伪造结果。
+- 每个接口独立探测，不读取其它接口的响应；所有必选参数都由环境变量提供，缺任意一个直接退出。
+- 逐条打印 `[通过]` / `[失败]`；单项失败不中断后续接口，全部跑完后有失败则退出码为 1。
+- 认证沿用现有 SDK/client 与 `LANHU_COOKIE`。
+- `fetchDesignJson` 使用动态签名 URL，不放进 calls 列表，因此不参与漂移检测。
 
 需要配置的 secrets / 变量：
 
-| 名称                        | 必需 | 用途                                                                 |
-| --------------------------- | ---- | -------------------------------------------------------------------- |
-| `LANHU_COOKIE`              | ✅   | 已登录会话的完整 Cookie                                              |
-| `CONTRACT_CHECK_PROJECT_ID` | ✅   | 探测用蓝湖项目 id                                                    |
-| `CONTRACT_CHECK_TEAM_ID`    |      | `product_documents` 的 spec 必填参数；无法从其它响应派生，缺省时跳过 |
+| 名称                        | 必需 | 用途                                                |
+| --------------------------- | ---- | --------------------------------------------------- |
+| `LANHU_COOKIE`              | ✅   | 已登录会话的完整 Cookie                             |
+| `CONTRACT_CHECK_PROJECT_ID` | ✅   | 探测用蓝湖项目 id                                   |
+| `CONTRACT_CHECK_IMAGE_ID`   | ✅   | `GET /api/project/image` 的必填参数                 |
+| `CONTRACT_CHECK_TEAM_ID`    | ✅   | `GET /api/project/product_documents` 的必填参数     |
+| `CONTRACT_CHECK_VERSION_ID` | ✅   | `GET /api/dds/image/store_schema_revise` 的必填参数 |
 
-当前已知的跳过项：
-
-- `GET /api/project/product_documents`：spec 要求必填 `team_id`，未配置 `CONTRACT_CHECK_TEAM_ID` 时显式跳过。
-- `GET /api/dds/image/store_schema_revise`：派生到的版本没有 DDS schema 时接口返回业务错误（如「版本数据不存在」），无法观测成功响应，按跳过处理。
-- spec 中没有 200 `application/json` 响应 schema 的 operation：按跳过处理并列出原因。
-
-**失败含义是“蓝湖响应结构与契约不符”**。真实漂移时按新响应更新 spec 与生成代码，而不是放宽校验。新增接口的探测实现写在 `scripts/api-contract/probes.ts`，键为 spec 的 `operationId`；枚举、跳过分类、schema pointer 解析等逻辑有离线单元测试（`bun run test`），不依赖真实 Cookie。
+**失败含义是“蓝湖响应结构与契约不符”**。真实漂移时按新响应更新 spec 与生成代码，而不是放宽校验。新增接口时，在 `check-contract.ts` 的 calls 列表加一行 SDK 调用即可。
 
 ### 转换器语义探测（converter-drift）
 
