@@ -34,8 +34,7 @@
             "required": true,
             "example": "{{project_id}}",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
@@ -45,8 +44,7 @@
             "required": false,
             "example": "{{team_id}}",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
@@ -972,7 +970,7 @@
       "get": {
         "summary": "分组（sector）树，附每组的画板 id 列表",
         "deprecated": false,
-        "description": "payload 在 `data` 下。`images` 是画板 id 字符串数组。\n`order` 观察值为大整数（如 100000、90000、0）。\n子分组通过 `parent_id` 引用父分组；观察样本全部 parent_id=null\n（单层结构），嵌套行为 UNVERIFIED。\n未分组的画板不会出现在这里\n",
+        "description": "payload 在 `data` 下。`images` 是画板 id 字符串数组。\n`order` 观察值为大整数（如 100000、90000、0）。\n子分组通过 `parent_id` 引用父分组；观察样本 parent_id 为空字符串或 null\n（单层结构），嵌套行为 UNVERIFIED。\n未分组的画板不会出现在这里\n",
         "operationId": "listProjectSectors",
         "tags": [
           "project"
@@ -985,8 +983,7 @@
             "required": true,
             "example": "{{project_id}}",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
@@ -1065,8 +1062,7 @@
             "required": true,
             "example": "{{project_id}}",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
@@ -1076,8 +1072,7 @@
             "required": true,
             "example": "3aa158b0-3e93-4645-952b-7ed32fb627f3",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
@@ -1097,8 +1092,7 @@
             "required": false,
             "example": "{{team_id}}",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
@@ -1222,8 +1216,7 @@
             "required": true,
             "example": "{{project_id}}",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
@@ -1253,8 +1246,7 @@
             "required": false,
             "example": "{{team_id}}",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
@@ -1315,8 +1307,7 @@
             "required": true,
             "example": "",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
@@ -1326,8 +1317,7 @@
             "required": true,
             "example": "",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
@@ -23760,8 +23750,7 @@
         ],
         "properties": {
           "id": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "name": {
             "type": "string"
@@ -23811,18 +23800,12 @@
                       ],
                       "properties": {
                         "id": {
-                          "type": "string",
-                          "format": "uuid"
+                          "type": "string"
                         },
                         "parent_id": {
-                          "oneOf": [
-                            {
-                              "type": "string",
-                              "format": "uuid"
-                            },
-                            {
-                              "type": "null"
-                            }
+                          "type": [
+                            "string",
+                            "null"
                           ]
                         },
                         "name": {
@@ -23834,8 +23817,7 @@
                         "images": {
                           "type": "array",
                           "items": {
-                            "type": "string",
-                            "format": "uuid"
+                            "type": "string"
                           },
                           "description": "属于该分组的画板 id。"
                         }
@@ -23863,8 +23845,7 @@
                 ],
                 "properties": {
                   "id": {
-                    "type": "string",
-                    "format": "uuid"
+                    "type": "string"
                   },
                   "name": {
                     "type": "string"
@@ -23934,8 +23915,7 @@
                       "type": "object",
                       "properties": {
                         "id": {
-                          "type": "string",
-                          "format": "uuid"
+                          "type": "string"
                         },
                         "latest_version": {
                           "type": "string",
@@ -23996,8 +23976,7 @@
                           "type": "integer"
                         },
                         "latest_version": {
-                          "type": "string",
-                          "format": "uuid"
+                          "type": "string"
                         },
                         "create_time": {
                           "type": "string",

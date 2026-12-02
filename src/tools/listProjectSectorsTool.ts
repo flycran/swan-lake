@@ -29,12 +29,12 @@ export function listProjectSectorsTool(server: McpServer) {
       inputSchema,
     },
     toolWrap(async ({ project_id, limit, offset, search, expand_images }) => {
-      const sectors = unwrap(await listProjectSectors({ query: { project_id } })).sectors;
+      const sectors = unwrap(await listProjectSectors({ query: { project_id } })).data.sectors;
 
       // 画板 id -> 画板摘要，用于把分组的 images_ids 展开为 images
       let imageById: Map<string, ImageSummary> | undefined;
       if (expand_images) {
-        const imageList = unwrap(await listProjectImages({ query: { project_id } })).images;
+        const imageList = unwrap(await listProjectImages({ query: { project_id } })).data.images;
         imageById = new Map(imageList.map((e) => [e.id, e]));
       }
 

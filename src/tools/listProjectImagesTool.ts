@@ -26,11 +26,11 @@ export function listProjectImagesTool(server: McpServer) {
       inputSchema,
     },
     toolWrap(async ({ project_id, sector_id, limit, offset, search }) => {
-      const data = unwrap(await listProjectImages({ query: { project_id } }));
+      const { data } = unwrap(await listProjectImages({ query: { project_id } }));
       let images = data.images;
 
       if (sector_id) {
-        const sectors = unwrap(await listProjectSectors({ query: { project_id } })).sectors;
+        const sectors = unwrap(await listProjectSectors({ query: { project_id } })).data.sectors;
         const sector = sectors.find((e) => e.id === sector_id);
         if (!sector) throw new Error('分组不存在');
         const ids = new Set(sector.images);

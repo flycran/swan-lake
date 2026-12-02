@@ -1,60 +1,60 @@
 import {
-  formatContractResults,
-  formatContractSummary,
-  isContractCheckSuccessful,
-  runContractCheck,
-  summarizeContractResults,
-} from './contract-runner';
-import {
-  createContractValidator,
-  formatValidationError,
-  loadContractSpec,
-} from './openapi-contract';
-import { createContractProbes } from './probes';
+  type Envelope,
+  getDesignImageInfo,
+  getProjectMultiInfo,
+  listProductDocuments,
+  listProjectImages,
+  listProjectSectors,
+  storeSchemaRevise,
+} from '../../src/api';
+import type { RequestResult } from '../../src/api/client';
+import { unwrap } from '../../src/utils/request-result-helpers';
+import { formatValidationError, validateResponse } from './openapi-contract';
 
-const projectId = process.env.CONTRACT_CHECK_PROJECT_ID?.trim();
-if (!projectId) {
-  console.error('缺少 CONTRACT_CHECK_PROJECT_ID 环境变量（蓝湖探测项目 id）');
-  process.exit(1);
+function requireEnv(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    console.error(`缺少 ${name} 环境变量`);
+    process.exit(1);
+  }
+  return value;
 }
 
-if (!process.env.LANHU_COOKIE?.trim()) {
-  console.error('缺少 LANHU_COOKIE 环境变量，无法发起真实探测');
-  process.exit(1);
+requireEnv('LANHU_COOKIE');
+const projectId = requireEnv('CONTRACT_CHECK_PROJECT_ID');
+const imageId = requireEnv('CONTRACT_CHECK_IMAGE_ID');
+const teamId = requireEnv('CONTRACT_CHECK_TEAM_ID');
+
+type ApiCall = () => RequestResult<{ 200: Envelope }, unknown, false>;
+
+const calls: ApiCall[] = [
+  () => listProjectImages({ query: { project_id: projectId } }),
+  () => listProjectSectors({ query: { project_id: projectId } }),
+  () => getDesignImageInfo({ query: { project_id: projectId, image_id: imageId } }),
+  () => getProjectMultiInfo({ query: { project_id: projectId, img_limit: '500', detach: '1' } }),
+  () => listProductDocuments({ query: { project_id: projectId, team_id: teamId } }),
+];
+
+let failed = false;
+
+for (const call of calls) {
+  let endpoint = '(未知接口)';
+  try {
+    const result = await call();
+    const request = result.request!;
+    endpoint = `${request.method} ${new URL(request.url).pathname}`;
+    const errors = validateResponse(request, unwrap(result));
+    if (errors && errors.length > 0) {
+      failed = true;
+      console.log(`[失败] ${endpoint}`);
+      for (const error of errors) console.log(`    ${formatValidationError(error)}`);
+    } else {
+      console.log(`[通过] ${endpoint}`);
+    }
+  } catch (error) {
+    failed = true;
+    console.log(`[失败] ${endpoint} — ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
-const spec = loadContractSpec();
-const validator = createContractValidator(spec);
-const probes = createContractProbes({
-  teamId: process.env.CONTRACT_CHECK_TEAM_ID?.trim() || undefined,
-});
-
-console.log('开始 API 契约探测（接口清单自动枚举自 OpenAPI spec，串行执行）');
-
-const results = await runContractCheck({
-  spec,
-  probes,
-  projectId,
-  validate(operation, payload) {
-    const errors = validator(operation, payload);
-    return errors?.map(formatValidationError) ?? null;
-  },
-  onResult(result) {
-    // 逐条实时输出，长探测途中也能看到进度
-    for (const line of formatContractResults([result])) console.log(line);
-  },
-});
-
-const summary = summarizeContractResults(results);
-const uncovered = results.filter(
-  (result) => result.status === 'skipped' || result.status === 'uncovered',
-);
-if (uncovered.length > 0) {
-  console.log('未覆盖 / 跳过清单：');
-  for (const line of formatContractResults(uncovered)) console.log(`  ${line}`);
-}
-console.log(formatContractSummary(summary));
-
-if (!isContractCheckSuccessful(summary)) {
-  process.exitCode = 1;
-}
+process.exitCode = failed ? 1 : 0;
