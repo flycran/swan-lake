@@ -1,0 +1,56 @@
+import type { McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod/v4';
+import { listTeamProjects } from '../api';
+import { toolWrap } from '../tool-result';
+import { paginateSlice } from '../utils';
+import { unwrap } from '../utils/request-result-helpers';
+import { limit, offset, search, team_id_required, text_offset } from '../utils/schema';
+
+const parent_id = z
+  .number()
+  .int()
+  .min(0)
+  .default(0)
+  .describe('父文件夹的工作台条目 id；顶层为 0，传返回项的 id 可查看子文件夹内容');
+
+const inputSchema = z.object({
+  team_id: team_id_required,
+  parent_id,
+  limit,
+  offset,
+  search,
+  text_offset,
+});
+
+export type listTeamProjectsParams = z.output<typeof inputSchema>;
+
+export function listTeamProjectsTool(server: McpServer) {
+  server.registerTool(
+    'listTeamProjects',
+    {
+      description:
+        '获取指定团队下的全部项目（type=dc_prj 的项目直接返回 project_id，可用于其他工具）',
+      inputSchema,
+    },
+    toolWrap(async ({ team_id, parent_id, limit, offset, search }) => {
+      const files = unwrap(
+        await listTeamProjects({
+          body: { tenantId: team_id, parentId: parent_id },
+        }),
+      ).data;
+      const matched = search ? files.filter((e) => e.sourceName.includes(search)) : files;
+
+      return {
+        total: files.length,
+        projects: paginateSlice(matched, limit, offset).map((e) => ({
+          id: e.id,
+          name: e.sourceName,
+          type: e.sourceType,
+          ...(e.sourceType === 'dc_prj' ? { project_id: e.sourceId } : { source_id: e.sourceId }),
+          parent_id: e.parentId ?? 0,
+          update_time: e.updateTime,
+        })),
+      };
+    }),
+  );
+}

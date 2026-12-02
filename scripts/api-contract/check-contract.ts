@@ -1,10 +1,11 @@
 import {
-  type Envelope,
   getDesignImageInfo,
   getProjectMultiInfo,
   listProductDocuments,
   listProjectImages,
   listProjectSectors,
+  listTeamProjects,
+  listUserTeams,
   storeSchemaRevise,
 } from '../../src/api';
 import type { RequestResult } from '../../src/api/client';
@@ -25,7 +26,7 @@ const projectId = requireEnv('CONTRACT_CHECK_PROJECT_ID');
 const imageId = requireEnv('CONTRACT_CHECK_IMAGE_ID');
 const teamId = requireEnv('CONTRACT_CHECK_TEAM_ID');
 
-type ApiCall = () => RequestResult<{ 200: Envelope }, unknown, false>;
+type ApiCall = () => RequestResult<{ 200: { code: string | number; msg: string } }, unknown, false>;
 
 const calls: ApiCall[] = [
   () => listProjectImages({ query: { project_id: projectId } }),
@@ -33,6 +34,8 @@ const calls: ApiCall[] = [
   () => getDesignImageInfo({ query: { project_id: projectId, image_id: imageId } }),
   () => getProjectMultiInfo({ query: { project_id: projectId, img_limit: '500', detach: '1' } }),
   () => listProductDocuments({ query: { project_id: projectId, team_id: teamId } }),
+  () => listUserTeams({ query: { need_open_related: 'true' } }),
+  () => listTeamProjects({ body: { tenantId: teamId, parentId: 0 } }),
 ];
 
 let failed = false;

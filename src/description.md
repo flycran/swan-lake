@@ -8,3 +8,7 @@ url的查询参数可能包括：
 
 - `image_id`: 画板id，格式是一串uuid
 - `project_id` | `pid`: 项目id，格式是一串uuid
+
+## 查找项目
+
+没有 `project_id` 并且有项目名字或特征时可以用 `listTeams` 和 `listTeamProjects` 寻找。如果无法判断所属项目，建议询问。

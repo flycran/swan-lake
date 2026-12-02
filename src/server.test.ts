@@ -17,6 +17,8 @@ describe('server 服务端', () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
+      'listTeams',
+      'listTeamProjects',
       'listProjectImages',
       'listProjectSectors',
       'getDesignVdom',

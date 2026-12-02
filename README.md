@@ -120,27 +120,30 @@ Windows 下 `command` 需改为 `cmd`，`args` 前置 `/c`：
 
 ## 🧰工具
 
-| 工具                           | 用途                                              |
-| ------------------------------ | ------------------------------------------------- |
-| `listProjectSectors`           | 列出项目下的分组，可展开分组内画板                |
-| `listProjectImages`            | 列出项目下的画板（可按分组过滤、搜索、分页）      |
-| `getDesignVdom`                | 获取画板底图与虚拟 DOM（HTML），元素带 `lid` 标记 |
-| `runDesignRuntime`             | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式      |
-| `downloadDesignImage`          | 下载整张画板原图                                  |
-| `downloadDesignSlice`          | 按 `lid` 导出切图（PNG / SVG）                    |
-| `getDesignNodeImage`           | 按 `lid` 从底图裁剪任意图层截图                   |
-| `compareDesignImage`（实验性） | 设计图与实现截图对比，返回差异区域与候选图层      |
+| 工具                           | 用途                                                           |
+| ------------------------------ | -------------------------------------------------------------- |
+| `listTeams`                    | 列出当前账号加入的全部团队                                     |
+| `listTeamProjects`             | 列出指定团队下的全部项目（`dc_prj` 项目直接返回 `project_id`） |
+| `listProjectSectors`           | 列出项目下的分组，可展开分组内画板                             |
+| `listProjectImages`            | 列出项目下的画板（可按分组过滤、搜索、分页）                   |
+| `getDesignVdom`                | 获取画板底图与虚拟 DOM（HTML），元素带 `lid` 标记              |
+| `runDesignRuntime`             | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式                   |
+| `downloadDesignImage`          | 下载整张画板原图                                               |
+| `downloadDesignSlice`          | 按 `lid` 导出切图（PNG / SVG）                                 |
+| `getDesignNodeImage`           | 按 `lid` 从底图裁剪任意图层截图                                |
+| `compareDesignImage`（实验性） | 设计图与实现截图对比，返回差异区域与候选图层                   |
 
 完整的参数、返回值和示例见 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)。
 
 ### 典型流程
 
 1. 从蓝湖 URL 读取项目与画板：`?pid=<project_id>`、`?image_id=<image_id>`。
-2. 只有项目 ID 时，先用 `listProjectSectors` / `listProjectImages` 定位画板；也可以直接用唯一的画板名称。
-3. 用 `getDesignVdom` 同时拿到底图和虚拟 DOM，先理解视觉，再按 `lid` 定位结构。
-4. 需要精确数值时用 `runDesignRuntime` 读取 `element.style` / `element.layout`。
-5. 按需导出：整图用 `downloadDesignImage`，切图用 `downloadDesignSlice`，任意节点用 `getDesignNodeImage`。
-6. 还原后走查：用 `compareDesignImage` 对比设计图与实现截图，按差异区域和候选 `lid` 定位问题。
+2. 不知道项目 ID 时，先用 `listTeams` 找到团队，再用 `listTeamProjects` 列出团队下的项目。
+3. 只有项目 ID 时，先用 `listProjectSectors` / `listProjectImages` 定位画板；也可以直接用唯一的画板名称。
+4. 用 `getDesignVdom` 同时拿到底图和虚拟 DOM，先理解视觉，再按 `lid` 定位结构。
+5. 需要精确数值时用 `runDesignRuntime` 读取 `element.style` / `element.layout`。
+6. 按需导出：整图用 `downloadDesignImage`，切图用 `downloadDesignSlice`，任意节点用 `getDesignNodeImage`。
+7. 还原后走查：用 `compareDesignImage` 对比设计图与实现截图，按差异区域和候选 `lid` 定位问题。
 
 ## 📤输出说明
 

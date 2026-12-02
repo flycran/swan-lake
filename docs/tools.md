@@ -18,7 +18,7 @@ Swan Lake 通过 stdio 暴露以下 MCP 工具。所有工具访问蓝湖 API �
 
 ### 分页与搜索
 
-`listProjectSectors`、`listProjectImages` 支持：
+`listTeams`、`listTeamProjects`、`listProjectSectors`、`listProjectImages` 支持：
 
 | 参数          | 类型        | 默认   | 说明                                                                                                   |
 | ------------- | ----------- | ------ | ------------------------------------------------------------------------------------------------------ |
@@ -30,6 +30,62 @@ Swan Lake 通过 stdio 暴露以下 MCP 工具。所有工具访问蓝湖 API �
 ### 错误返回
 
 上游 API 失败或参数错误以 MCP 工具异常返回：`isError: true`，正文为 `# 工具执行异常` 加原因。批量工具会逐项处理，单个图层失败不影响其他图层，失败原因列在结果末尾的 `## 提示` 块（每项一行）；全部失败没有可信正文时整体按异常返回。
+
+## listTeams
+
+列出当前账号加入的全部团队。
+
+| 参数                                          | 类型 | 默认 | 说明       |
+| --------------------------------------------- | ---- | ---- | ---------- |
+| `limit` / `offset` / `search` / `text_offset` | —    | —    | 见通用约定 |
+
+返回：
+
+```json
+{
+  "total": 1,
+  "teams": [
+    {
+      "id": "…",
+      "name": "设计团队"
+    }
+  ]
+}
+```
+
+只返回定位所需的 `id` 与 `name`，不暴露角色、席位、到期时间等对后续操作无用的账号字段。
+
+## listTeamProjects
+
+列出指定团队下的全部项目。工作台条目按 `parent_id` 组织，顶层为 `0`。
+
+| 参数                                          | 类型          | 默认 | 说明                                |
+| --------------------------------------------- | ------------- | ---- | ----------------------------------- |
+| `team_id`                                     | string (UUID) | 必填 | 团队 ID，可通过 `listTeams` 获取    |
+| `parent_id`                                   | integer ≥ 0   | `0`  | 父文件夹的工作台条目 id；顶层为 `0` |
+| `limit` / `offset` / `search` / `text_offset` | —             | —    | 见通用约定                          |
+
+返回：
+
+```json
+{
+  "total": 1,
+  "projects": [
+    {
+      "id": 1,
+      "name": "swan-lake",
+      "type": "dc_prj",
+      "project_id": "…",
+      "parent_id": 0,
+      "update_time": 1700000000
+    }
+  ]
+}
+```
+
+`type=dc_prj` 表示蓝湖项目，此时直接返回 `project_id`，无需转换即可传给其他工具；其他类型保留 `source_id`。`update_time` 为 Unix 秒。
+
+默认 `parent_id=0` 只列团队顶层；把返回项的 `id` 作为 `parent_id` 再调用，可继续查看子文件夹内容。
 
 ## listProjectSectors
 

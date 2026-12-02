@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { FetchDesignJsonData, FetchDesignJsonResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, StoreSchemaReviseData, StoreSchemaReviseResponses } from './types.gen';
+import type { FetchDesignJsonData, FetchDesignJsonResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, ListTeamProjectsData, ListTeamProjectsResponses, ListUserTeamsData, ListUserTeamsResponses, StoreSchemaReviseData, StoreSchemaReviseResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -39,7 +39,7 @@ export const listProjectImages = <ThrowOnError extends boolean = false>(options:
  *
  * payload 在 `data` 下。`images` 是画板 id 字符串数组。
  * `order` 观察值为大整数（如 100000、90000、0）。
- * 子分组通过 `parent_id` 引用父分组；观察样本全部 parent_id=null
+ * 子分组通过 `parent_id` 引用父分组；观察样本 parent_id 为空字符串或 null
  * （单层结构），嵌套行为 UNVERIFIED。
  * 未分组的画板不会出现在这里
  *
@@ -135,12 +135,39 @@ export const storeSchemaRevise = <ThrowOnError extends boolean = false>(options:
  * 用普通 GET 抓取；主机必须是受批准的蓝湖源之一
  * （lanhuapp.com / *.lanhuapp.com / lanhu.oss-cn-beijing.aliyuncs.com /
  * lanhu-dds-backend.oss-cn-beijing.aliyuncs.com），此为主机范围凭证规则。
- * 内容为蓝湖设计源数据文档。
+ * 内容即 docs/lanhu-design-source-format.md 所描述的设计源数据文档。
  * 此 path 项仅用于说明传输方式，"/resource/json_url" 不是字面路径。
  *
  */
 export const fetchDesignJson = <ThrowOnError extends boolean = false>(options?: Options<FetchDesignJsonData, ThrowOnError>): RequestResult<FetchDesignJsonResponses, unknown, ThrowOnError> => (options?.client ?? client).get<FetchDesignJsonResponses, unknown, ThrowOnError>({
     security: [{ name: 'Cookie', type: 'apiKey' }],
-    url: '/FigmaJSON7bd42c79eba4106d62c4588b24bc62e7.json',
+    url: '/FigmaJSON58c68e0f43851ec40555a633fcc7e5e2.json',
+    ...options
+});
+
+/**
+ * 获取团队下的所有项目
+ */
+export const listTeamProjects = <ThrowOnError extends boolean = false>(options: Options<ListTeamProjectsData, ThrowOnError>): RequestResult<ListTeamProjectsResponses, unknown, ThrowOnError> => (options.client ?? client).post<ListTeamProjectsResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/workbench/api/workbench/abstractfile/list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 当前账号加入的团队列表
+ *
+ * payload 在 `result` 下。`expire_time` 为 RFC 2822 GMT 字符串；
+ * `left_days` 为距到期天数（已过期为负）。`role`、`seats` 和多数状态字段
+ * 的取值语义未确认。
+ *
+ */
+export const listUserTeams = <ThrowOnError extends boolean = false>(options?: Options<ListUserTeamsData, ThrowOnError>): RequestResult<ListUserTeamsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListUserTeamsResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/account/user_teams',
     ...options
 });
