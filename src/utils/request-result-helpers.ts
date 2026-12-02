@@ -57,7 +57,7 @@ export function isBusinessSuccess<
 }
 
 /** 把 api 层的传输/业务失败塌缩为抛出，成功时直接返回响应 */
-export function unwrap<T extends Envelope = Envelope>(
+export function unwrap<T extends { code: string | number; msg: string } = Envelope>(
   res: (
     | {
         data: undefined;

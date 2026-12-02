@@ -65,7 +65,7 @@ chunk 文件名带内容 hash，发现与下载自动完成，无需手改常量
 | `LANHU_COOKIE`              | ✅   | 已登录会话的完整 Cookie                             |
 | `CONTRACT_CHECK_PROJECT_ID` | ✅   | 探测用蓝湖项目 id                                   |
 | `CONTRACT_CHECK_IMAGE_ID`   | ✅   | `GET /api/project/image` 的必填参数                 |
-| `CONTRACT_CHECK_TEAM_ID`    | ✅   | `GET /api/project/product_documents` 的必填参数     |
+| `CONTRACT_CHECK_TEAM_ID`    | ✅   | `product_documents` 与团队项目列表接口的必填参数    |
 | `CONTRACT_CHECK_VERSION_ID` | ✅   | `GET /api/dds/image/store_schema_revise` 的必填参数 |
 
 **失败含义是“蓝湖响应结构与契约不符”**。真实漂移时按新响应更新 spec 与生成代码，而不是放宽校验。新增接口时，在 `check-contract.ts` 的 calls 列表加一行 SDK 调用即可。

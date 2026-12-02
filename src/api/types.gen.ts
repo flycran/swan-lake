@@ -148,6 +148,223 @@ export type EnvelopeOfSchemaRevise = Envelope & {
     };
 };
 
+export type AbstractFile = {
+    /**
+     * 工作台文件 id。
+     */
+    id: number;
+    /**
+     * 源名称；`dc_prj` 时为项目名称。
+     */
+    sourceName: string;
+    /**
+     * 源类型；样本为 `dc_prj`（蓝湖项目）。
+     */
+    sourceType: string;
+    /**
+     * 源对象 id；`dc_prj` 时为项目 id。
+     */
+    sourceId: string;
+    /**
+     * 源短 id；样本为空字符串。
+     */
+    sourceShortId?: string;
+    /**
+     * 封面图 URL（alipic.lanhuapp.com）。
+     */
+    sourceThumbnail?: string;
+    /**
+     * 背景色；样本为空字符串或 `(r, g, b, a)` 形式。
+     */
+    sourceBg?: string;
+    /**
+     * 父文件 id；顶层为 0。
+     */
+    parentId?: number;
+    /**
+     * 最近打开时间，Unix 秒。
+     */
+    openTime?: number;
+    /**
+     * 更新时间，Unix 秒。
+     */
+    updateTime?: number;
+    /**
+     * 创建时间，Unix 秒。
+     */
+    createTime?: number;
+    /**
+     * 排序权重；样本为 1000 的倍数。
+     */
+    orderIndex?: number;
+    /**
+     * 创建者用户 id。
+     */
+    creator?: string;
+    /**
+     * 当前用户在该文件上的角色与权限码；取值语义未确认。
+     */
+    role?: {
+        /**
+         * 角色码；样本为 `2001`。
+         */
+        roleCode?: string;
+        /**
+         * 邀请权限码列表；取值语义未确认。
+         */
+        inviteList?: Array<string>;
+        /**
+         * 设置权限码列表；取值语义未确认。
+         */
+        settingList?: Array<string>;
+    };
+    /**
+     * 当前用户可执行的操作码列表；取值语义未确认。
+     */
+    opList?: Array<string>;
+    /**
+     * 权限类型；样本为 1，取值语义未确认。
+     */
+    permissionType?: number;
+};
+
+export type EnvelopeOfAbstractFileList = {
+    /**
+     * 成功为数字 0（与 /api/project* 的字符串 "00000" 不同）。
+     */
+    code: number;
+    msg: string;
+    data: Array<AbstractFile>;
+};
+
+export type TeamSummary = {
+    /**
+     * 团队 id。
+     */
+    id: string;
+    /**
+     * 团队名称。
+     */
+    name: string;
+    /**
+     * 团队来源；样本为 `lanhu`。
+     */
+    team_from?: string;
+    /**
+     * 团队类型；样本为 `normal`。
+     */
+    type?: string;
+    /**
+     * 到期时间，RFC 2822 GMT，如 "Wed, 07 Jun 2023 17:49:42 GMT"。
+     */
+    expire_time?: string;
+    /**
+     * 存储 bucket id；样本为空字符串。
+     */
+    bucket_id?: string;
+    /**
+     * 成员数。
+     */
+    member_num?: number;
+    /**
+     * 企业名称；样本为空字符串。
+     */
+    enterprise_name?: string;
+    /**
+     * 云存储类型；样本为 `oss`。
+     */
+    cloud_type?: string;
+    /**
+     * 创建者用户 id。
+     */
+    creator_id?: string;
+    /**
+     * 距到期天数；已过期为负数。
+     */
+    left_days?: number;
+    /**
+     * 样本为空字符串。
+     */
+    imm_project_name?: string;
+    /**
+     * 审核状态；样本为 0，取值语义未确认。
+     */
+    audit?: number;
+    /**
+     * 公司；样本为空字符串。
+     */
+    company?: string;
+    /**
+     * 电话；样本为空字符串。
+     */
+    phone?: string;
+    /**
+     * 税号；样本为空字符串。
+     */
+    tax_id_no?: string;
+    /**
+     * 租户状态；样本为 0，取值语义未确认。
+     */
+    tenant_status?: number;
+    /**
+     * 订单数；样本为 0，取值语义未确认。
+     */
+    orders?: number;
+    /**
+     * 当前用户是否为团队所有者。
+     */
+    is_team_owner?: boolean;
+    /**
+     * 当前用户在该团队中的角色；取值语义未确认。
+     */
+    role?: {
+        /**
+         * 角色显示名，如 `超级管理员`、`成员`。
+         */
+        display?: string;
+        /**
+         * 角色名，如 `superadmin`、`member`。
+         */
+        name?: string;
+        /**
+         * 角色码，如 `201`、`203`。
+         */
+        code?: string;
+    };
+    /**
+     * 当前用户昵称。
+     */
+    nickname?: string;
+    /**
+     * 头像颜色；样本为 `purple`。
+     */
+    color?: string;
+    /**
+     * 头像 URL；样本为空字符串。
+     */
+    avatar?: string;
+    /**
+     * 席位开关；取值语义未确认。
+     */
+    seats?: {
+        saas?: boolean;
+        ts?: boolean;
+        creation?: boolean;
+    };
+    /**
+     * 是否开启 SSO；样本为 0，取值语义未确认。
+     */
+    open_sso?: number;
+    /**
+     * 套餐等级；样本为 1，取值语义未确认。
+     */
+    package_level?: number;
+};
+
+export type EnvelopeOfUserTeams = Envelope & {
+    result?: Array<TeamSummary>;
+};
+
 export type ListProjectImagesData = {
     body?: never;
     headers?: {
@@ -307,12 +524,12 @@ export type FetchDesignJsonData = {
     };
     path?: never;
     query?: never;
-    url: '/FigmaJSON7bd42c79eba4106d62c4588b24bc62e7.json';
+    url: '/FigmaJSON58c68e0f43851ec40555a633fcc7e5e2.json';
 };
 
 export type FetchDesignJsonResponses = {
     /**
-     * 设计源数据文档
+     * 见 docs/lanhu-design-source-format.md
      */
     200: {
         [key: string]: unknown;
@@ -320,3 +537,48 @@ export type FetchDesignJsonResponses = {
 };
 
 export type FetchDesignJsonResponse = FetchDesignJsonResponses[keyof FetchDesignJsonResponses];
+
+export type ListTeamProjectsData = {
+    body: {
+        tenantId: string;
+        parentId: number;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/workbench/api/workbench/abstractfile/list';
+};
+
+export type ListTeamProjectsResponses = {
+    200: EnvelopeOfAbstractFileList;
+};
+
+export type ListTeamProjectsResponse = ListTeamProjectsResponses[keyof ListTeamProjectsResponses];
+
+export type ListUserTeamsData = {
+    body?: never;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: {
+        /**
+         * 观察到的固定值 `true`；是否必填未确认。
+         */
+        need_open_related?: string;
+    };
+    url: '/api/account/user_teams';
+};
+
+export type ListUserTeamsResponses = {
+    /**
+     * 封套；payload 在 `result` 下
+     */
+    200: EnvelopeOfUserTeams;
+};
+
+export type ListUserTeamsResponse = ListUserTeamsResponses[keyof ListUserTeamsResponses];

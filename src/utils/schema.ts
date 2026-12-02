@@ -15,6 +15,10 @@ export const team_id = z
   )
   .optional()
   .describe('团队ID，可以从url query的参数tid或team_id获取');
+
+export const team_id_required = team_id
+  .unwrap()
+  .describe('团队ID，可通过 listTeams 获取，也可从url query的参数tid或team_id获取');
 export const sector_id = z
   .string()
   .regex(
