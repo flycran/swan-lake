@@ -15,6 +15,7 @@ function mdText(): Plugin {
 
 export default defineConfig({
   test: {
+    pool: 'threads',
     include: ['tests/**/*.test.ts', 'src/**/*.test.ts', 'scripts/**/*.test.ts'],
     typecheck: {
       enabled: true,

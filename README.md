@@ -128,18 +128,19 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 
 ## 🧰工具
 
-| 工具                           | 用途                                         |
-| ------------------------------ | -------------------------------------------- |
-| `listTeams`                    | 列出当前账号加入的全部团队                   |
-| `listTeamProjects`             | 列出指定团队下的全部项目                     |
-| `listProjectSectors`           | 列出项目下的分组                             |
-| `listProjectImages`            | 列出项目下的画板（可按分组过滤、搜索、分页） |
-| `getDesignVdom`                | 获取画板底图与虚拟 DOM（HTML）               |
-| `runDesignRuntime`             | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式 |
-| `downloadDesignImage`          | 下载整张画板原图                             |
-| `downloadDesignSlice`          | 按 `lid` 导出切图（PNG / SVG）               |
-| `getDesignNodeImage`           | 按 `lid` 从底图裁剪截图                      |
-| `compareDesignImage`（实验性） | 设计图与实现截图对比，返回差异区域与候选图层 |
+| 工具                           | 用途                                           |
+| ------------------------------ | ---------------------------------------------- |
+| `listTeams`                    | 列出当前账号加入的全部团队                     |
+| `listTeamProjects`             | 列出指定团队下的全部项目                       |
+| `listProjectSectors`           | 列出项目下的分组                               |
+| `listProjectImages`            | 列出项目下的画板（可按分组过滤、搜索、分页）   |
+| `getProjectBoardMap`（实验性） | 按画板位置生成总看板大纲（区域 / 邻近组 / 行） |
+| `getDesignVdom`                | 获取画板底图与虚拟 DOM（HTML）                 |
+| `runDesignRuntime`             | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式   |
+| `downloadDesignImage`          | 下载整张画板原图                               |
+| `downloadDesignSlice`          | 按 `lid` 导出切图（PNG / SVG）                 |
+| `getDesignNodeImage`           | 按 `lid` 从底图裁剪截图                        |
+| `compareDesignImage`（实验性） | 设计图与实现截图对比，返回差异区域与候选图层   |
 
 完整的参数、返回值和示例见 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)。
 
@@ -147,7 +148,7 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 
 1. 从蓝湖 URL 读取项目与画板：`?pid=<project_id>`、`?image_id=<image_id>`。
 2. 不知道项目 ID 时，用 `listTeams` / `listTeamProjects` 列出项目。
-3. 只有项目 ID 时，先用 `listProjectSectors` / `listProjectImages` 定位画板；也可以直接用画板名称搜索。
+3. 只有项目 ID 时，先用 `listProjectSectors` / `listProjectImages` 定位画板；如果项目靠画板位置而不是目录分组，先用 `getProjectBoardMap` 看空间关系。
 4. 用 `getDesignVdom` 同时拿到底图和虚拟 DOM，先理解视觉，再按 `lid` 定位结构。
 5. 需要精确数值时用 `runDesignRuntime` 读取 `element.style` / `element.layout`。
 6. 按需导出：整图用 `downloadDesignImage`，切图用 `downloadDesignSlice`，任意节点用 `getDesignNodeImage`。

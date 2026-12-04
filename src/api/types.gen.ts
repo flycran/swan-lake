@@ -15,10 +15,29 @@ export type Envelope = {
 export type EnvelopeOfProjectImages = Envelope & {
     data?: {
         /**
+         * 项目 id。
+         */
+        id?: string;
+        /**
          * 项目名称。
          */
         name?: string;
+        /**
+         * 排序方式；观察样本为空字符串。
+         */
+        order_type?: string;
+        /**
+         * 项目是否锁定。
+         */
+        is_locked?: boolean;
+        /**
+         * 项目全部画板。每项的 position_x/position_y 是其在总看板中的坐标。
+         */
         images: Array<ImageSummary>;
+        /**
+         * 是否还有下一页；该接口为全量返回，观察样本为 false。
+         */
+        has_next?: boolean;
     };
 };
 
@@ -31,15 +50,112 @@ export type ImageSummary = {
     width?: number;
     height?: number;
     /**
-     * alipic.lanhuapp.com 上的封面/缩略 PNG（形如 https://alipic.lanhuapp.com/FigmaCover<hash>.png）。注意这不是 全分辨率引用光栅；那张图在 versions[].url 里。
-     *
+     * alipic.lanhuapp.com 上的封面/缩略 PNG（形如 https://alipic.lanhuapp.com/FigmaCover<hash>.png）。这不是全分辨率引用光栅；后者需用 /api/project/image 的 versions[].url。
      */
     url?: string;
-    has_comment?: boolean;
+    /**
+     * 画板在项目总看板上的 x 坐标（逻辑像素）。所有画板共享同一坐标系，可据此重建拖动查看时的相对摆放；设计师通常把相关画板放在相邻位置。
+     */
+    position_x?: number;
+    /**
+     * 画板在项目总看板上的 y 坐标（逻辑像素）。
+     */
+    position_y?: number;
+    /**
+     * 列表内排序序号；完整样本中均为 0。
+     */
+    order?: number;
+    /**
+     * 画板分组展示信息；完整样本中均为空数组，元素结构未记录。
+     */
+    group?: Array<unknown>;
+    /**
+     * 位置覆盖信息；完整样本中均为空数组，元素结构未记录。
+     */
+    positions?: Array<unknown>;
+    /**
+     * 画板类型；完整样本中均为 "image"。
+     */
+    type?: string;
+    /**
+     * 画板子类型；完整样本中均为空字符串。
+     */
+    sub_type?: string;
+    /**
+     * 批次标识；完整样本中均为字符串 "0"。
+     */
+    batch?: string;
+    /**
+     * 最新版本 id。
+     */
+    latest_version?: string;
+    /**
+     * 最新版本序号。
+     */
+    last_version_num?: number;
+    /**
+     * DDS 跳转状态；完整样本中观察到 1 和 4，具体语义未记录。
+     */
+    dds_jump_status?: number;
+    /**
+     * ISO-8601 UTC，带 Z 和微秒，如 "2026-12-03T10:55:57.284471Z"。
+     */
+    create_time?: string;
     /**
      * ISO-8601 UTC，带 Z 和微秒，如 "2026-05-12T09:04:55.730401Z"。
      */
     update_time?: string;
+    has_comment?: boolean;
+    /**
+     * 是否首页；完整样本中均为 false。
+     */
+    home?: boolean;
+    /**
+     * 是否源文件；完整样本中均为 false。
+     */
+    source?: boolean;
+    /**
+     * 是否被替换；完整样本中均为 false。
+     */
+    is_replaced?: boolean;
+    /**
+     * 是否从回收站恢复；完整样本中均为 false。
+     */
+    trash_recovery?: boolean;
+    /**
+     * 来源画板 id；完整样本中均为 null。
+     */
+    image_from?: string | null;
+    /**
+     * 扩展属性；完整样本中均为 null。
+     */
+    extra_attrs?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * 文字缩放；完整样本中均为 null。
+     */
+    text_scale?: number | null;
+    /**
+     * 名称的拼音；完整样本中多为 "z"，个别为完整拼音。
+     */
+    pinyinname?: string;
+    /**
+     * 分享 id；观察样本与画板 id 相同。
+     */
+    share_id?: string;
+    /**
+     * 源文档 id。
+     */
+    sketch_id?: string;
+    /**
+     * 画板所属用户 id；完整样本中为同一账号。
+     */
+    user_id?: string;
+    /**
+     * 通常为 JSON 编码字符串（含 file_info.format、exportScale、uid 等），也可能为空字符串；使用前需判空并 JSON.parse。
+     */
+    layout_data?: string;
 };
 
 export type EnvelopeOfSectors = Envelope & {
