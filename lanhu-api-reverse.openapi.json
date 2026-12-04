@@ -25,9 +25,9 @@
   "paths": {
     "/api/project/images": {
       "get": {
-        "summary": "项目全部画板列表（全量返回，无分页）",
+        "summary": "项目总看板：全部画板及画布坐标（全量返回，无分页）",
         "deprecated": false,
-        "description": "lanhu-mcp 构造的查询：`project_id`（必填）、`team_id`（可选）、\n`dds_status=1&position=1&show_cb_src=1&comment=1`（固定标志位，\n含义无文档；实测仅以这组值调用且能工作）。\npayload 在 `data` 下（注意不是 `result`）。\n`images` 为空数组的情况从未观察到；空项目的行为 UNVERIFIED。\n",
+        "description": "获取项目总看板：项目的全部画板放在同一个可拖动、缩放的画布上，每项的 `position_x`/`position_y` 是画板在该总看板中的坐标（逻辑像素）。设计师通常把相关画板摆放在相邻区域，因此可用坐标还原页面分组、流程和页面之间的空间关系。\nlanhu-mcp 构造的查询：`project_id`（必填）、`team_id`（可选）、\n`dds_status=1&position=1&show_cb_src=1&comment=1`（固定标志位，\n含义无文档；实测仅以这组值调用且能工作）。\npayload 在 `data` 下（注意不是 `result`）。`data.images` 为画板数组，重建总看板时以 `position_x`/`position_y` 为准；`order` 是列表内排序序号。\n`images` 为空数组的情况从未观察到；空项目的行为 UNVERIFIED。\n",
         "operationId": "listProjectImages",
         "tags": [
           "project"
@@ -1060,20 +1060,41 @@
                   "images"
                 ],
                 "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "项目 id。"
+                  },
                   "name": {
                     "type": "string",
                     "description": "项目名称。"
                   },
+                  "order_type": {
+                    "type": "string",
+                    "description": "排序方式；观察样本为空字符串。"
+                  },
+                  "is_locked": {
+                    "type": "boolean",
+                    "description": "项目是否锁定。"
+                  },
                   "images": {
                     "type": "array",
+                    "description": "项目全部画板。每项的 position_x/position_y 是其在总看板中的坐标。",
                     "items": {
                       "$ref": "#/components/schemas/ImageSummary"
                     }
+                  },
+                  "has_next": {
+                    "type": "boolean",
+                    "description": "是否还有下一页；该接口为全量返回，观察样本为 false。"
                   }
                 },
                 "x-apifox-orders": [
+                  "id",
                   "name",
-                  "images"
+                  "order_type",
+                  "is_locked",
+                  "images",
+                  "has_next"
                 ],
                 "x-apifox-ignore-properties": []
               }
@@ -1108,14 +1129,121 @@
           },
           "url": {
             "type": "string",
-            "description": "alipic.lanhuapp.com 上的封面/缩略 PNG（形如 https://alipic.lanhuapp.com/FigmaCover<hash>.png）。注意这不是 全分辨率引用光栅；那张图在 versions[].url 里。\n"
+            "description": "alipic.lanhuapp.com 上的封面/缩略 PNG（形如 https://alipic.lanhuapp.com/FigmaCover<hash>.png）。这不是全分辨率引用光栅；后者需用 /api/project/image 的 versions[].url。"
           },
-          "has_comment": {
-            "type": "boolean"
+          "position_x": {
+            "type": "number",
+            "description": "画板在项目总看板上的 x 坐标（逻辑像素）。所有画板共享同一坐标系，可据此重建拖动查看时的相对摆放；设计师通常把相关画板放在相邻位置。"
+          },
+          "position_y": {
+            "type": "number",
+            "description": "画板在项目总看板上的 y 坐标（逻辑像素）。"
+          },
+          "order": {
+            "type": "integer",
+            "description": "列表内排序序号；完整样本中均为 0。"
+          },
+          "group": {
+            "type": "array",
+            "description": "画板分组展示信息；完整样本中均为空数组，元素结构未记录。",
+            "items": {}
+          },
+          "positions": {
+            "type": "array",
+            "description": "位置覆盖信息；完整样本中均为空数组，元素结构未记录。",
+            "items": {}
+          },
+          "type": {
+            "type": "string",
+            "description": "画板类型；完整样本中均为 \"image\"。"
+          },
+          "sub_type": {
+            "type": "string",
+            "description": "画板子类型；完整样本中均为空字符串。"
+          },
+          "batch": {
+            "type": "string",
+            "description": "批次标识；完整样本中均为字符串 \"0\"。"
+          },
+          "latest_version": {
+            "type": "string",
+            "description": "最新版本 id。"
+          },
+          "last_version_num": {
+            "type": "integer",
+            "description": "最新版本序号。"
+          },
+          "dds_jump_status": {
+            "type": "integer",
+            "description": "DDS 跳转状态；完整样本中观察到 1 和 4，具体语义未记录。"
+          },
+          "create_time": {
+            "type": "string",
+            "description": "ISO-8601 UTC，带 Z 和微秒，如 \"2026-12-03T10:55:57.284471Z\"。"
           },
           "update_time": {
             "type": "string",
             "description": "ISO-8601 UTC，带 Z 和微秒，如 \"2026-05-12T09:04:55.730401Z\"。"
+          },
+          "has_comment": {
+            "type": "boolean"
+          },
+          "home": {
+            "type": "boolean",
+            "description": "是否首页；完整样本中均为 false。"
+          },
+          "source": {
+            "type": "boolean",
+            "description": "是否源文件；完整样本中均为 false。"
+          },
+          "is_replaced": {
+            "type": "boolean",
+            "description": "是否被替换；完整样本中均为 false。"
+          },
+          "trash_recovery": {
+            "type": "boolean",
+            "description": "是否从回收站恢复；完整样本中均为 false。"
+          },
+          "image_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "来源画板 id；完整样本中均为 null。"
+          },
+          "extra_attrs": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "扩展属性；完整样本中均为 null。"
+          },
+          "text_scale": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "文字缩放；完整样本中均为 null。"
+          },
+          "pinyinname": {
+            "type": "string",
+            "description": "名称的拼音；完整样本中多为 \"z\"，个别为完整拼音。"
+          },
+          "share_id": {
+            "type": "string",
+            "description": "分享 id；观察样本与画板 id 相同。"
+          },
+          "sketch_id": {
+            "type": "string",
+            "description": "源文档 id。"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "画板所属用户 id；完整样本中为同一账号。"
+          },
+          "layout_data": {
+            "type": "string",
+            "description": "通常为 JSON 编码字符串（含 file_info.format、exportScale、uid 等），也可能为空字符串；使用前需判空并 JSON.parse。"
           }
         },
         "x-apifox-orders": [
@@ -1124,8 +1252,32 @@
           "width",
           "height",
           "url",
+          "position_x",
+          "position_y",
+          "order",
+          "group",
+          "positions",
+          "type",
+          "sub_type",
+          "batch",
+          "latest_version",
+          "last_version_num",
+          "dds_jump_status",
+          "create_time",
+          "update_time",
           "has_comment",
-          "update_time"
+          "home",
+          "source",
+          "is_replaced",
+          "trash_recovery",
+          "image_from",
+          "extra_attrs",
+          "text_scale",
+          "pinyinname",
+          "share_id",
+          "sketch_id",
+          "user_id",
+          "layout_data"
         ],
         "x-apifox-ignore-properties": [],
         "x-apifox-folder": ""

@@ -21,6 +21,7 @@ describe('server 服务端', () => {
       'listTeamProjects',
       'listProjectImages',
       'listProjectSectors',
+      'getProjectBoardMap',
       'getDesignVdom',
       'runDesignRuntime',
       'downloadDesignImage',

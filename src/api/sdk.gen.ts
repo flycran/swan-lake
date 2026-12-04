@@ -19,12 +19,13 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 /**
- * 项目全部画板列表（全量返回，无分页）
+ * 项目总看板：全部画板及画布坐标（全量返回，无分页）
  *
+ * 获取项目总看板：项目的全部画板放在同一个可拖动、缩放的画布上，每项的 `position_x`/`position_y` 是画板在该总看板中的坐标（逻辑像素）。设计师通常把相关画板摆放在相邻区域，因此可用坐标还原页面分组、流程和页面之间的空间关系。
  * lanhu-mcp 构造的查询：`project_id`（必填）、`team_id`（可选）、
  * `dds_status=1&position=1&show_cb_src=1&comment=1`（固定标志位，
  * 含义无文档；实测仅以这组值调用且能工作）。
- * payload 在 `data` 下（注意不是 `result`）。
+ * payload 在 `data` 下（注意不是 `result`）。`data.images` 为画板数组，重建总看板时以 `position_x`/`position_y` 为准；`order` 是列表内排序序号。
  * `images` 为空数组的情况从未观察到；空项目的行为 UNVERIFIED。
  *
  */

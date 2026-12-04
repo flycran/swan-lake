@@ -4,6 +4,7 @@ import { downloadDesignImageTool } from './downloadDesignImageTool';
 import { downloadDesignSliceTool } from './downloadDesignSliceTool';
 import { getDesignNodeImageTool } from './getDesignNodeImageTool';
 import { getDesignVdomTool } from './getDesignVdomTool';
+import { getProjectBoardMapTool } from './getProjectBoardMapTool';
 import { listProjectImagesTool } from './listProjectImagesTool';
 import { listProjectSectorsTool } from './listProjectSectorsTool';
 import { listTeamProjectsTool } from './listTeamProjectsTool';
@@ -16,6 +17,7 @@ export function registerTools(server: McpServer): void {
   listTeamProjectsTool(server);
   listProjectImagesTool(server);
   listProjectSectorsTool(server);
+  getProjectBoardMapTool(server);
   getDesignVdomTool(server);
   runDesignRuntimeTool(server);
   downloadDesignImageTool(server);
