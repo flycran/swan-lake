@@ -24,12 +24,8 @@ Swan Lake 通过 stdio 暴露以下 MCP 工具。所有工具访问蓝湖 API �
 | ------------- | ----------- | ------ | ------------------------------------------------------------------------------------------------------ |
 | `limit`       | integer ≥ 1 | 不分页 | 每页大小，设置后开启分页                                                                               |
 | `offset`      | integer ≥ 0 | `0`    | 起始位置                                                                                               |
-| `search`      | string      | —      | 按名称子串过滤，先过滤再分页                                                                           |
+| `search`      | string      | —      | 按名称子串过滤                                                                                         |
 | `text_offset` | integer ≥ 0 | —      | 仅当响应超出客户端限制时使用：跳过文本开头 N 个字符（会破坏 JSON 结构），并在 `## 提示` 块注明截断情况 |
-
-### 错误返回
-
-上游 API 失败或参数错误以 MCP 工具异常返回：`isError: true`，正文为 `# 工具执行异常` 加原因。批量工具会逐项处理，单个图层失败不影响其他图层，失败原因列在结果末尾的 `## 提示` 块（每项一行）；全部失败没有可信正文时整体按异常返回。
 
 ## listTeams
 
@@ -83,7 +79,7 @@ Swan Lake 通过 stdio 暴露以下 MCP 工具。所有工具访问蓝湖 API �
 }
 ```
 
-`type=dc_prj` 表示蓝湖项目，此时直接返回 `project_id`，无需转换即可传给其他工具；其他类型保留 `source_id`。`update_time` 为 Unix 秒。
+`type=dc_prj` 表示蓝湖设计图项目，返回的 `project_id` 可直接传给其他工具。
 
 默认 `parent_id=0` 只列团队顶层；把返回项的 `id` 作为 `parent_id` 再调用，可继续查看子文件夹内容。
 
@@ -112,7 +108,7 @@ Swan Lake 通过 stdio 暴露以下 MCP 工具。所有工具访问蓝湖 API �
 }
 ```
 
-开启 `expand_images` 后，`images_ids` 会替换为包含 `name`、`id`、`url`、`width`、`height`、`update_time` 的 `images` 数组。
+开启 `expand_images` 后，`images_ids` 会替换为包含 `name`、`id` 等信息的 `images` 数组。
 
 ## listProjectImages
 
@@ -234,7 +230,6 @@ console.table(
 - 请求的格式缺失时回退到另一种可用格式。
 - PNG 以图片内容返回；SVG 以源码文本返回。
 - `output=path` 时每项返回 `lid: 绝对路径`。
-- 同一画板内存在重复 `lid` 且请求命中时，该项报错。
 
 ## getDesignNodeImage
 
@@ -284,4 +279,4 @@ console.table(
 
 ## 临时文件
 
-`output=path` 时文件写入 `<系统临时目录>/swan-lake/`，返回绝对路径。文件名经过跨平台安全字符清洗并附加原文件名的哈希，避免不同名称清洗后撞名。
+`output=path` 时文件写入 `<系统临时目录>/swan-lake/`，返回绝对路径。文件名经过跨平台安全字符清洗并附加原文件名的哈希。

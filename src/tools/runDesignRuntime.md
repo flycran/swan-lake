@@ -1,15 +1,8 @@
 在画板虚拟 DOM 上执行 JS，返回所有 console 输出。
 
-## 推荐用法（按优先级）
-
-1. **`element.style`** —— 优先用它读取渲染样式。返回标准 `CSSStyleDeclaration`，与最终渲染一致，尺寸、定位、字体、颜色都在这里。
-2. **`element.layout`** —— 需要相对父级的定位时使用。`{ position, left, top }` 已由虚拟 DOM 解算，不要再从源数据手算坐标。
-3. **`console.*`** —— 必须通过 console 输出结果；本工具只返回 console 内容。`console.table` 会转成 Markdown 表格。
-4. **`element.info`** —— 兜底。前面几项拿不到所需字段时才读原始图层数据，避免直接依赖源字段形态。
-
 ## 入口
 
-`document.artboardElement` 返回画板根元素（`root` 是等价别名）。它与下文 `document.styleElement` 都是本运行时注入的非标准属性，不是浏览器标准 DOM 接口：
+`document.artboardElement` 返回画板根元素。
 
 - `document.artboardElement.querySelector('view')` / `querySelectorAll('text')`：按标签查询
 - `document.artboardElement.querySelector('[lid="图层id"]')`：按图层 id 查询
@@ -19,7 +12,7 @@
 
 切图元素额外带 `slice` 属性，值为可用格式（如 `png svg`）。
 
-## CSS 变量（默认开启）
+## CSS 变量
 
 默认（`css_vars=true`）token 绑定值输出为 `var(--token)`，整图 token 声明以 `<style>` 元素挂在 `document` 上（body 首位，与画板根元素并列），并暴露为 `document.styleElement`；传 `css_vars=false` 或没有任何 token 时该属性为 `undefined`：
 
@@ -45,4 +38,4 @@
 
 ### element.info（兜底）
 
-图层自身数据（只读）：`id`、`name`、`type`、`left`、`top`、`width`、`height`、`image`、`fills`、`borders`、`shadow`、`font`、`radius` 等。字段形态来自蓝湖内部模型，仅在上面 API 不足以取数时使用。
+图层自身源数据（只读）：`id`、`name`、`type`、`left`、`top`、`width`、`height`、`image`、`fills`、`borders`、`shadow`、`font`、`radius` 等。字段形态来自蓝湖内部模型，仅在上面 API 不足以取数时使用。
