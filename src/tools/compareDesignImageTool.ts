@@ -29,6 +29,7 @@ import { ToolResult, toolWrap } from '../tool-result';
 import { imageContent, writeTempAsset } from '../utils/assetOutput';
 import { resolveImageTarget } from '../utils/designTarget';
 import { image_id, name, output, project_id } from '../utils/schema';
+import compareDesignImageDescription from './compareDesignImage.md' with { type: 'text' };
 
 const cropSchema = z.object({
   x: z.number().finite().default(0),
@@ -360,8 +361,7 @@ export function compareDesignImageTool(server: McpServer) {
     'compareDesignImage',
     {
       title: 'compareDesignImage（实验性）',
-      description:
-        '【实验性】把蓝湖设计图与实现截图做对比，返回差异比例、差异包围盒、3×3 分布、Top 差异区域及其候选图层 lid，并附差异图。截图只支持本地绝对路径或 base64/data URL，不访问网络。对比前会统一比例；默认不放大任何一方、忽略抗锯齿。适合还原 UI 后做视觉走查；文本抗锯齿和动态内容可能误报，可用 ignore_regions 排除。',
+      description: compareDesignImageDescription,
       inputSchema,
       _meta: { 'swan-lake/experimental': true },
     },

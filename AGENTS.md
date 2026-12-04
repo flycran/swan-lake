@@ -15,6 +15,6 @@ bun run check        # biome lint + format
 
 > 更多查看`package.json`
 
-## 转换器差分验证
+## 贡献
 
-`src/lanhu/design-convert.ts` 的转换语义有上游黑盒对拍（`reverse:*` 脚本）。需要时详情查看 `docs/reverse-runbook.md`。
+见 [CONTRIBUTING.md](CONTRIBUTING.md)。

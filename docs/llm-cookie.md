@@ -6,7 +6,7 @@ Cookie 等同于蓝湖账号的登录凭证。开始前先征得用户同意，�
 
 ## 先选择方案
 
-> **如果当前 Agent 环境已经提供非无头（可见）浏览器操作能力**，例如可见浏览器、computer use、浏览器自动化工具，直接用它在蓝湖完成登录并读取 Cookie，跳过下面的 CDP 步骤。这通常比手动启动 CDP 更可靠。
+> **如果当前 Agent 环境已经提供非无头（可见）浏览器操作能力**，例如可见浏览器、computer use、浏览器自动化工具，直接用它在蓝湖完成登录并读取 Cookie，跳过下面的 CDP 步骤。
 
 > **如果无法操作浏览器，或者 CDP 启动失败**，按用户当前默认浏览器的类型，引导用户手动获取 Cookie（方案 C）。
 
@@ -103,8 +103,6 @@ process.env.LANHU_COOKIE = cookieHeader;
 await browser.close();
 ```
 
-如果 CDP 被浏览器策略拦截、端口连不上或无法提取，直接转方案 C。
-
 ## 方案 C：手动获取（按默认浏览器）
 
 先问用户平时用哪个浏览器，再按对应步骤引导。
@@ -142,7 +140,7 @@ await browser.close();
   "mcpServers": {
     "swan-lake": {
       "command": "npx",
-      "args": ["-y", "@swan-lake/mcp"],
+      "args": ["-y", "@swan-lake/mcp@latest"],
       "env": {
         "LANHU_COOKIE": "<cookie>"
       }

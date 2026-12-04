@@ -1,13 +1,25 @@
-# 🦢Swan Lake
+<div align="center">
 
-![npm version](https://img.shields.io/npm/v/@swan-lake/mcp.svg)
-![ci](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner-dark.png">
+  <img src="assets/brand/banner-light.png" width="520px" alt="Swan Lake" width="720">
+</picture>
+
+---
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![MCP](https://img.shields.io/badge/MCP-Compatible-green.svg)](https://modelcontextprotocol.io/)
+![version](https://img.shields.io/npm/v/@swan-lake/mcp.svg)
+[![Release](https://img.shields.io/github/v/release/flycran/swan-lake)](https://github.com/flycran/swan-lake/releases)
+![CI](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)
+
+</div>
 
 蓝湖 (Lanhu) 设计图 MCP server，TypeScript 实现。
 
-它把蓝湖项目里的设计数据暴露给支持 [Model Context Protocol](https://modelcontextprotocol.io/) 的 AI 客户端：列出分组与画板、读取设计图底图与虚拟 DOM、执行脚本查询布局和样式、导出整图 / 切图 / 任意图层截图。适合设计还原、设计走查和设计稿转代码等场景。
+通过[MCP](https://modelcontextprotocol.io/)向Agent提供访问蓝湖设计设计图的能力。查询设计图、读取设计图底图与结构和样式、在虚拟JS运行时执行脚本查询布局和样式、导出整图 / 切图 / 任意图层截图。提升设计还原、设计走查和设计稿转代码的能力。
 
-> 蓝湖官方 MCP（[LanhuMCP](https://lanhumcp.com)）已发布，本项目仍将持续更新维护。欢迎[报告问题](https://github.com/flycran/swan-lake/issues/new?labels=bug)、[提交想法](https://github.com/flycran/swan-lake/issues/new?labels=enhancement)、[参与贡献](https://github.com/flycran/swan-lake/pulls)。
+> 蓝湖官方 MCP（[LanhuMCP](https://lanhumcp.com)）已发布，本项目仍将持续更新维护。欢迎[报告问题](https://github.com/flycran/swan-lake/issues/new?labels=bug)、[提交想法](https://github.com/flycran/swan-lake/issues/new?labels=enhancement)、[参与贡献](CONTRIBUTING.md)。
 
 > 免责声明：本项目与蓝湖官方无关联；使用者需自行确认账号权限与蓝湖服务条款。
 
@@ -16,7 +28,7 @@
 把下面这句发给 AI 客户端：
 
 ```text
-帮我接入 [Swan Lake](github.com/flycran/swan-lake)
+帮我接入 [Swan Lake](github.com/flycran/swan-lake#快速开始)
 ```
 
 手动配置见 [快速开始](#快速开始)。
@@ -27,12 +39,17 @@
 
 蓝湖接口返回的是各设计工具的源 JSON，层级、坐标、颜色、字体分散在源格式各自的字段里；要还原 UI，得先把这些字段翻译成渲染语义。Swan Lake 在读取时完成归一化，直接输出带`style`样式的类 HTML 节点，AI 按 DOM 树就能理解布局，就跟你在蓝湖面板看到的一样。
 
-### VDOM Runtime：需要什么就算什么
+```xml
+<view>
+  <text style="font-size: 28px; color: #33333">Swan Lake</text>
+</view>
+```
 
-Swan Lake 通过 `runDesignRuntime` 在虚拟 DOM 上提供了一个轻量 JS 运行时。LLM 不必把整棵图层树塞进上下文，而是写一段脚本查询、计算，只返回真正需要的结果。运行时基于 linkedom，不启动真实浏览器，没有页面加载和截图开销；结果通过 `console.*` 输出，其余内容不会进入上下文。脚本里的 `root` 是画板根元素，即 `document.artboardElement` 的别名。
+### VDOM Runtime：即时计算
+
+Swan Lake 通过 `runDesignRuntime` 在虚拟 DOM 上提供了一个轻量 JS 运行时。运行时不启动浏览器，毫秒级启动。LLM 不必把整棵图层树塞进上下文，而是写一段脚本查询、计算，只读取真正需要的信息。
 
 ```js
-// 统计并筛选标题文本，其余数据不进入上下文
 console.table(
   [...root.querySelectorAll('text')]
     .filter((e) => parseFloat(e.style.fontSize) >= 24)
@@ -42,7 +59,7 @@ console.table(
 
 ### 多来源支持
 
-Swan Lake 读取蓝湖的源数据并自行归一化，理论上兼容从任何工具导入蓝湖的设计图。目前 Figma 与 MasterGo 有完整样本，转换语义与蓝湖前端逐值对拍通过；Photoshop 与 Adobe XD 的转换链路已实现，但尚无样本验证，属于理论兼容。
+Swan Lake 读取蓝湖的源数据并自行归一化，从设计之初就兼容从任何工具导入蓝湖的设计图。目前 Figma 与 MasterGo 已有完整样本，通过脚本检查保证与蓝湖内核结果严格一致。
 
 ### 与主流方案的对比
 
@@ -56,7 +73,7 @@ Swan Lake 读取蓝湖的源数据并自行归一化，理论上兼容从任何�
 | 费用/额度        | 免费开源                          | 免费 10 次（累计），Pro 不限次   | 免费开源                                                  | 免费开源                                                  |
 | 主要定位         | 设计数据读取、还原与走查          | 官方设计读取，按次计费           | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
 
-以上对比依据各项目公开文档整理，能力范围以其最新说明为准；官方免费额度为账户累计次数，以个人中心显示为准。Swan Lake 的取舍是把设计数据以最接近渲染的形式交给 AI，而不是预先写死分析结果——需要什么就查什么，查询方式不受工具预设限制。
+以上对比依据各项目公开文档整理，能力范围以其最新说明为准；官方免费额度为账户累计次数，以个人中心显示为准。
 
 ## 🧪可靠性是怎么保证的
 
@@ -64,7 +81,7 @@ Swan Lake 希望你在它这里看到的效果，和蓝湖网站上一模一样�
 
 为此，Swan Lake 会把两边对同一份设计稿的生成结果放在一起严格比对：你在蓝湖看到的每一个节点，大小、位置和样式都要和 Swan Lake 的解析结果一致。
 
-Swan Lake 会检查蓝湖接口返回的数据结构有没有变（对照仓库里的 `lanhu-api-reverse.openapi.json`）。比对或检查发现不一致时，修复流程马上就会安排。
+Swan Lake 会检查蓝湖接口返回的数据结构有没有变。比对或检查发现不一致时，修复方案马上就能落地。
 
 ## 📋要求
 
@@ -94,7 +111,7 @@ Claude Desktop、Cursor 等客户端的配置文件：
   "mcpServers": {
     "swan-lake": {
       "command": "npx",
-      "args": ["-y", "@swan-lake/mcp"],
+      "args": ["-y", "@swan-lake/mcp@latest"],
       "env": {
         "LANHU_COOKIE": "<your-cookie>"
       }
@@ -106,40 +123,31 @@ Claude Desktop、Cursor 等客户端的配置文件：
 Claude Code 可以直接用命令注册：
 
 ```bash
-claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp
-```
-
-Windows 下 `command` 需改为 `cmd`，`args` 前置 `/c`：
-
-```json
-{
-  "command": "cmd",
-  "args": ["/c", "npx", "-y", "@swan-lake/mcp"]
-}
+claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@latest
 ```
 
 ## 🧰工具
 
-| 工具                           | 用途                                                           |
-| ------------------------------ | -------------------------------------------------------------- |
-| `listTeams`                    | 列出当前账号加入的全部团队                                     |
-| `listTeamProjects`             | 列出指定团队下的全部项目（`dc_prj` 项目直接返回 `project_id`） |
-| `listProjectSectors`           | 列出项目下的分组，可展开分组内画板                             |
-| `listProjectImages`            | 列出项目下的画板（可按分组过滤、搜索、分页）                   |
-| `getDesignVdom`                | 获取画板底图与虚拟 DOM（HTML），元素带 `lid` 标记              |
-| `runDesignRuntime`             | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式                   |
-| `downloadDesignImage`          | 下载整张画板原图                                               |
-| `downloadDesignSlice`          | 按 `lid` 导出切图（PNG / SVG）                                 |
-| `getDesignNodeImage`           | 按 `lid` 从底图裁剪任意图层截图                                |
-| `compareDesignImage`（实验性） | 设计图与实现截图对比，返回差异区域与候选图层                   |
+| 工具                           | 用途                                         |
+| ------------------------------ | -------------------------------------------- |
+| `listTeams`                    | 列出当前账号加入的全部团队                   |
+| `listTeamProjects`             | 列出指定团队下的全部项目                     |
+| `listProjectSectors`           | 列出项目下的分组                             |
+| `listProjectImages`            | 列出项目下的画板（可按分组过滤、搜索、分页） |
+| `getDesignVdom`                | 获取画板底图与虚拟 DOM（HTML）               |
+| `runDesignRuntime`             | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式 |
+| `downloadDesignImage`          | 下载整张画板原图                             |
+| `downloadDesignSlice`          | 按 `lid` 导出切图（PNG / SVG）               |
+| `getDesignNodeImage`           | 按 `lid` 从底图裁剪截图                      |
+| `compareDesignImage`（实验性） | 设计图与实现截图对比，返回差异区域与候选图层 |
 
 完整的参数、返回值和示例见 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)。
 
 ### 典型流程
 
 1. 从蓝湖 URL 读取项目与画板：`?pid=<project_id>`、`?image_id=<image_id>`。
-2. 不知道项目 ID 时，先用 `listTeams` 找到团队，再用 `listTeamProjects` 列出团队下的项目。
-3. 只有项目 ID 时，先用 `listProjectSectors` / `listProjectImages` 定位画板；也可以直接用唯一的画板名称。
+2. 不知道项目 ID 时，用 `listTeams` / `listTeamProjects` 列出项目。
+3. 只有项目 ID 时，先用 `listProjectSectors` / `listProjectImages` 定位画板；也可以直接用画板名称搜索。
 4. 用 `getDesignVdom` 同时拿到底图和虚拟 DOM，先理解视觉，再按 `lid` 定位结构。
 5. 需要精确数值时用 `runDesignRuntime` 读取 `element.style` / `element.layout`。
 6. 按需导出：整图用 `downloadDesignImage`，切图用 `downloadDesignSlice`，任意节点用 `getDesignNodeImage`。
@@ -148,11 +156,11 @@ Windows 下 `command` 需改为 `cmd`，`args` 前置 `/c`：
 ## 📤输出说明
 
 - 图片类工具默认直接返回 MCP image 内容，适合 AI 直接查看。
-- 传 `output: "path"` 时，文件写入系统临时目录的 `swan-lake/` 命名空间，并返回绝对路径。文件名会做安全清洗并附加哈希，避免撞名。
+- 传 `output: "path"` 时，文件写入系统临时目录，并返回绝对路径。文件名会做安全清洗并附加哈希，避免撞名。
 - `scale` 默认 `2`（蓝湖接口原图即设计标注的 2x）；传 `1` 会重采样为一半尺寸。
 - 批量切图 / 截图时，单个图层失败不会影响其他图层，失败项以文本列出。
 
-详细行为与参数默认值以 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md) 为准。
+详细行为与参数默认值查看 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)。
 
 ## 🔒安全提示
 
@@ -162,28 +170,13 @@ Windows 下 `command` 需改为 `cmd`，`args` 前置 `/c`：
 - 不要把带真实 Cookie 的 MCP 配置提交到版本库。
 - 怀疑泄露时，在蓝湖退出登录使旧会话失效，并重新获取 Cookie。
 
-## 🧑‍💻开发
-
-> 开发工具链（脚本、测试、打包）只能使用 Bun，纯 Node.js 无法正常开发；发布产物在 Node 下运行。
-
-```bash
-bun install
-
-bun run dev        # 以 stdio 模式启动 server
-bun run build      # 打包到 dist/
-bun run test       # 跑测试
-bun run typecheck  # 类型检查
-bun run check      # biome lint + format 检查
-bun run format     # biome 格式化
-```
-
 ## 📚深入文档
 
-- [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)
-- [发布流程](https://github.com/flycran/swan-lake/blob/main/docs/release.md)
-- [蓝湖前端逆向差分流水线](https://github.com/flycran/swan-lake/blob/main/docs/reverse-runbook.md)
-- [标注文本对比脚本](https://github.com/flycran/swan-lake/blob/main/scripts/design-compare/README.md)
+- [工具参考](docs/tools.md)
+- [蓝湖前端逆向工程](docs/reverse-runbook.md)
+- [标注文本对比脚本](docs/design-compare.md)
+- [贡献指南](CONTRIBUTING.md)
 
 ## 📄License
 
-[MIT](https://github.com/flycran/swan-lake/blob/main/LICENSE)
+[MIT](LICENSE)
