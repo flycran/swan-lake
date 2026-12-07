@@ -20,6 +20,7 @@ describe('预览占位渲染', () => {
     const html = renderPreviewContainer(root, 'cover.png');
     const child = root.children[0] as LanhuElement;
     const layout = child.layout;
+    if (!layout) throw new Error('子层应有图层级布局');
     if (layout.position !== 'absolute') throw new Error('子层应为绝对定位');
     const transform = `translate(${layout.left}px, ${layout.top}px)`;
     expect(child.style.transform).toBe(transform);

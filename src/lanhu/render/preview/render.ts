@@ -20,6 +20,7 @@ function renderNode(el: LanhuElement, level: number): string {
   if (!info) return '';
   const tag = info.type === 'text' ? 'span' : 'div';
   const layout = el.layout;
+  if (!layout) return '';
   const style = [`position:${layout.position}`];
   if (layout.position === 'absolute') {
     style.push(`transform:translate(${layout.left}px, ${layout.top}px)`);

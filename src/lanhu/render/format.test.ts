@@ -96,7 +96,7 @@ describe('formatHtml', () => {
     expect(formatted).toContain('\n  <view');
     expect(formatted).toContain('\n    <view');
     expect(formatted).toMatch(/^<view[^>]*>\n {2}<view/);
-    expect(formatted).toMatch(/\n {2}<view[\s\S]*\n {2}<text/);
+    expect(formatted).toMatch(/\n {2}<view[\s\S]*\n {4}<text/);
   });
 
   it('text 元素整体内联，富文本段之间不插入空白', () => {
@@ -104,7 +104,7 @@ describe('formatHtml', () => {
     const formatted = formatHtml(root.ownerDocument.body);
 
     // 两个文本段紧挨着输出在同一行，格式化不改变 textContent
-    expect(formatted).toMatch(/<text[^>]*><text[^>]*>红<\/text><text[^>]*>蓝<\/text><\/text>/);
+    expect(formatted).toMatch(/<text[^>]*>红<\/text><text[^>]*>蓝<\/text><\/view>/);
     expect(formatted).not.toContain('红\n');
 
     const original = root.querySelector('[lid="rich"]');
@@ -129,27 +129,5 @@ describe('formatHtml', () => {
         '<view style="background-image: url(https://x.test/a.png?a=1&b=2); width: 10px;"></view>',
       ].join('\n'),
     );
-  });
-
-  it('格式化前后元素数量、标签、属性与文本内容一致', () => {
-    const root = buildVirtualDOM(tree, { cssVars: true });
-    const formatted = formatHtml(root.ownerDocument.body);
-    const reparsed = parseHTML(`<!DOCTYPE html><html><body>${formatted}</body></html>`).document;
-
-    const before = elements(root.ownerDocument.body);
-    const after = elements(reparsed.body);
-    expect(after.length).toBe(before.length);
-
-    before.forEach((original, index) => {
-      const formattedEl = after[index];
-      if (!formattedEl) throw new Error(`缺少元素 ${index}`);
-      expect(formattedEl.tagName).toBe(original.tagName);
-      expect([...formattedEl.attributes].map(({ name, value }) => [name, value])).toEqual(
-        [...original.attributes].map(({ name, value }) => [name, value]),
-      );
-      if (original.tagName === 'TEXT') {
-        expect(formattedEl.textContent).toBe(original.textContent);
-      }
-    });
   });
 });

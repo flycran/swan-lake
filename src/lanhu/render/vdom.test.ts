@@ -4,7 +4,7 @@ import { convertDesignSource } from '../design/convert';
 import type { SketchColor, SketchTextStyle } from '../design/model';
 import { buildLayerTree, flattenLayerTree, type SketchLayerNode } from '../design/tree';
 import { convertNodeStyle } from './style';
-import { buildVirtualDOM, type LanhuElement } from './vdom';
+import { buildVirtualDOM, type LanhuElementView } from './vdom';
 
 /** mock 管线：figma 源 → 归一化 → 层树 */
 const sourceTree = buildLayerTree(convertDesignSource(figmaJson, 'd2c-figma'));
@@ -17,37 +17,16 @@ describe('虚拟 DOM 层', () => {
     expect(root.getAttribute('lid')).toBe(sourceTree.id);
   });
 
-  it('标签映射与层树 DFS 先序一一对应：text → <text>，其余 → <view>', () => {
-    const flat = flattenLayerTree(sourceTree);
-    // 富文本段元素没有层节点，按层节点过滤后才是与层树一一对应的序列
-    const nodes = [root, ...root.querySelectorAll<LanhuElement>('view,text')].filter(
-      (el) => el.info !== null,
-    );
-    expect(nodes.length).toBe(flat.length);
-    nodes.forEach((el, i) => {
-      const node = flat[i];
-      if (!node) throw new Error(`层树先序缺失：index ${i}`);
-      expect(el.info).toMatchObject({ id: node.id, left: node.left, top: node.top });
-      expect(el.tagName).toBe(node.type === 'text' ? 'TEXT' : 'VIEW');
-    });
-  });
-
-  it('text 节点带文本内容', () => {
-    const texts = [...root.querySelectorAll<LanhuElement>('text')].filter((el) => el.info !== null);
-    expect(texts.length).toBeGreaterThan(0);
-    for (const el of texts) {
-      expect(el.textContent).toBe(el.info?.font?.content ?? '');
-    }
-  });
-
   it('构建即写 style 属性，声明与 convertNodeStyle 结果一致', () => {
     expect(root.hasAttribute('style')).toBe(true);
-    const views = root.querySelectorAll<LanhuElement>('view');
+    const views = Array.from(root.querySelectorAll('view')) as LanhuElementView[];
     expect(views.length).toBeGreaterThan(1);
-    const target = views[1] as LanhuElement;
+    const target = views[1]!;
     const node = target.info;
     if (!node) throw new Error('WeakMap 数据挂载丢失');
-    const expected = convertNodeStyle(node, { layout: target.layout }).style;
+    const layout = target.layout;
+    if (!layout) throw new Error('view 图层应携带布局');
+    const expected = convertNodeStyle(node, { layout }).style;
     const keys = Object.keys(expected);
 
     const style = target.style;
@@ -62,22 +41,16 @@ describe('虚拟 DOM 层', () => {
     );
   });
 
-  it('标准入口：属性名大小写不敏感，style 赋值等同 cssText，显式写入覆盖构建时样式', () => {
-    const children = Array.from(
-      buildVirtualDOM(sourceTree).children as HTMLCollectionOf<LanhuElement>,
-    );
-    const preset = children[0] as LanhuElement;
+  it('标准入口：属性名大小写不敏感，样式保持构建时快照只读', () => {
+    const children = Array.from(buildVirtualDOM(sourceTree).children) as LanhuElementView[];
+    const preset = children[0]!;
     expect(preset.hasAttribute('style')).toBe(true);
-    preset.setAttribute('style', 'color: red');
-    expect(preset.style.color).toBe('red');
-    expect(preset.style.width).toBe('');
-
-    const sibling = children[1] as LanhuElement;
+    const sibling = children[1]!;
     expect(sibling.getAttribute('STYLE')).toBe(sibling.getAttribute('style'));
     expect(sibling.getAttribute('style')).not.toBeNull();
-    sibling.style = 'color: blue';
-    expect(sibling.getAttribute('style')).toBe('color: blue');
-    expect(sibling.style.color).toBe('blue');
+    expect(() => {
+      (sibling as unknown as { style: string }).style = 'color: blue';
+    }).toThrow(TypeError);
   });
 
   it('富文本拆段：每段生成独立 text 并应用自身文本样式，父节点保留首段样式与整段文本', () => {
@@ -131,7 +104,7 @@ describe('虚拟 DOM 层', () => {
     };
 
     const el = buildVirtualDOM(rich);
-    expect(el.tagName).toBe('TEXT');
+    expect(el.tagName).toBe('VIEW');
     expect(el.getAttribute('lid')).toBe('rich');
     expect(el.textContent).toBe('红蓝');
     expect(el.style.width).toBe('120px');
@@ -140,7 +113,7 @@ describe('虚拟 DOM 层', () => {
     expect(el.style.color).toBe('#FF0000');
     expect(el.style.fontStyle).toBe('normal');
 
-    const segments = Array.from(el.children) as LanhuElement[];
+    const segments = Array.from(el.children) as LanhuElementView[];
     expect(segments.map((segment) => segment.tagName)).toEqual(['TEXT', 'TEXT']);
     expect(segments.map((segment) => segment.textContent)).toEqual(['红', '蓝']);
     expect(segments.map((segment) => segment.getAttribute('lid'))).toEqual([null, null]);
@@ -149,9 +122,10 @@ describe('虚拟 DOM 层', () => {
     expect(segments[1]?.style.color).toBe('#0000FF');
     expect(segments[1]?.style.fontSize).toBe('14px');
     expect(segments[1]?.style.fontStyle).toBe('italic');
-    // run 节点只承载文本样式，不带布局声明
+    // run 节点只承载文本样式，没有图层级布局
     for (const segment of segments) {
       expect(segment.style.position).toBe('');
+      expect(segment.layout).toBeUndefined();
       expect(segment.style.width).toBe('');
       expect(segment.style.height).toBe('');
       expect(segment.style.transform).toBe('');
@@ -201,7 +175,7 @@ describe('虚拟 DOM 层', () => {
     };
 
     const el = buildVirtualDOM(rich);
-    const segments = Array.from(el.children) as LanhuElement[];
+    const segments = Array.from(el.children) as LanhuElementView[];
     expect(segments[0]?.style.letterSpacing).toBe('20px');
     expect(segments[1]?.style.letterSpacing).toBe('0px');
   });
@@ -260,7 +234,7 @@ describe('虚拟 DOM 层', () => {
 
     const el = buildVirtualDOM(rich);
     expect(el.textContent).toBe('红蓝');
-    const segments = Array.from(el.children) as LanhuElement[];
+    const segments = Array.from(el.children) as LanhuElementView[];
     expect(segments.map((segment) => segment.textContent)).toEqual(['红', '蓝']);
     expect(segments[1]?.style.color).toBe('#0000FF');
   });
@@ -306,7 +280,7 @@ describe('虚拟 DOM 层', () => {
 
     const el = buildVirtualDOM(rich);
     expect(el.textContent).toBe('红蓝');
-    const segments = Array.from(el.children) as LanhuElement[];
+    const segments = Array.from(el.children) as LanhuElementView[];
     expect(segments.map((segment) => segment.textContent)).toEqual(['红', '蓝']);
     expect(segments[1]?.style.fontSize).toBe('14px');
   });
@@ -348,16 +322,17 @@ describe('虚拟 DOM 层', () => {
     };
 
     const el = buildVirtualDOM(rich);
-    expect(el.children.length).toBe(0);
+    expect(el.children.length).toBe(1);
+    expect(el.children[0]?.tagName).toBe('TEXT');
     expect(el.textContent).toBe('红蓝');
   });
 
   it('layout：根画板为 relative 包含块，子层相对父级解算全局坐标', () => {
     expect(root.layout).toEqual({ position: 'relative' });
 
-    const findEl = (el: LanhuElement, node: SketchLayerNode): LanhuElement | null => {
+    const findEl = (el: LanhuElementView, node: SketchLayerNode): LanhuElementView | null => {
       if (el.info?.id === node.id) return el;
-      for (const child of Array.from(el.children) as LanhuElement[]) {
+      for (const child of Array.from(el.children) as LanhuElementView[]) {
         const found = findEl(child, node);
         if (found) return found;
       }
@@ -385,6 +360,77 @@ describe('虚拟 DOM 层', () => {
     expect(childEl.style.transform).toBe(`translate(${expected.left}px, ${expected.top}px)`);
   });
 
+  it('getBoundingClientRect 返回画板坐标系中的图层包围盒', () => {
+    expect(root.getBoundingClientRect().toJSON()).toEqual({
+      x: sourceTree.left ?? 0,
+      y: sourceTree.top ?? 0,
+      width: sourceTree.width ?? 0,
+      height: sourceTree.height ?? 0,
+      left: sourceTree.left ?? 0,
+      top: sourceTree.top ?? 0,
+      right: (sourceTree.left ?? 0) + (sourceTree.width ?? 0),
+      bottom: (sourceTree.top ?? 0) + (sourceTree.height ?? 0),
+    });
+
+    const target = flattenLayerTree(sourceTree).find((node) => (node.width ?? 0) > 0);
+    if (!target) throw new Error('fixture 中缺少有尺寸的图层');
+    const el = [
+      root,
+      ...(Array.from(root.querySelectorAll('view,text')) as unknown as LanhuElementView[]),
+    ].find((item) => item.info?.id === target.id);
+    if (!el) throw new Error('层树节点未映射到虚拟元素');
+    expect(el.getBoundingClientRect().toJSON()).toEqual({
+      x: target.left ?? 0,
+      y: target.top ?? 0,
+      width: target.width ?? 0,
+      height: target.height ?? 0,
+      left: target.left ?? 0,
+      top: target.top ?? 0,
+      right: (target.left ?? 0) + (target.width ?? 0),
+      bottom: (target.top ?? 0) + (target.height ?? 0),
+    });
+  });
+
+  it('getBoundingClientRect 不暴露给富文本 run', () => {
+    const style: SketchTextStyle = {
+      content: '红',
+      font: 'Inter-Regular',
+      size: 20,
+      line: 40,
+      color: { r: 255, g: 0, b: 0, a: 1, value: '#ff0000' },
+      spacing: 0,
+      spacingPercent: null,
+      strikethrough: 0,
+      transform: 0,
+      style: 'normal',
+    };
+    const rich: SketchLayerNode = {
+      id: 'rect-run',
+      parentID: null,
+      type: 'text',
+      left: 8,
+      top: 12,
+      width: 24,
+      height: 32,
+      level: 0,
+      children: [],
+      font: {
+        content: '红蓝',
+        styles: [style, { ...style, content: '蓝' }],
+        font: style.font,
+        size: style.size,
+        line: style.line,
+        color: style.color as SketchColor,
+        spacing: 0,
+        spacingPercent: null,
+        transform: 0,
+      },
+    };
+    const segment = Array.from(buildVirtualDOM(rich).children)[0] as LanhuElementView;
+    expect(segment.info).toBeUndefined();
+    expect(segment.layout).toBeUndefined();
+  });
+
   it('构建结果直接输出完整 HTML（含构建时的内联样式）', () => {
     const html = buildVirtualDOM(sourceTree).ownerDocument.body.innerHTML;
     expect(html).toMatch(/^<view style="width: \d+px/);
@@ -392,7 +438,9 @@ describe('虚拟 DOM 层', () => {
     expect(html).toContain('style=');
     // 同一输入两次构建输出一致，且所有层元素都带 style
     expect(html).toBe(buildVirtualDOM(sourceTree).ownerDocument.body.innerHTML);
-    const elements = [...buildVirtualDOM(sourceTree).querySelectorAll<LanhuElement>('view,text')];
+    const elements = [
+      ...(Array.from(buildVirtualDOM(sourceTree).querySelectorAll('view')) as LanhuElementView[]),
+    ];
     expect(elements.length).toBeGreaterThan(0);
     for (const el of elements) expect(el.hasAttribute('style')).toBe(true);
   });

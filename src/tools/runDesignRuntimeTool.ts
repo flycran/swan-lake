@@ -32,7 +32,6 @@ export function runDesignRuntimeTool(server: McpServer) {
       const result = runScript(
         buildVirtualDOM(tree, {
           cssVars: css_vars,
-          onWarning: (message) => ToolResult.notice(message),
         }),
         code,
       );

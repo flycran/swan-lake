@@ -2,79 +2,131 @@
  * 虚拟 DOM 层：层树 → linkedom 虚拟 HTML。
  *
  * 样式在构建时（布局解算后）直接算好并写入 style 属性，构建完成的树即带完整内联样式。
- *
- * linkedom 的 customElements registry 是 per-document 的，且同一个类不能注册到第二个
- * registry，因此每个画板构建时创建独立 document 并现场定义元素类。
+ * 扩展元素只能用构造函数实例化，不支持从html反向解析，该项目也不需要解析功能
  */
-import { parseHTML } from 'linkedom';
+import { HTMLElement, HTMLStyleElement, parseHTML } from 'linkedom';
+import { ToolResult } from '../../tool-result';
 import type { SketchNodeInfo, SketchTextStyle } from '../design/model';
 import type { SketchLayerNode } from '../design/tree';
 import { issueReason } from '../issue';
 import { convertNodeStyle, convertTextRunStyles, type NodeLayout, tokenFormatters } from './style';
 import { collectTokenVariables } from './tokens';
 
-/** 引擎元素：linkedom 元素 + 节点自身数据与布局；style 属性在构建时已算好 */
-export type LanhuElement = HTMLElement & {
-  /** 节点自身数据（不含子树），供运行时与渲染读取 */
-  readonly info: SketchNodeInfo | null;
-  readonly layout: NodeLayout;
-};
+/** 画板坐标系中的矩形；toJSON 兜底 vm 跨 realm 输出 */
+export class DOMRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+
+  constructor(x: number = 0, y: number = 0, width: number = 0, height: number = 0) {
+    this.x = x;
+    this.y = y;
+    this.width = width;
+    this.height = height;
+  }
+
+  get left(): number {
+    return Math.min(this.x, this.x + this.width);
+  }
+
+  get top(): number {
+    return Math.min(this.y, this.y + this.height);
+  }
+
+  get right(): number {
+    return Math.max(this.x, this.x + this.width);
+  }
+
+  get bottom(): number {
+    return Math.max(this.y, this.y + this.height);
+  }
+
+  toJSON() {
+    return {
+      x: this.x,
+      y: this.y,
+      width: this.width,
+      height: this.height,
+      top: this.top,
+      right: this.right,
+      bottom: this.bottom,
+      left: this.left,
+    };
+  }
+}
+
+export class LanhuElementView extends HTMLElement {
+  private infoMap: WeakMap<object, SketchNodeInfo>;
+  private layoutMap: WeakMap<object, NodeLayout>;
+
+  constructor(
+    infoMap: WeakMap<object, SketchNodeInfo>,
+    layoutMap: WeakMap<object, NodeLayout>,
+    ownerDocument?: any,
+  ) {
+    super(ownerDocument, 'view');
+    this.infoMap = infoMap;
+    this.layoutMap = layoutMap;
+  }
+
+  get info(): SketchNodeInfo | null {
+    return this.infoMap.get(this) ?? null;
+  }
+
+  get layout(): NodeLayout | null {
+    return this.layoutMap.get(this) ?? null;
+  }
+
+  getAttribute(name: string): string | null {
+    // linkedom 不做属性名小写化；DOM 标准要求 HTML 文档中的元素按 ASCII 小写匹配
+    return super.getAttribute(name.toLowerCase());
+  }
+
+  getBoundingClientRect(): DOMRect {
+    // 无真实排版引擎：返回构建时解算的源数据包围盒；富文本段没有图层信息，返回空矩形
+    const info = this.infoMap.get(this);
+    if (!info) return new DOMRect();
+    return new DOMRect(info.left ?? 0, info.top ?? 0, info.width ?? 0, info.height ?? 0);
+  }
+}
+
+export class LanhuElementText extends HTMLElement {
+  constructor(ownerDocument?: any) {
+    super(ownerDocument, 'text');
+  }
+}
 
 /** 画板文档：除标准 Document 外，挂载画板与 token 样式表入口 */
 export type LanhuDocument = Document & {
   /** 画板根元素；由 runScript 在沙箱中注入 */
-  artboardElement?: LanhuElement;
+  artboardElement?: LanhuElementView;
   /** token 样式表节点；cssVars 且存在 token 时挂载在 document 上 */
   styleElement?: HTMLStyleElement;
 };
 
 interface Engine {
-  document: LanhuDocument;
-  infoMap: WeakMap<Element, SketchNodeInfo>;
-  layoutMap: WeakMap<Element, NodeLayout>;
+  document: Document;
+  infoMap: WeakMap<object, SketchNodeInfo>;
+  layoutMap: WeakMap<object, NodeLayout>;
   cssVars: boolean;
-  /** 数据异常但不影响构建的警告 */
-  warn: (message: string) => void;
 }
 
 /** 每个画板独立创建文档与元素类，避免跨画板共享 customElements registry */
-function createEngine(cssVars: boolean, warn: (message: string) => void): Engine {
-  const { document, customElements, HTMLElement } = parseHTML(
+function createEngine(cssVars: boolean): Engine {
+  const { document, customElements } = parseHTML(
     '<!DOCTYPE html><html><head></head><body></body></html>',
   );
-  const infoMap = new WeakMap<Element, SketchNodeInfo>();
-  const layoutMap = new WeakMap<Element, NodeLayout>();
+  const engineDocument = document;
+  const infoMap = new WeakMap<object, SketchNodeInfo>();
+  const layoutMap = new WeakMap<object, NodeLayout>();
 
-  /** 块与文本元素的公共基类 */
-  class LanhuElement extends HTMLElement {
-    get info(): SketchNodeInfo | null {
-      return infoMap.get(this) ?? null;
-    }
-
-    get layout(): NodeLayout {
-      return layoutMap.get(this) ?? { position: 'relative' };
-    }
-
-    /** 读取入口：样式已在构建时写入属性，这里直接返回 linkedom 的声明对象 */
-    get style(): CSSStyleDeclaration {
-      return super.style;
-    }
-
-    /** linkedom 未实现 CSSOM 的 PutForwards：对 style 的赋值等同赋给 cssText */
-    set style(value: string) {
-      this.style.cssText = value;
-    }
-
-    getAttribute(name: string): string | null {
-      // linkedom 不做属性名小写化；DOM 标准要求 HTML 文档中的元素按 ASCII 小写匹配
-      return super.getAttribute(name.toLowerCase());
-    }
-  }
-
-  customElements.define('view', class ViewElement extends LanhuElement {});
-  customElements.define('text', class TextElement extends LanhuElement {});
-
-  return { document, infoMap, layoutMap, cssVars, warn };
+  return {
+    document: engineDocument,
+    infoMap,
+    layoutMap,
+    cssVars,
+  };
 }
 
 /**
@@ -89,7 +141,7 @@ function styleText(style: Record<string, string | number>): string {
 }
 
 /** 把样式字典写入元素的 style 属性；空字典不写属性 */
-function applyStyle(el: Element, style: Record<string, string | number>): void {
+function applyStyle(el: HTMLElement, style: Record<string, string | number>): void {
   const text = styleText(style);
   if (text) el.setAttribute('style', text);
 }
@@ -98,11 +150,6 @@ function applyStyle(el: Element, style: Record<string, string | number>): void {
 function nodeInfo(node: SketchLayerNode): SketchNodeInfo {
   const { children, level, ...info } = node;
   return info;
-}
-
-/** 层类型 → 标签名：text 单独成标签，其余块一律 view */
-function tagNameFor(type: string | undefined): string {
-  return type === 'text' ? 'text' : 'view';
 }
 
 interface TextRunSegment {
@@ -144,19 +191,23 @@ function splitTextRuns(node: SketchLayerNode, engine: Engine): TextRunSegment[] 
   if (!font || runs.length <= 1) return null;
   const contents = splitContents(font.content, runs);
   if (!contents) {
-    engine.warn(richTextFallbackReason(node));
+    ToolResult.notice(richTextFallbackReason(node));
     return null;
   }
   const styles = convertTextRunStyles(font, { cssVars: engine.cssVars });
   return contents.map((content, index) => ({ content, style: styles[index] ?? {} }));
 }
 
-/** 富文本 run 的 text 元素：只带文本样式，不带布局声明 */
-function buildRunElement(engine: Engine, segment: TextRunSegment): LanhuElement {
-  const el = engine.document.createElement('text');
-  applyStyle(el, segment.style);
-  el.textContent = segment.content;
-  return el as unknown as LanhuElement;
+/** 文本内容元素：只带文本样式，不带布局声明；图层级样式与布局由外层 view 承载 */
+function buildTextElement(
+  engine: Engine,
+  content: string,
+  style: Record<string, string | number> = {},
+): HTMLElement {
+  const el = new LanhuElementText(engine.document);
+  applyStyle(el, style);
+  el.textContent = content;
+  return el;
 }
 
 /** 父级全局原点；null 表示画板根（作为 relative 包含块） */
@@ -164,15 +215,17 @@ function buildElement(
   engine: Engine,
   node: SketchLayerNode,
   origin: { left: number; top: number } | null,
-): LanhuElement {
+): LanhuElementView {
   const { document, infoMap, layoutMap } = engine;
-  const el = document.createElement(tagNameFor(node.type));
+  // 所有层节点统一用 view；<text> 只表达文本内容
+  const el = new LanhuElementView(infoMap, layoutMap, document);
   if (node.id !== undefined) el.setAttribute('lid', node.id);
-  // slice 标记可用导出格式，切图下载按 lids 与 format 取图
+  /** slice 标记可用导出格式，切图下载按 lids 与 format 取图 */
   const formats: string[] = [];
   if (node.image?.imageUrl) formats.push('png');
   if (node.image?.svgUrl) formats.push('svg');
   if (formats.length > 0) el.setAttribute('slice', formats.join(' '));
+
   infoMap.set(el, nodeInfo(node));
   // 全局坐标 → 相对父级的偏移；根画板不参与偏移
   const layout: NodeLayout =
@@ -190,15 +243,16 @@ function buildElement(
   if (node.type === 'text') {
     const segments = splitTextRuns(node, engine);
     if (segments) {
-      for (const segment of segments) el.appendChild(buildRunElement(engine, segment));
+      for (const segment of segments) {
+        el.appendChild(buildTextElement(engine, segment.content, segment.style));
+      }
     } else {
-      el.textContent = node.font?.content ?? '';
+      el.appendChild(buildTextElement(engine, node.font?.content ?? ''));
     }
   }
   const self = { left: node.left ?? 0, top: node.top ?? 0 };
   for (const child of node.children) el.appendChild(buildElement(engine, child, self));
-  // createHTMLElement 返回基类静态类型；实际实例（customElements.define 注册）已带 info/layout
-  return el as unknown as LanhuElement;
+  return el;
 }
 
 export interface BuildOptions {
@@ -207,8 +261,6 @@ export interface BuildOptions {
    * 挂到文档 body 首位（与画板根元素并列），同时暴露为 `document.styleElement`。
    */
   cssVars?: boolean;
-  /** 源数据异常等不影响构建的警告；缺省时丢弃 */
-  onWarning?: (message: string) => void;
 }
 
 /** CSS 变量声明 → `:root` 规则文本；空表返回空串 */
@@ -220,7 +272,7 @@ function cssVariablesText(variables: Record<string, string>): string {
 }
 
 /** token 声明 → 文档 body 首位的 style 元素，并挂载为 document.styleElement */
-function attachTokenStyle(doc: LanhuDocument, variables: Record<string, string>): void {
+function attachTokenStyle(doc: Document, variables: Record<string, string>): void {
   const text = cssVariablesText(variables);
   if (!text) return;
   const style = doc.createElement('style');
@@ -233,11 +285,15 @@ function attachTokenStyle(doc: LanhuDocument, variables: Record<string, string>)
 }
 
 /** 层树 → 虚拟 DOM 树，返回画板根元素（其 ownerDocument 即本画板文档） */
-export function buildVirtualDOM(root: SketchLayerNode, options: BuildOptions = {}): LanhuElement {
+export function buildVirtualDOM(
+  root: SketchLayerNode,
+  options: BuildOptions = {},
+): LanhuElementView {
   const cssVars = options.cssVars === true;
-  const engine = createEngine(cssVars, options.onWarning ?? (() => {}));
+  const engine = createEngine(cssVars);
   const el = buildElement(engine, root, null);
   if (cssVars) attachTokenStyle(engine.document, collectTokenVariables(root, tokenFormatters()));
+  // @ts-expect-error 第三方类型缺陷
   engine.document.body.appendChild(el);
   return el;
 }

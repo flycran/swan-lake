@@ -123,7 +123,7 @@ describe('CSS 变量模式', () => {
     expect(root.ownerDocument.querySelectorAll('style')).toHaveLength(1);
     expect(root.ownerDocument.querySelector('style')?.textContent).toContain('--size-w: 100px;');
 
-    const child = root.querySelector<LanhuElement>('[lid="child"]');
+    const child = root.querySelector('[lid="child"]') as unknown as LanhuElement;
     if (!child) throw new Error('child 未映射到虚拟元素');
     const style = child.getAttribute('style') ?? '';
     expect(style).toContain('width: var(--size-w);');
@@ -140,7 +140,7 @@ describe('CSS 变量模式', () => {
     // 变量声明已移到全局样式表，元素内不再重复
     expect(style).not.toMatch(/--[\w-]+:/);
 
-    const nested = root.querySelector<LanhuElement>('[lid="nested"]');
+    const nested = root.querySelector('[lid="nested"]') as unknown as LanhuElement;
     expect(nested?.getAttribute('style')).toContain('width: var(--nested-w);');
   });
 

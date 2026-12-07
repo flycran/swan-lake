@@ -220,7 +220,8 @@ HTML 中的元素带 `lid` 属性（图层 ID），切图元素额外带 `slice`
 - `document.artboardElement`（别名 `root`）：画板根元素。
 - `element.querySelector` / `querySelectorAll`：按标签或 `[lid="…"]` 查询。
 - `element.style`：标准 `CSSStyleDeclaration`，与最终渲染一致。
-- `element.layout`：`{ position, left, top }`，相对最近父级原点。
+- `element.layout`：`{ position, left, top }`，相对最近父级原点；富文本段不提供该字段。
+- `element.getBoundingClientRect()`：画板坐标系中的图层包围盒；富文本段不携带图层级包围盒。
 - `element.info`：图层原始数据兜底。
 - `console.log / info / warn / error / debug / table`：只有 console 输出会返回；`console.table` 会转成 Markdown 表格。
 

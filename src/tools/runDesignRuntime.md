@@ -8,7 +8,8 @@
 - `document.artboardElement.querySelector('[lid="图层id"]')`：按图层 id 查询
 - `document.artboardElement.children`：子元素集合
 
-富文本拆出的段元素同样是 `text` 标签，但没有对应图层：`info` 为 `null`，也不带 `lid`；按图层定位时优先用 `[lid]` 选择器。
+富文本拆出的段元素同样是 `text` 标签，但没有对应图层：不带 `info`、`layout` 等图层级
+API，也不带 `lid`；按图层定位时优先用 `[lid]` 选择器。
 
 切图元素额外带 `slice` 属性，值为可用格式（如 `png svg`）。
 
@@ -31,6 +32,13 @@
 ### element.layout
 
 `{ position: 'relative' | 'absolute', left?: number, top?: number }`，相对最近父级原点。
+富文本 run 没有图层级布局，不提供 `layout`。
+
+### element.getBoundingClientRect
+
+返回画板坐标系中的图层包围盒。虚拟 DOM 没有真实排版引擎，几何值来自构建时解算的图层
+尺寸与位置；富文本 run 不携带图层级包围盒。返回值实现 `toJSON()`，可直接参与
+`JSON.stringify` 与 console 输出。
 
 ### console
 
