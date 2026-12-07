@@ -5,7 +5,6 @@ import { runScript } from '../lanhu/render/runtime';
 import { buildVirtualDOM } from '../lanhu/render/vdom';
 import { ToolResult, toolWrap } from '../tool-result';
 import { resolveImageTarget } from '../utils/designTarget';
-import { formatConsole } from '../utils/formatConsole';
 import { css_vars, image_id, name, project_id } from '../utils/schema';
 import runDesignRuntimeDescription from './runDesignRuntime.md' with { type: 'text' };
 
@@ -28,16 +27,9 @@ export function runDesignRuntimeTool(server: McpServer) {
     },
     toolWrap(async ({ project_id, image_id, name, code, css_vars }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
-      const { tree } = await loadDesignTree(project_id, target.imageId);
-      const result = runScript(
-        buildVirtualDOM(tree, {
-          cssVars: css_vars,
-          onWarning: (message) => ToolResult.notice(message),
-        }),
-        code,
-      );
-      if (result.error) ToolResult.notice(`执行错误：${result.error}`);
-      return formatConsole(result.calls) || '(无输出)';
+      const { version, tree } = await loadDesignTree(project_id, target.imageId);
+      const root = buildVirtualDOM(tree, { cssVars: css_vars });
+      await runScript(root, code, version.url);
     }),
   );
 }

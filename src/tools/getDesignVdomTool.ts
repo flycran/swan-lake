@@ -35,7 +35,6 @@ export function getDesignVdomTool(server: McpServer) {
       const { version, tree } = await loadDesignTree(project_id, target.imageId);
       const root = buildVirtualDOM(tree, {
         cssVars: css_vars,
-        onWarning: (message) => ToolResult.notice(message),
       });
       // body 内容即完整虚拟树，cssVars 模式下 body 首位还有 token 样式表
       if (include_image && version.url)
