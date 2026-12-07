@@ -21,6 +21,9 @@ export const fetchDesignSource = <ThrowOnError extends boolean = false>(
     security: [{ name: 'Cookie', type: 'apiKey' }],
     url: `${pathname}${search}`,
     baseUrl: origin,
+    // json_url 契约是 JSON 文本，上游可能返回 application/octet-stream；
+    // 固定按文本取回，避免 SDK 的 auto 将正文判为 Blob。
+    parseAs: 'text',
     ...options,
   });
 };

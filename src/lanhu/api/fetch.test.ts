@@ -35,6 +35,6 @@ describe('fetchDesignSource', () => {
 
     const request = fetchMock.mock.calls[0]![0] as Request;
     expect(request.url).toBe(jsonUrl);
-    expect(res.data).toEqual(doc);
+    expect(JSON.parse(res.data as string)).toEqual(doc);
   });
 });
