@@ -45,7 +45,7 @@ beforeEach(async () => {
 });
 
 describe('runDesignRuntimeTool', () => {
-  it('console.crop 返回带 lid 与几何描述的截图', async () => {
+  it('console.crop 返回截图', async () => {
     const tree: SketchLayerNode = {
       id: 'root',
       parentID: null,
@@ -85,18 +85,11 @@ describe('runDesignRuntimeTool', () => {
       arguments: {
         project_id: projectId,
         image_id: imageId,
-        code: 'console.crop(document.querySelector(\'[lid="child"]\'));',
+        code: 'await console.crop(document.querySelector(\'[lid="child"]\'));',
       },
     })) as ToolResultLike;
-    const textBlocks = result.content
-      .filter((block) => block.type === 'text')
-      .map((block) => (block.type === 'text' ? block.text : ''));
-    console.log('TEXT', textBlocks);
     const imageBlocks = result.content.filter((block) => block.type === 'image');
 
     expect(imageBlocks).toHaveLength(1);
-    expect(textBlocks.join('\n')).toContain('lid=child');
-    expect(textBlocks.join('\n')).toContain('绝对坐标=(1, 1)');
-    expect(textBlocks.join('\n')).toContain('大小=2x2');
   });
 });

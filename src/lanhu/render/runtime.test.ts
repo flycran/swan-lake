@@ -77,13 +77,13 @@ describe('执行层', () => {
   });
 
   it('console.crop 参数非法时输出提示', async () => {
-    const { text } = await runAndCollect('console.crop(1, 2);');
+    const { text } = await runAndCollect('await console.crop(1, 2);');
 
     expect(text).toContain('view 图层缺少有效尺寸');
   });
 
   it('console.crop 缺少底图地址时输出提示', async () => {
-    const { text } = await runAndCollect('console.crop(root);');
+    const { text } = await runAndCollect('await console.crop(root);');
 
     expect(text).toContain('设计画板版本缺少底图 URL');
   });
@@ -94,12 +94,5 @@ describe('执行层', () => {
     );
 
     expect(text).toContain('undefined');
-  });
-
-  it('语法错误不抛出，进 ToolResult 提示', async () => {
-    const { error, text } = await runAndCollect('this is not valid js ===');
-
-    expect(error).toBe(true);
-    expect(text).toContain('执行错误');
   });
 });

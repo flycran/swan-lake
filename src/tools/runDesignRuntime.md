@@ -1,4 +1,4 @@
-在画板虚拟 DOM 上执行 JS，返回所有 console 输出。
+在画板虚拟 DOM 上执行 JS，返回所有 console 输出。代码在 async 上下文中执行，可以直接使用 `await`。
 
 虚拟 DOM 是只读的，所有修改都无法保存
 

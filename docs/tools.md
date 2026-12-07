@@ -206,7 +206,7 @@ HTML 中的元素带 `lid` 属性（图层 ID），切图元素额外带 `slice`
 
 ## runDesignRuntime
 
-在画板虚拟 DOM 上执行 JS，`console` 输出会随执行实时返回；`console.crop` 截取的图片会一并返回。
+在画板虚拟 DOM 上执行 JS，代码在 async 上下文中执行，可以直接使用 `await`；`console` 输出会随执行实时返回，`console.crop` 截取的图片会一并返回。
 
 虚拟 DOM 只读，运行时的修改不会保存。
 

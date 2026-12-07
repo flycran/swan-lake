@@ -78,9 +78,10 @@ export async function runScript(
   };
 
   const context = vm.createContext(sandbox);
-  // 严格模式：隐式全局与对冻结模型的写入都会抛错，而不是静默失败
-  vm.runInContext(`'use strict';\n${code}`, context, {
+  // 代码在 async 上下文中执行，允许直接使用 await；严格模式下隐式全局与对冻结模型的写入都会抛错
+  const script = `(async () => {\n'use strict';\n${code}\n})()`;
+  await (vm.runInContext(script, context, {
     timeout: 2 * 60 * 1000,
     filename: 'lanhu-runtime.js',
-  });
+  }) as Promise<void>);
 }
