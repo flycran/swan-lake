@@ -57,25 +57,12 @@ export class DOMRect {
 }
 
 export class LanhuElementView extends HTMLElement {
-  private infoMap: WeakMap<object, SketchNodeInfo>;
-  private layoutMap: WeakMap<object, NodeLayout>;
-
   constructor(
-    infoMap: WeakMap<object, SketchNodeInfo>,
-    layoutMap: WeakMap<object, NodeLayout>,
+    readonly info: SketchNodeInfo,
+    readonly layout: NodeLayout,
     ownerDocument?: any,
   ) {
     super(ownerDocument, 'view');
-    this.infoMap = infoMap;
-    this.layoutMap = layoutMap;
-  }
-
-  get info(): SketchNodeInfo | null {
-    return this.infoMap.get(this) ?? null;
-  }
-
-  get layout(): NodeLayout | null {
-    return this.layoutMap.get(this) ?? null;
   }
 
   getAttribute(name: string): string | null {
@@ -84,10 +71,12 @@ export class LanhuElementView extends HTMLElement {
   }
 
   getBoundingClientRect(): DOMRect {
-    // 无真实排版引擎：返回构建时解算的源数据包围盒；富文本段没有图层信息，返回空矩形
-    const info = this.infoMap.get(this);
-    if (!info) return new DOMRect();
-    return new DOMRect(info.left ?? 0, info.top ?? 0, info.width ?? 0, info.height ?? 0);
+    return new DOMRect(
+      this.info.left ?? 0,
+      this.info.top ?? 0,
+      this.info.width ?? 0,
+      this.info.height ?? 0,
+    );
   }
 }
 
@@ -97,34 +86,82 @@ export class LanhuElementText extends HTMLElement {
   }
 }
 
+type DesignHitElement = LanhuElementView | LanhuElementText;
+
+interface DesignHit {
+  element: DesignHitElement;
+  rect: DOMRect;
+}
+
+function containsPoint(rect: DOMRect, x: number, y: number): boolean {
+  return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+}
+
+function collectTextHitBoxes(
+  element: LanhuElementText,
+  x: number,
+  y: number,
+  rect: DOMRect,
+  hits: DesignHit[],
+): void {
+  const children = Array.from(element.children) as LanhuElementText[];
+  for (let index = children.length - 1; index >= 0; index -= 1) {
+    collectTextHitBoxes(children[index]!, x, y, rect, hits);
+  }
+  if (containsPoint(rect, x, y)) hits.push({ element, rect });
+}
+
+function collectHitBoxes(element: LanhuElementView, x: number, y: number, hits: DesignHit[]): void {
+  const rect = element.getBoundingClientRect();
+  const children = Array.from(element.children) as (LanhuElementView | LanhuElementText)[];
+  // 逆序遍历并先递归子节点，得到从最上层到最下层的绘制顺序
+  for (let index = children.length - 1; index >= 0; index -= 1) {
+    const child = children[index]!;
+    if (child instanceof LanhuElementView) collectHitBoxes(child, x, y, hits);
+    else collectTextHitBoxes(child, x, y, rect, hits);
+  }
+  if (containsPoint(rect, x, y)) hits.push({ element, rect });
+}
+
+/** 创建挂载在 document 上的命中查询；坐标是画板坐标系 */
+function createElementFromPoint(
+  root: LanhuElementView,
+): (x: number, y: number, level?: number) => DesignHitElement | null {
+  return (x, y, level = 1) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    const index = Math.trunc(level);
+    if (!Number.isFinite(level) || index < 1) return null;
+
+    const hits: DesignHit[] = [];
+    collectHitBoxes(root, x, y, hits);
+    return hits[index - 1]?.element ?? null;
+  };
+}
+
+/** 兼容旧调用方的类型名；所有图层节点现在都是 view */
+export type LanhuElement = LanhuElementView;
+
 /** 画板文档：除标准 Document 外，挂载画板与 token 样式表入口 */
 export type LanhuDocument = Document & {
-  /** 画板根元素；由 runScript 在沙箱中注入 */
-  artboardElement?: LanhuElementView;
+  /** 画板根元素；构建画板文档时挂载 */
+  artboardElement: LanhuElementView;
   /** token 样式表节点；cssVars 且存在 token 时挂载在 document 上 */
   styleElement?: HTMLStyleElement;
+  elementFromPoint(x: number, y: number, level?: number): DesignHitElement | null;
 };
 
 interface Engine {
   document: Document;
-  infoMap: WeakMap<object, SketchNodeInfo>;
-  layoutMap: WeakMap<object, NodeLayout>;
   cssVars: boolean;
 }
 
-/** 每个画板独立创建文档与元素类，避免跨画板共享 customElements registry */
+/** 每个画板独立创建文档，避免跨画板共享 registry 或状态 */
 function createEngine(cssVars: boolean): Engine {
-  const { document, customElements } = parseHTML(
-    '<!DOCTYPE html><html><head></head><body></body></html>',
-  );
+  const { document } = parseHTML('<!DOCTYPE html><html><head></head><body></body></html>');
   const engineDocument = document;
-  const infoMap = new WeakMap<object, SketchNodeInfo>();
-  const layoutMap = new WeakMap<object, NodeLayout>();
 
   return {
     document: engineDocument,
-    infoMap,
-    layoutMap,
     cssVars,
   };
 }
@@ -216,17 +253,7 @@ function buildElement(
   node: SketchLayerNode,
   origin: { left: number; top: number } | null,
 ): LanhuElementView {
-  const { document, infoMap, layoutMap } = engine;
-  // 所有层节点统一用 view；<text> 只表达文本内容
-  const el = new LanhuElementView(infoMap, layoutMap, document);
-  if (node.id !== undefined) el.setAttribute('lid', node.id);
-  /** slice 标记可用导出格式，切图下载按 lids 与 format 取图 */
-  const formats: string[] = [];
-  if (node.image?.imageUrl) formats.push('png');
-  if (node.image?.svgUrl) formats.push('svg');
-  if (formats.length > 0) el.setAttribute('slice', formats.join(' '));
-
-  infoMap.set(el, nodeInfo(node));
+  const { document } = engine;
   // 全局坐标 → 相对父级的偏移；根画板不参与偏移
   const layout: NodeLayout =
     origin === null
@@ -236,7 +263,15 @@ function buildElement(
           left: (node.left ?? 0) - origin.left,
           top: (node.top ?? 0) - origin.top,
         };
-  layoutMap.set(el, layout);
+  // 所有层节点统一用 view；<text> 只表达文本内容
+  const el = new LanhuElementView(nodeInfo(node), layout, document);
+  if (node.id !== undefined) el.setAttribute('lid', node.id);
+  /** slice 标记可用导出格式，切图下载按 lids 与 format 取图 */
+  const formats: string[] = [];
+  if (node.image?.imageUrl) formats.push('png');
+  if (node.image?.svgUrl) formats.push('svg');
+  if (formats.length > 0) el.setAttribute('slice', formats.join(' '));
+
   // 布局已解算，构建时直接把样式写进 style 属性
   applyStyle(el, convertNodeStyle(node, { layout, cssVars: engine.cssVars }).style);
   // 富文本按 run 拆成独立 text 节点：每段只带文本样式；父元素保留首段样式与布局
@@ -292,8 +327,12 @@ export function buildVirtualDOM(
   const cssVars = options.cssVars === true;
   const engine = createEngine(cssVars);
   const el = buildElement(engine, root, null);
+  const lanhuDocument: LanhuDocument = Object.assign(engine.document, {
+    artboardElement: el,
+    elementFromPoint: createElementFromPoint(el),
+  });
   if (cssVars) attachTokenStyle(engine.document, collectTokenVariables(root, tokenFormatters()));
   // @ts-expect-error 第三方类型缺陷
-  engine.document.body.appendChild(el);
+  lanhuDocument.body.appendChild(el);
   return el;
 }

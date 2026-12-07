@@ -1,15 +1,34 @@
 /**
  * console 输出 → Markdown：JSON 用代码块，标量用行内代码，console.table 转表格。
  */
-import type { ConsoleCall } from '../lanhu/render/runtime';
+export type ConsoleMethod = 'log' | 'info' | 'warn' | 'error' | 'debug' | 'table' | 'crop';
 
-export function formatConsole(calls: ConsoleCall[]): string {
-  return calls.map(formatCall).join('\n');
+export interface ConsoleCall {
+  method: ConsoleMethod;
+  args: unknown[];
 }
 
-function formatCall(call: ConsoleCall): string {
+export function formatConsole(calls: ConsoleCall[]): string {
+  return calls.map(formatConsoleCall).join('\n');
+}
+
+export function formatConsoleCall(call: ConsoleCall): string {
   if (call.method === 'table') return formatTable(call.args[0]);
+  if (call.method === 'crop') return formatCrop(call.args);
   return call.args.map(formatValue).join(' ');
+}
+
+function formatCrop(args: unknown[]): string {
+  const [x, y, width, height] = args;
+  if (
+    typeof x !== 'number' ||
+    typeof y !== 'number' ||
+    typeof width !== 'number' ||
+    typeof height !== 'number'
+  ) {
+    return `\`console.crop(${args.map(formatValue).join(', ')})\``;
+  }
+  return `\`console.crop(x=${x}, y=${y}, width=${width}, height=${height})\``;
 }
 
 function formatValue(value: unknown): string {

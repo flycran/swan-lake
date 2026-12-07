@@ -206,7 +206,9 @@ HTML 中的元素带 `lid` 属性（图层 ID），切图元素额外带 `slice`
 
 ## runDesignRuntime
 
-在画板虚拟 DOM 上执行 JS，返回所有 `console` 输出。
+在画板虚拟 DOM 上执行 JS，`console` 输出会随执行实时返回；`console.crop` 截取的图片会一并返回。
+
+虚拟 DOM 只读，运行时的修改不会保存。
 
 | 参数                | 类型          | 默认   | 说明                  |
 | ------------------- | ------------- | ------ | --------------------- |
@@ -218,24 +220,33 @@ HTML 中的元素带 `lid` 属性（图层 ID），切图元素额外带 `slice`
 运行时提供：
 
 - `document.artboardElement`（别名 `root`）：画板根元素。
-- `element.querySelector` / `querySelectorAll`：按标签或 `[lid="…"]` 查询。
-- `element.style`：标准 `CSSStyleDeclaration`，与最终渲染一致。
-- `element.layout`：`{ position, left, top }`，相对最近父级原点；富文本段不提供该字段。
-- `element.getBoundingClientRect()`：画板坐标系中的图层包围盒；富文本段不携带图层级包围盒。
-- `element.info`：图层原始数据兜底。
-- `console.log / info / warn / error / debug / table`：只有 console 输出会返回；`console.table` 会转成 Markdown 表格。
+- `document.styleElement`：`css_vars=true` 且存在 token 时的 `<style>` 节点。
+- `document.elementFromPoint(x, y, level = 1)`：按画板坐标返回从上层到下层的第 N 个命中元素，`level=1` 为最上层。`level` 表示命中顺序，不是 DOM 深度；只有元素自身矩形包含坐标时才参与，祖先不会因包含后代而自动补位。文本内容元素按外层文本图层的内容框参与命中；非法坐标或越界返回 `null`。
+- `element.querySelector` / `querySelectorAll`：按标签（`view`、`text`）或 `[lid="…"]` 查询；定位图层时优先用 `[lid]`。
+- `element.style`：标准 `CSSStyleDeclaration`，构建时已写入完整内联样式。
+- `element.info` / `element.layout`：仅图层 `view` 提供；`element.layout` 为 `{ position, left, top }`，相对最近父级原点。`text` 是文本内容元素，不带图层级数据。
+- `element.getBoundingClientRect()`：返回图层在画板坐标系中的包围盒，结果实现 `toJSON()`；需要文本图层几何时取外层 `view`。
+- `console.log / info / warn / error / debug / table`：输出实时返回；对象与数组输出 JSON 代码块，标量输出行内代码，`console.table` 转为 Markdown 表格。
+- `console.crop(element)`：异步截取指定元素为 PNG，并一并返回图片与该元素的 `lid`、绝对坐标、大小；建议在 `async` 函数中 `await`，传入元素需有有效尺寸。
+
+语法错误、运行异常或超时会以提示形式返回，已产生的输出仍会保留。
 
 示例：
 
 ```js
 const el = document.artboardElement.querySelector('[lid="图层id"]');
 console.log(el.style.width, el.style.height, el.style.font);
+
 console.table(
   [...document.artboardElement.querySelectorAll('text')].map((e) => ({
     text: e.textContent,
     size: e.style.fontSize,
   })),
 );
+
+(async () => {
+  await console.crop(el);
+})();
 ```
 
 ## downloadDesignImage

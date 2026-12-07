@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { formatConsole } from './formatConsole';
 
 describe('formatConsole', () => {
+  it('console.crop 输出调用参数', () => {
+    expect(formatConsole([{ method: 'crop', args: [10, 20, 30, 40] }])).toContain(
+      'console.crop(x=10, y=20, width=30, height=40)',
+    );
+  });
+
   it('JSON 用代码块，标量用行内代码', () => {
     const out = formatConsole([{ method: 'log', args: [{ a: 1 }, 'x', 2] }]);
 

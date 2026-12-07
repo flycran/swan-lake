@@ -110,7 +110,7 @@ describe('getDesignVdomTool', () => {
 
     expect(text).toContain('```html\n<view');
     expect(text).toMatch(
-      /<view[^>]*>\n {2}<view[^>]*><\/view>\n {2}<text[^>]*>红蓝<\/text>\n<\/view>/,
+      /<view[^>]*>\n {2}<view[^>]*><\/view>\n {2}<view[^>]*><text[^>]*>红蓝<\/text><\/view>/,
     );
   });
 

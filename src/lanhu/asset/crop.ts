@@ -29,6 +29,37 @@ export interface PixelRect {
   height: number;
 }
 
+/** 按画板相对坐标截取任意矩形；lid 仅用于结果标识 */
+export async function cropDesignRect(
+  background: CropSource,
+  root: Pick<SketchLayerNode, 'left' | 'top' | 'width' | 'height'>,
+  rect: { x: number; y: number; width: number; height: number },
+  lid: string,
+): Promise<CroppedImage> {
+  const base = sharp(background);
+  const metadata = await base.metadata();
+  if (!metadata.width || !metadata.height) throw new Error('底图尺寸未知');
+
+  const pixelRect = designRectToPixelRect(
+    root,
+    { width: metadata.width as number, height: metadata.height as number },
+    {
+      x: rect.x - (root.left ?? 0),
+      y: rect.y - (root.top ?? 0),
+      width: rect.width,
+      height: rect.height,
+    },
+  );
+  const data = await base.clone().extract(pixelRect).png().toBuffer();
+  return {
+    lid,
+    data,
+    mimeType: 'image/png',
+    width: pixelRect.width,
+    height: pixelRect.height,
+  };
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }

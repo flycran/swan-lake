@@ -2,9 +2,9 @@
  * 虚拟 DOM → 可读 HTML。
  *
  * 逐节点序列化，块级元素之间按 2 空格缩进换行。为避免格式化改变文本内容：
- * `text` 元素、保留空白的原始文本元素（style/script/pre/textarea）以及含直接
- * 文本的元素整体内联输出，不在内部插入空白文本节点；属性与文本沿用元素自身
- * 的序列化结果，不做改写。
+ * `text` 元素、包含 `text` 子元素的容器、保留空白的原始文本元素
+ * （style/script/pre/textarea）以及含直接文本的元素整体内联输出，
+ * 不在内部插入空白文本节点；属性与文本沿用元素自身的序列化结果，不做改写。
  *
  * 输出的空白文本节点只出现在块级元素之间（画板内子层均为绝对定位），不影响
  * 布局与文本内容。
@@ -35,9 +35,22 @@ function hasDirectText(el: Element): boolean {
   return false;
 }
 
+/** 富文本段之间的空白会影响内联文本排版，因此 text 子元素容器也整体内联 */
+function hasTextElementChild(el: Element): boolean {
+  return Array.from(el.childNodes).some((node) => {
+    if (node.nodeType !== ELEMENT_NODE) return false;
+    return (node as Element).localName === 'text';
+  });
+}
+
 /** 是否必须保持内部原样输出 */
 function isInline(el: Element): boolean {
-  return RAW_TEXT_TAGS.has(el.localName) || el.localName === 'text' || hasDirectText(el);
+  return (
+    RAW_TEXT_TAGS.has(el.localName) ||
+    el.localName === 'text' ||
+    hasDirectText(el) ||
+    hasTextElementChild(el)
+  );
 }
 
 function hasElementChild(el: Element): boolean {

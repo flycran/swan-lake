@@ -96,7 +96,7 @@ describe('formatHtml', () => {
     expect(formatted).toContain('\n  <view');
     expect(formatted).toContain('\n    <view');
     expect(formatted).toMatch(/^<view[^>]*>\n {2}<view/);
-    expect(formatted).toMatch(/\n {2}<view[\s\S]*\n {4}<text/);
+    expect(formatted).toMatch(/\n {2}<view[^>]*><text[^>]*>/);
   });
 
   it('text 元素整体内联，富文本段之间不插入空白', () => {

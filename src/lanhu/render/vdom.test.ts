@@ -4,10 +4,26 @@ import { convertDesignSource } from '../design/convert';
 import type { SketchColor, SketchTextStyle } from '../design/model';
 import { buildLayerTree, flattenLayerTree, type SketchLayerNode } from '../design/tree';
 import { convertNodeStyle } from './style';
-import { buildVirtualDOM, type LanhuElementView } from './vdom';
+import type { LanhuDocument } from './vdom';
+import { buildVirtualDOM, LanhuElementText, LanhuElementView } from './vdom';
 
 /** mock 管线：figma 源 → 归一化 → 层树 */
 const sourceTree = buildLayerTree(convertDesignSource(figmaJson, 'd2c-figma'));
+
+/** 命中结果可能是文本内容元素；只有图层 view 才携带 info */
+function hitLayerId(element: LanhuElementView | LanhuElementText | null): string | undefined {
+  return element instanceof LanhuElementView ? element.info?.id : undefined;
+}
+
+function elementFromPoint(
+  root: LanhuElementView,
+  x: number,
+  y: number,
+  level?: number,
+): LanhuElementView | LanhuElementText | null {
+  const document = root.ownerDocument as LanhuDocument;
+  return document.elementFromPoint(x, y, level);
+}
 
 describe('虚拟 DOM 层', () => {
   const root = buildVirtualDOM(sourceTree);
@@ -48,9 +64,11 @@ describe('虚拟 DOM 层', () => {
     const sibling = children[1]!;
     expect(sibling.getAttribute('STYLE')).toBe(sibling.getAttribute('style'));
     expect(sibling.getAttribute('style')).not.toBeNull();
-    expect(() => {
-      (sibling as unknown as { style: string }).style = 'color: blue';
-    }).toThrow(TypeError);
+    const styleDescriptor = Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(sibling),
+      'style',
+    );
+    expect(styleDescriptor?.set).toBeUndefined();
   });
 
   it('富文本拆段：每段生成独立 text 并应用自身文本样式，父节点保留首段样式与整段文本', () => {
@@ -376,7 +394,7 @@ describe('虚拟 DOM 层', () => {
     if (!target) throw new Error('fixture 中缺少有尺寸的图层');
     const el = [
       root,
-      ...(Array.from(root.querySelectorAll('view,text')) as unknown as LanhuElementView[]),
+      ...(Array.from(root.querySelectorAll('view,text')) as LanhuElementView[]),
     ].find((item) => item.info?.id === target.id);
     if (!el) throw new Error('层树节点未映射到虚拟元素');
     expect(el.getBoundingClientRect().toJSON()).toEqual({
@@ -429,6 +447,138 @@ describe('虚拟 DOM 层', () => {
     const segment = Array.from(buildVirtualDOM(rich).children)[0] as LanhuElementView;
     expect(segment.info).toBeUndefined();
     expect(segment.layout).toBeUndefined();
+  });
+
+  it('elementFromPoint 按画板坐标命中第 N 层元素', () => {
+    const tree: SketchLayerNode = {
+      id: 'hit-root',
+      parentID: null,
+      type: 'frame',
+      left: 0,
+      top: 0,
+      width: 120,
+      height: 120,
+      level: 0,
+      children: [
+        {
+          id: 'behind',
+          parentID: 'hit-root',
+          type: 'shape',
+          left: 0,
+          top: 0,
+          width: 50,
+          height: 50,
+          level: 1,
+          children: [],
+        },
+        {
+          id: 'group',
+          parentID: 'hit-root',
+          type: 'frame',
+          left: 20,
+          top: 20,
+          width: 25,
+          height: 25,
+          level: 1,
+          children: [
+            {
+              id: 'target',
+              parentID: 'group',
+              type: 'shape',
+              left: 25,
+              top: 25,
+              width: 10,
+              height: 10,
+              level: 2,
+              children: [],
+            },
+            {
+              id: 'overflow',
+              parentID: 'group',
+              type: 'shape',
+              left: 45,
+              top: 45,
+              width: 20,
+              height: 20,
+              level: 2,
+              children: [],
+            },
+          ],
+        },
+        {
+          id: 'overlay',
+          parentID: 'hit-root',
+          type: 'shape',
+          left: 25,
+          top: 25,
+          width: 4,
+          height: 4,
+          level: 1,
+          children: [],
+        },
+      ],
+    };
+    const root = buildVirtualDOM(tree);
+
+    expect(hitLayerId(elementFromPoint(root, 10, 10))).toBe('behind');
+    expect(hitLayerId(elementFromPoint(root, 10, 10, 2))).toBe('hit-root');
+    expect(elementFromPoint(root, 10, 10, 3)).toBeNull();
+
+    expect(hitLayerId(elementFromPoint(root, 32, 32))).toBe('target');
+    expect(hitLayerId(elementFromPoint(root, 32, 32, 2))).toBe('group');
+    expect(hitLayerId(elementFromPoint(root, 32, 32, 3))).toBe('behind');
+
+    expect(hitLayerId(elementFromPoint(root, 26, 26))).toBe('overlay');
+    expect(hitLayerId(elementFromPoint(root, 26, 26, 2))).toBe('target');
+
+    // 命中越界子元素时，父级矩形不包含该点，因此不能因祖先关系被返回
+    expect(hitLayerId(elementFromPoint(root, 50, 50))).toBe('overflow');
+    expect(hitLayerId(elementFromPoint(root, 50, 50, 2))).toBe('behind');
+    expect(hitLayerId(elementFromPoint(root, 50, 50, 3))).toBe('hit-root');
+
+    expect(elementFromPoint(root, Number.NaN, 0)).toBeNull();
+    expect(elementFromPoint(root, 0, 0, 0)).toBeNull();
+    expect(elementFromPoint(root, 200, 200)).toBeNull();
+  });
+
+  it('elementFromPoint 会将文本内容作为独立命中元素', () => {
+    const tree: SketchLayerNode = {
+      id: 'text-hit-root',
+      parentID: null,
+      type: 'frame',
+      left: 0,
+      top: 0,
+      width: 80,
+      height: 80,
+      level: 0,
+      children: [
+        {
+          id: 'text-layer',
+          parentID: 'text-hit-root',
+          type: 'text',
+          left: 20,
+          top: 20,
+          width: 40,
+          height: 20,
+          level: 1,
+          children: [],
+          font: {
+            content: '标题',
+            color: { r: 0, g: 0, b: 0, a: 1, value: '#000000' },
+            styles: [],
+            size: 12,
+            spacing: 0,
+            spacingPercent: null,
+            transform: 0,
+          },
+        },
+      ],
+    };
+    const root = buildVirtualDOM(tree);
+
+    expect(elementFromPoint(root, 30, 30)).toBeInstanceOf(LanhuElementText);
+    expect(hitLayerId(elementFromPoint(root, 30, 30, 2))).toBe('text-layer');
+    expect(hitLayerId(elementFromPoint(root, 30, 30, 3))).toBe('text-hit-root');
   });
 
   it('构建结果直接输出完整 HTML（含构建时的内联样式）', () => {

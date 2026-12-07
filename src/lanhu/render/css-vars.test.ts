@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toolWrap } from '../../tool-result';
 import type { SketchColor } from '../design/model';
 import type { SketchLayerNode } from '../design/tree';
 import { runScript } from './runtime';
@@ -123,7 +124,7 @@ describe('CSS 变量模式', () => {
     expect(root.ownerDocument.querySelectorAll('style')).toHaveLength(1);
     expect(root.ownerDocument.querySelector('style')?.textContent).toContain('--size-w: 100px;');
 
-    const child = root.querySelector('[lid="child"]') as unknown as LanhuElement;
+    const child = root.querySelector('[lid="child"]') as LanhuElement;
     if (!child) throw new Error('child 未映射到虚拟元素');
     const style = child.getAttribute('style') ?? '';
     expect(style).toContain('width: var(--size-w);');
@@ -140,7 +141,7 @@ describe('CSS 变量模式', () => {
     // 变量声明已移到全局样式表，元素内不再重复
     expect(style).not.toMatch(/--[\w-]+:/);
 
-    const nested = root.querySelector('[lid="nested"]') as unknown as LanhuElement;
+    const nested = root.querySelector('[lid="nested"]') as LanhuElement;
     expect(nested?.getAttribute('style')).toContain('width: var(--nested-w);');
   });
 
@@ -194,20 +195,28 @@ describe('CSS 变量模式', () => {
     expect(doc.styleElement?.textContent).toContain('--size-w: 100px;');
   });
 
-  it('运行时可从 document.styleElement 读取 token 样式', () => {
+  it('运行时可从 document.styleElement 读取 token 样式', async () => {
     const root = buildVirtualDOM(tree, { cssVars: true });
-    const { calls, error } = runScript(
-      root,
-      `
-      const style = document.styleElement;
-      const token = style?.sheet?.cssRules[0].style.getPropertyValue('--size-w');
-      console.log(style?.textContent ?? null, token, String(root.children[0].style.width));
-      `,
-    );
-    expect(error).toBeUndefined();
-    expect(String(calls[0]?.args[0])).toContain('--size-w: 100px;');
-    expect(calls[0]?.args[1]).toBe('100px');
-    expect(calls[0]?.args[2]).toBe('var(--size-w)');
+    const wrapped = toolWrap(async () => {
+      await runScript(
+        root,
+        `
+        const style = document.styleElement;
+        const token = style?.sheet?.cssRules[0].style.getPropertyValue('--size-w');
+        console.log(style?.textContent ?? null, token, String(root.children[0].style.width));
+        `,
+      );
+    });
+    const result = (await wrapped(undefined, undefined)) as {
+      content: Array<{ type: string; text?: string }>;
+    };
+    const text = result.content
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text ?? '')
+      .join('\n');
+    expect(text).toContain('--size-w: 100px;');
+    expect(text).toContain('100px');
+    expect(text).toContain('var(--size-w)');
   });
 
   it('默认模式保持原有内联 token 声明', () => {
