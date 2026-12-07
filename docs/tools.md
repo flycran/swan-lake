@@ -221,15 +221,28 @@ HTML 中的元素带 `lid` 属性（图层 ID），切图元素额外带 `slice`
 
 - `document.artboardElement`（别名 `root`）：画板根元素。
 - `document.styleElement`：`css_vars=true` 且存在 token 时的 `<style>` 节点。
-- `document.elementFromPoint(x, y, level = 1)`：按画板坐标返回从上层到下层的第 N 个命中元素，`level=1` 为最上层。`level` 表示命中顺序，不是 DOM 深度；只有元素自身矩形包含坐标时才参与，祖先不会因包含后代而自动补位。文本内容元素按外层文本图层的内容框参与命中；非法坐标或越界返回 `null`。
+- `document.elementFromPoint(x, y, level = 1)`：按画板坐标返回从上层到下层的第 N 个图层 `view`，`level=1` 为最上层。`level` 表示命中顺序，不是 DOM 深度。只有图层 `view` 参与命中，且要求自身矩形包含坐标；四条边都算命中（`left` / `top` / `right` / `bottom` 边界上的点也会命中），相邻元素共享边缘时可能同时命中，最终按 `level` 顺序返回。`text` 不参与命中，详见下方。祖先不会因后代命中而自动补位。非法坐标或越界返回 `null`。
 - `element.querySelector` / `querySelectorAll`：按标签（`view`、`text`）或 `[lid="…"]` 查询；定位图层时优先用 `[lid]`。
 - `element.style`：标准 `CSSStyleDeclaration`，构建时已写入完整内联样式。
 - `element.info` / `element.layout`：仅图层 `view` 提供；`element.layout` 为 `{ position, left, top }`，相对最近父级原点。`text` 是文本内容元素，不带图层级数据。
 - `element.getBoundingClientRect()`：返回图层在画板坐标系中的包围盒，结果实现 `toJSON()`；需要文本图层几何时取外层 `view`。
 - `console.log / info / warn / error / debug / table`：输出实时返回；对象与数组输出 JSON 代码块，标量输出行内代码，`console.table` 转为 Markdown 表格。
-- `console.crop(element)`：异步截取指定元素为 PNG，并一并返回图片与该元素的 `lid`、绝对坐标、大小；建议在 `async` 函数中 `await`，传入元素需有有效尺寸。
+- `console.crop(element)`：异步截取指定元素为 PNG，必须使用 `await`；截取的图片会一并返回，传入元素需有有效尺寸。
 
-语法错误、运行异常或超时会以提示形式返回，已产生的输出仍会保留。
+### 图层 view 与文本 text
+
+文本图层在虚拟 DOM 中是一个 `view` 包含一个或多个 `text`：
+
+```html
+<view lid="图层id">
+  <text>第一段</text>
+  <text>第二段</text>
+</view>
+```
+
+- `view` 是图层节点，带 `lid`、位置和尺寸，可读取 `element.info` / `element.layout`，也用于命中查询和截图。
+- `text` 是文本内容节点，只承载文字和文本样式，没有 `lid`、位置和尺寸，不参与命中。富文本的多个 `text` 都属于同一个外层 `view`。
+- 定位文本图层时用外层 `view` 或 `[lid]`；读取文字时用 `text.textContent`。
 
 示例：
 

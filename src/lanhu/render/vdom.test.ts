@@ -5,14 +5,14 @@ import type { SketchColor, SketchTextStyle } from '../design/model';
 import { buildLayerTree, flattenLayerTree, type SketchLayerNode } from '../design/tree';
 import { convertNodeStyle } from './style';
 import type { LanhuDocument } from './vdom';
-import { buildVirtualDOM, LanhuElementText, LanhuElementView } from './vdom';
+import { buildVirtualDOM, LanhuElementView } from './vdom';
 
 /** mock 管线：figma 源 → 归一化 → 层树 */
 const sourceTree = buildLayerTree(convertDesignSource(figmaJson, 'd2c-figma'));
 
-/** 命中结果可能是文本内容元素；只有图层 view 才携带 info */
-function hitLayerId(element: LanhuElementView | LanhuElementText | null): string | undefined {
-  return element instanceof LanhuElementView ? element.info?.id : undefined;
+/** 命中结果只会是带图层信息的 view */
+function hitLayerId(element: LanhuElementView | null): string | undefined {
+  return element?.info?.id;
 }
 
 function elementFromPoint(
@@ -20,7 +20,7 @@ function elementFromPoint(
   x: number,
   y: number,
   level?: number,
-): LanhuElementView | LanhuElementText | null {
+): LanhuElementView | null {
   const document = root.ownerDocument as LanhuDocument;
   return document.elementFromPoint(x, y, level);
 }
@@ -541,7 +541,7 @@ describe('虚拟 DOM 层', () => {
     expect(elementFromPoint(root, 200, 200)).toBeNull();
   });
 
-  it('elementFromPoint 会将文本内容作为独立命中元素', () => {
+  it('elementFromPoint 不命中文本内容，返回外层文本图层', () => {
     const tree: SketchLayerNode = {
       id: 'text-hit-root',
       parentID: null,
@@ -576,9 +576,10 @@ describe('虚拟 DOM 层', () => {
     };
     const root = buildVirtualDOM(tree);
 
-    expect(elementFromPoint(root, 30, 30)).toBeInstanceOf(LanhuElementText);
-    expect(hitLayerId(elementFromPoint(root, 30, 30, 2))).toBe('text-layer');
-    expect(hitLayerId(elementFromPoint(root, 30, 30, 3))).toBe('text-hit-root');
+    expect(elementFromPoint(root, 30, 30)).toBeInstanceOf(LanhuElementView);
+    expect(hitLayerId(elementFromPoint(root, 30, 30))).toBe('text-layer');
+    expect(hitLayerId(elementFromPoint(root, 30, 30, 2))).toBe('text-hit-root');
+    expect(elementFromPoint(root, 30, 30, 3)).toBeNull();
   });
 
   it('构建结果直接输出完整 HTML（含构建时的内联样式）', () => {

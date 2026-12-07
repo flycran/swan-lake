@@ -86,29 +86,13 @@ export class LanhuElementText extends HTMLElement {
   }
 }
 
-type DesignHitElement = LanhuElementView | LanhuElementText;
-
 interface DesignHit {
-  element: DesignHitElement;
+  element: LanhuElementView;
   rect: DOMRect;
 }
 
 function containsPoint(rect: DOMRect, x: number, y: number): boolean {
   return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
-}
-
-function collectTextHitBoxes(
-  element: LanhuElementText,
-  x: number,
-  y: number,
-  rect: DOMRect,
-  hits: DesignHit[],
-): void {
-  const children = Array.from(element.children) as LanhuElementText[];
-  for (let index = children.length - 1; index >= 0; index -= 1) {
-    collectTextHitBoxes(children[index]!, x, y, rect, hits);
-  }
-  if (containsPoint(rect, x, y)) hits.push({ element, rect });
 }
 
 function collectHitBoxes(element: LanhuElementView, x: number, y: number, hits: DesignHit[]): void {
@@ -117,8 +101,8 @@ function collectHitBoxes(element: LanhuElementView, x: number, y: number, hits: 
   // 逆序遍历并先递归子节点，得到从最上层到最下层的绘制顺序
   for (let index = children.length - 1; index >= 0; index -= 1) {
     const child = children[index]!;
+    // text 只是文本内容，没有几何信息，不参与命中
     if (child instanceof LanhuElementView) collectHitBoxes(child, x, y, hits);
-    else collectTextHitBoxes(child, x, y, rect, hits);
   }
   if (containsPoint(rect, x, y)) hits.push({ element, rect });
 }
@@ -126,7 +110,7 @@ function collectHitBoxes(element: LanhuElementView, x: number, y: number, hits: 
 /** 创建挂载在 document 上的命中查询；坐标是画板坐标系 */
 function createElementFromPoint(
   root: LanhuElementView,
-): (x: number, y: number, level?: number) => DesignHitElement | null {
+): (x: number, y: number, level?: number) => LanhuElementView | null {
   return (x, y, level = 1) => {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
     const index = Math.trunc(level);
@@ -147,7 +131,7 @@ export type LanhuDocument = Document & {
   artboardElement: LanhuElementView;
   /** token 样式表节点；cssVars 且存在 token 时挂载在 document 上 */
   styleElement?: HTMLStyleElement;
-  elementFromPoint(x: number, y: number, level?: number): DesignHitElement | null;
+  elementFromPoint(x: number, y: number, level?: number): LanhuElementView | null;
 };
 
 interface Engine {

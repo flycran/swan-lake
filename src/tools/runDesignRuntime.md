@@ -9,11 +9,26 @@
 - `document.artboardElement.querySelector('view')` / `querySelectorAll('text')`：按标签查询
 - `document.artboardElement.querySelector('[lid="图层id"]')`：按图层 id 查询
 - `document.artboardElement.children`：子元素集合
-- `document.elementFromPoint(x, y, level = 1)`：按画板坐标命中元素
+- `document.elementFromPoint(x, y, level = 1)`：按画板坐标命中图层元素
 
 按图层定位时优先用 `[lid]` 选择器。
 
 切图元素额外带 `slice` 属性，值为可用格式（如 `png svg`）。
+
+## view 与 text
+
+文本图层在虚拟 DOM 中是一个 `view` 包含一个或多个 `text`：
+
+```html
+<view lid="图层id">
+  <text>第一段</text>
+  <text>第二段</text>
+</view>
+```
+
+- `view` 是图层节点，带 `lid`、位置和尺寸，支持 `info`、`layout`、命中查询和截图。
+- `text` 是文本内容节点，只承载文字和文本样式，没有 `lid`、位置和尺寸，不参与命中。富文本的多个 `text` 都属于同一个外层 `view`。
+- 定位文本图层用外层 `view` 或 `[lid]`；读取文字用 `text.textContent`。
 
 ## CSS 变量
 
@@ -41,9 +56,10 @@
 
 ### document.elementFromPoint
 
-`elementFromPoint(x, y, level = 1)` 返回画板坐标命中的第 N 层元素。`level` 是命中栈
-序号，不是 DOM 深度。只有元素自身矩形包含坐标才参与；父级不会因祖先关系被补位。
-文本内容元素按外层文本图层的内容框参与命中。非法坐标或超出命中数返回 `null`。
+`elementFromPoint(x, y, level = 1)` 返回画板坐标命中的第 N 个图层 `view`。`level` 是命中
+顺序，不是 DOM 深度。只有图层 `view` 自身矩形包含坐标才参与；`text` 只是文本内容，
+没有几何信息，不参与命中（见上）。父级不会因祖先关系被补位。非法坐标或超出命中数
+返回 `null`。
 
 ### console
 

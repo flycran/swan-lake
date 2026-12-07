@@ -20,7 +20,6 @@ export async function runScript(
   imageUrl?: string,
 ): Promise<void> {
   const rootInfo = root.info;
-  const pendingCrops: Promise<void>[] = [];
   let basePromise: Promise<DownloadedAsset> | null = null;
 
   const getBase = async (): Promise<DownloadedAsset> => {
@@ -36,18 +35,13 @@ export async function runScript(
       return;
     }
 
-    const x = info.left ?? 0;
-    const y = info.top ?? 0;
     try {
       const base = await getBase();
       const cropped = await cropDesignRect(
         Buffer.from(base.data),
         rootInfo!,
-        { x, y, width: info.width, height: info.height },
+        { x: info.left ?? 0, y: info.top ?? 0, width: info.width, height: info.height },
         info.id ?? 'console-crop',
-      );
-      ToolResult.text(
-        `\`console.crop(lid=${info.id ?? '(无 id)'}, 绝对坐标=(${x}, ${y}), 大小=${info.width}x${info.height})\``,
       );
       ToolResult.image({
         type: 'image' as const,
@@ -77,25 +71,16 @@ export async function runScript(
       error: emit('error'),
       debug: emit('debug'),
       table: emit('table'),
-      crop: (element: LanhuElementView) => {
-        const task = crop(element);
-        pendingCrops.push(task);
-        return task;
+      crop: async (element: LanhuElementView) => {
+        await crop(element);
       },
     },
   };
 
   const context = vm.createContext(sandbox);
-  try {
-    // 严格模式：隐式全局与对冻结模型的写入都会抛错，而不是静默失败
-    vm.runInContext(`'use strict';\n${code}`, context, {
-      timeout: 2 * 60 * 1000,
-      filename: 'lanhu-runtime.js',
-    });
-  } catch (error) {
-    const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-    ToolResult.notice(`执行错误：${reason}`);
-  }
-  // 等所有截图完成；用户即使没写 await，也能拿到图片
-  await Promise.all(pendingCrops);
+  // 严格模式：隐式全局与对冻结模型的写入都会抛错，而不是静默失败
+  vm.runInContext(`'use strict';\n${code}`, context, {
+    timeout: 2 * 60 * 1000,
+    filename: 'lanhu-runtime.js',
+  });
 }
