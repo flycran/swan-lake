@@ -82,10 +82,18 @@ export interface SketchShadow {
 
 export interface SketchBlur {
   radius?: number;
-  /** 高斯模糊 / 背景模糊 */
+  /** d2c 数组形态：高斯模糊 / 背景模糊 */
   type?: string;
+  /** Sketch 直通对象形态的模糊类型：3 表示背景模糊，走 backdrop-filter */
+  blurType?: number;
   swatchName?: string;
 }
+
+/**
+ * 内部模型的 blur 有两种合法形态：d2c 转换器输出数组，Sketch 插件直通的文档为单对象。
+ * 与官方 getBlurInfo 的 `e instanceof Array` 分流一致。
+ */
+export type SketchBlurValue = SketchBlur | SketchBlur[];
 
 /** 富文本 run */
 export interface SketchTextStyle {
@@ -191,7 +199,7 @@ export interface SketchNodeInfo {
   fills?: SketchFill[];
   borders?: SketchBorder[];
   shadow?: SketchShadow[];
-  blur?: SketchBlur[];
+  blur?: SketchBlurValue;
   font?: SketchFont;
   /** 矢量几何（蓝湖标注不消费该字段，预览需要它以 svg 形状还原） */
   paths?: SketchPath[];
