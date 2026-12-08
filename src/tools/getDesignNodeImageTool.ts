@@ -33,7 +33,7 @@ export function getDesignNodeImageTool(server: McpServer) {
       const { version, tree } = await loadDesignTree(project_id, target.imageId);
       if (!version.url) throw new Error('画板缺少原图 URL');
 
-      const base = await downloadDesignImage(version.url, undefined, {
+      const base = await downloadDesignImage(version.url, {
         designWidth: tree.width,
       });
       const { images, failures } = await cropLayersBatch(Buffer.from(base.data), tree, lids, scale);

@@ -49,9 +49,12 @@ export function downloadDesignSliceTool(server: McpServer) {
               if (!node.image) throw new Error('图层不是切图');
               return {
                 lid,
-                asset: await downloadDesignSlice(node.image, format, scale, {
-                  designWidth: node.width,
-                }),
+                asset: await downloadDesignSlice(
+                  node.image,
+                  format,
+                  { designWidth: node.width },
+                  scale,
+                ),
               };
             } catch (error) {
               return { lid, reason: errorMessage(error) };

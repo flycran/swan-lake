@@ -12,7 +12,6 @@ import { formatConsoleCall } from '../../utils/formatConsole';
 import { cropDesignRect } from '../asset/crop';
 import type { DownloadedAsset, SourceScaleHint } from '../asset/download';
 import { downloadDesignImage } from '../asset/download';
-import { DEFAULT_SCALE } from '../asset/resample';
 import { type LanhuDocument, type LanhuElement, LanhuElementView } from './vdom';
 
 export async function runScript(
@@ -26,7 +25,7 @@ export async function runScript(
 
   const getBase = async (): Promise<DownloadedAsset> => {
     if (!imageUrl) throw new Error('设计画板版本缺少底图 URL');
-    basePromise ??= downloadDesignImage(imageUrl, DEFAULT_SCALE, sourceScaleHint);
+    basePromise ??= downloadDesignImage(imageUrl, sourceScaleHint);
     return basePromise;
   };
 

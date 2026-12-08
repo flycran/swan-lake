@@ -6,7 +6,13 @@
  */
 import { client } from '../../api/client.gen';
 import type { SketchImage } from '../design/model';
-import { DEFAULT_SCALE, isResampleFormat, readImageMetadata, resampleRaster } from './resample';
+import {
+  DEFAULT_SCALE,
+  type ImageMetadata,
+  isResampleFormat,
+  readImageMetadata,
+  resampleRaster,
+} from './resample';
 
 export type AssetFormat = 'png' | 'svg';
 
@@ -50,7 +56,7 @@ export function resolveSourceScale(params: {
   return pixelWidth / designWidth;
 }
 
-/** 下载资产；format 由资源选择结果决定 */
+/** 下载资产字节 */
 export async function downloadAsset(url: string): Promise<ArrayBuffer> {
   const parsed = new URL(url);
   const res = await client.get<ArrayBuffer, unknown, false>({
@@ -69,7 +75,7 @@ export async function downloadAsset(url: string): Promise<ArrayBuffer> {
 /** 切图资源选格式；只取请求的格式，不存在时返回 null */
 export function pickSliceAsset(
   image: SketchImage | undefined,
-  format: AssetFormat = 'png',
+  format: AssetFormat,
 ): AssetRef | null {
   if (format === 'svg') return image?.svgUrl ? { url: image.svgUrl, format: 'svg' } : null;
   return image?.imageUrl ? { url: image.imageUrl, format: 'png' } : null;
@@ -84,8 +90,8 @@ export function pickArtboardAsset(rawUrl: string): AssetRef {
 export async function downloadDesignSlice(
   image: SketchImage | undefined,
   format: AssetFormat = 'png',
-  scale: number = DEFAULT_SCALE,
   hint: SourceScaleHint = {},
+  scale: number = DEFAULT_SCALE,
 ): Promise<DownloadedAsset> {
   const ref = pickSliceAsset(image, format);
   if (!ref) throw new Error(`切图缺少 ${format === 'svg' ? 'SVG' : 'PNG'} 资源`);
@@ -95,8 +101,8 @@ export async function downloadDesignSlice(
 /** 下载设计图（整张画板原图） */
 export async function downloadDesignImage(
   url: string,
-  scale: number = DEFAULT_SCALE,
   hint: SourceScaleHint = {},
+  scale: number = DEFAULT_SCALE,
 ): Promise<DownloadedAsset> {
   const ref = pickArtboardAsset(url);
   return maybeResample(await downloadAsset(ref.url), ref, scale, hint);
@@ -113,7 +119,7 @@ async function maybeResample(
   if (ref.format === 'svg') return { ...ref, data, mimeType: 'image/svg+xml' };
 
   const buffer = Buffer.from(data);
-  let meta: Awaited<ReturnType<typeof readImageMetadata>>;
+  let meta: ImageMetadata;
   try {
     meta = await readImageMetadata(buffer);
   } catch (error) {

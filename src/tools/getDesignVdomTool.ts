@@ -40,7 +40,7 @@ export function getDesignVdomTool(server: McpServer) {
       if (include_image && version.url)
         ToolResult.image(
           imageContent(
-            await downloadDesignImage(version.url, undefined, {
+            await downloadDesignImage(version.url, {
               designWidth: tree.width,
             }),
           ),

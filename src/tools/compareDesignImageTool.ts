@@ -264,7 +264,7 @@ async function handle(params: compareDesignImageParams): Promise<void> {
   const rootHeight = tree.height ?? 0;
   if (rootWidth <= 0 || rootHeight <= 0) throw new Error('设计图缺少有效尺寸');
 
-  const designAsset = await downloadDesignImage(version.url, undefined, {
+  const designAsset = await downloadDesignImage(version.url, {
     designWidth: tree.width,
   });
   const design = await normalizeImage(Buffer.from(designAsset.data));

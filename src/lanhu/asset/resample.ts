@@ -4,8 +4,8 @@ import sharp from 'sharp';
 export const DEFAULT_SCALE = 2;
 
 /** 可重采样的位图格式 */
-export const RESAMPLE_FORMATS = ['png', 'jpeg', 'webp'] as const;
-export type ResampleFormat = (typeof RESAMPLE_FORMATS)[number];
+const RESAMPLE_FORMATS = ['png', 'jpeg', 'webp'] as const;
+type ResampleFormat = (typeof RESAMPLE_FORMATS)[number];
 
 export interface ImageMetadata {
   format: string;

@@ -96,7 +96,7 @@ describe('getDesignNodeImageTool', () => {
     });
 
     expect(result.content).toEqual([imageBlock([1, 2, 3])]);
-    expect(mockedDownload).toHaveBeenCalledWith('https://example.com/board.png', undefined, {
+    expect(mockedDownload).toHaveBeenCalledWith('https://example.com/board.png', {
       designWidth: 100,
     });
     expect(mockedCrop).toHaveBeenCalledWith(expect.any(Buffer), tree, [nodeId], 2);

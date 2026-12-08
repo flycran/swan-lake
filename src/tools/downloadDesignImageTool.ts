@@ -30,9 +30,7 @@ export function downloadDesignImageTool(server: McpServer) {
       const { version, tree } = await loadDesignTree(project_id, target.imageId);
       if (!version.url) throw new Error('画板缺少原图 URL');
 
-      const asset = await downloadDesignImage(version.url, scale, {
-        designWidth: tree.width,
-      });
+      const asset = await downloadDesignImage(version.url, { designWidth: tree.width }, scale);
       if (output === 'path')
         return await writeTempAsset(`board-${target.imageId}-${scale}x.png`, asset);
       ToolResult.image(imageContent(asset));

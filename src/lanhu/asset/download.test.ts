@@ -101,7 +101,7 @@ describe('pickSliceAsset', () => {
     expect(pickSliceAsset({ isNew: true, svgUrl }, 'svg')).toEqual({ url: svgUrl, format: 'svg' });
     expect(pickSliceAsset({ isNew: true, svgUrl }, 'png')).toBeNull();
     expect(pickSliceAsset({ isNew: true, imageUrl: pngUrl }, 'svg')).toBeNull();
-    expect(pickSliceAsset(undefined)).toBeNull();
+    expect(pickSliceAsset(undefined, 'png')).toBeNull();
   });
 });
 
@@ -121,7 +121,7 @@ describe('downloadDesignImage 默认 2x', () => {
   it('4x 源（400px / 100 设计宽）重采样为 2x', async () => {
     respond(await image(400, 200));
 
-    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+    const asset = await downloadDesignImage(pngUrl, { designWidth: 100 });
 
     expect(await size(asset)).toMatchObject({ width: 200, height: 100 });
     expect(asset.format).toBe('png');
@@ -131,7 +131,7 @@ describe('downloadDesignImage 默认 2x', () => {
   it('1x 源（100px / 100 设计宽）上采样为 2x', async () => {
     respond(await image(100, 50), 'image/png');
 
-    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+    const asset = await downloadDesignImage(pngUrl, { designWidth: 100 });
 
     expect(await size(asset)).toMatchObject({ width: 200, height: 100 });
   });
@@ -140,7 +140,7 @@ describe('downloadDesignImage 默认 2x', () => {
     const source = await image(200, 100);
     respond(source, 'text/plain');
 
-    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+    const asset = await downloadDesignImage(pngUrl, { designWidth: 100 });
 
     expect(Buffer.from(asset.data).equals(source)).toBe(true);
     expect(asset.format).toBe('png');
@@ -156,7 +156,7 @@ describe('downloadDesignImage 默认 2x', () => {
     const source = await jpeg(200, 100);
     respond(source, 'application/octet-stream');
 
-    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+    const asset = await downloadDesignImage(pngUrl, { designWidth: 100 });
 
     expect(Buffer.from(asset.data).equals(source)).toBe(true);
     expect(asset.mimeType).toBe('image/jpeg');
@@ -165,7 +165,7 @@ describe('downloadDesignImage 默认 2x', () => {
   it('显式 scale=1 从 4x 源得到 1x', async () => {
     respond(await image(400, 200));
 
-    const asset = await downloadDesignImage(pngUrl, 1, { designWidth: 100 });
+    const asset = await downloadDesignImage(pngUrl, { designWidth: 100 }, 1);
 
     expect(await size(asset)).toMatchObject({ width: 100, height: 50 });
   });
@@ -173,7 +173,7 @@ describe('downloadDesignImage 默认 2x', () => {
   it('显式 scale=3 从 2x 源得到 3x', async () => {
     respond(await image(200, 100));
 
-    const asset = await downloadDesignImage(pngUrl, 3, { designWidth: 100 });
+    const asset = await downloadDesignImage(pngUrl, { designWidth: 100 }, 3);
 
     expect(await size(asset)).toMatchObject({ width: 300, height: 150 });
   });
@@ -181,13 +181,13 @@ describe('downloadDesignImage 默认 2x', () => {
   it('缺少设计宽时直接报错，不静默兜底', async () => {
     respond(await image(400, 200));
 
-    await expect(downloadDesignImage(pngUrl, undefined, {})).rejects.toThrow('无法确定源倍率');
+    await expect(downloadDesignImage(pngUrl)).rejects.toThrow('无法确定源倍率');
   });
 
   it('响应头 application/octet-stream 但字节是 PNG 时仍重采样', async () => {
     respond(await image(400, 200), 'application/octet-stream');
 
-    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+    const asset = await downloadDesignImage(pngUrl, { designWidth: 100 });
 
     expect(await size(asset)).toMatchObject({ width: 200, height: 100 });
     expect(asset.mimeType).toBe('image/png');
@@ -196,7 +196,7 @@ describe('downloadDesignImage 默认 2x', () => {
   it('JPEG 源重采样后标成 image/png，字节也是 PNG', async () => {
     respond(await jpeg(400, 200), 'image/jpeg');
 
-    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+    const asset = await downloadDesignImage(pngUrl, { designWidth: 100 });
 
     expect(await size(asset)).toMatchObject({ format: 'png', width: 200, height: 100 });
     expect(asset.mimeType).toBe('image/png');
@@ -205,7 +205,7 @@ describe('downloadDesignImage 默认 2x', () => {
   it('WEBP 源也能按实测倍率重采样', async () => {
     respond(await webp(400, 200), 'application/octet-stream');
 
-    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+    const asset = await downloadDesignImage(pngUrl, { designWidth: 100 });
 
     expect(await size(asset)).toMatchObject({ format: 'png', width: 200, height: 100 });
     expect(asset.mimeType).toBe('image/png');
@@ -216,7 +216,7 @@ describe('downloadDesignSlice 默认 2x', () => {
   it('按图层标注宽实测倍率：200px / 50 设计宽 = 4x，默认输出 2x', async () => {
     respond(await image(200, 100), 'image/png');
 
-    const asset = await downloadDesignSlice({ isNew: true, imageUrl: pngUrl }, 'png', undefined, {
+    const asset = await downloadDesignSlice({ isNew: true, imageUrl: pngUrl }, 'png', {
       designWidth: 50,
     });
 
@@ -228,9 +228,7 @@ describe('downloadDesignSlice 默认 2x', () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>';
     respond(svg, 'application/octet-stream');
 
-    const asset = await downloadDesignSlice({ isNew: true, svgUrl }, 'svg', undefined, {
-      designWidth: 10,
-    });
+    const asset = await downloadDesignSlice({ isNew: true, svgUrl }, 'svg', { designWidth: 10 });
 
     expect(Buffer.from(asset.data).toString('utf8')).toBe(svg);
     expect(asset.format).toBe('svg');
@@ -249,7 +247,7 @@ describe('downloadDesignSlice 默认 2x', () => {
   it('非图片字节抛出带 URL 的错误，不静默回退', async () => {
     respond('not an image at all');
 
-    await expect(downloadDesignImage(pngUrl, undefined, { designWidth: 100 })).rejects.toThrow(
+    await expect(downloadDesignImage(pngUrl, { designWidth: 100 })).rejects.toThrow(
       '资产不是可识别的图片',
     );
   });

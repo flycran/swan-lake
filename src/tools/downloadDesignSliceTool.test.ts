@@ -104,12 +104,8 @@ describe('downloadDesignSliceTool', () => {
       { type: 'text', text: 'b\n```svg\n<svg/>\n```' },
     ]);
     expect(mockedDownloadSlice).toHaveBeenCalledTimes(2);
-    expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', 2, {
-      designWidth: 10,
-    });
-    expect(mockedDownloadSlice).toHaveBeenCalledWith(svgSlice.image, 'png', 2, {
-      designWidth: 10,
-    });
+    expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', { designWidth: 10 }, 2);
+    expect(mockedDownloadSlice).toHaveBeenCalledWith(svgSlice.image, 'png', { designWidth: 10 }, 2);
   });
 
   it('octet-stream 响应头不影响分支：SVG 走源码文本，PNG 走图片', async () => {
@@ -195,9 +191,7 @@ describe('downloadDesignSliceTool', () => {
       scale: 1,
     });
 
-    expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', 1, {
-      designWidth: 10,
-    });
+    expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', { designWidth: 10 }, 1);
   });
 
   it('output=path 时写入临时命名空间并返回本地路径', async () => {
