@@ -74,20 +74,21 @@ describe('downloadAsset', () => {
   it('保留 URL 的查询参数（签名 URL 丢参数即失效）', async () => {
     const url = `${pngUrl}?Expires=1&Signature=x`;
 
-    await downloadAsset(url, 'png');
+    await downloadAsset(url);
 
     expect(requestUrl()).toBe(url);
   });
 
-  it('下载结果只带资源格式，不读取响应头', async () => {
+  it('下载结果只有字节与 URL，不读取响应头', async () => {
     fetchMock.mockImplementation(
       async () => new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'text/plain' } }),
     );
 
-    const asset = await downloadAsset(svgUrl, 'svg');
+    const asset = await downloadAsset(svgUrl);
 
-    expect(asset).toEqual({ data: expect.any(ArrayBuffer), format: 'svg', url: svgUrl });
+    expect(asset).toEqual({ data: expect.any(ArrayBuffer), url: svgUrl });
     expect(asset).not.toHaveProperty('mimeType');
+    expect(asset).not.toHaveProperty('format');
   });
 });
 
