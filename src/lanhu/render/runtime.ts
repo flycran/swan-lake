@@ -25,7 +25,8 @@ export async function runScript(
 
   const getBase = async (): Promise<DownloadedAsset> => {
     if (!imageUrl) throw new Error('设计画板版本缺少底图 URL');
-    basePromise ??= downloadDesignImage(imageUrl, sourceScaleHint);
+    // 运行时的底图只用于看图和定位，固定 1x，保证目测像素与画板坐标一一对应
+    basePromise ??= downloadDesignImage(imageUrl, sourceScaleHint, 1);
     return basePromise;
   };
 

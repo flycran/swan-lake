@@ -1,24 +1,33 @@
-import { describe, expect, it, vi } from 'vitest';
+import sharp from 'sharp';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import figmaJson from '../../../mocks/figma_json.json';
 import { toolWrap } from '../../tool-result';
+import { downloadDesignImage } from '../asset/download';
 import { convertDesignSource } from '../design/convert';
-import { buildLayerTree } from '../design/tree';
+import { buildLayerTree, type SketchLayerNode } from '../design/tree';
 import { runScript } from './runtime';
 import { buildVirtualDOM, type LanhuElement } from './vdom';
+
+vi.mock('../asset/download', () => ({ downloadDesignImage: vi.fn() }));
+
+const mockedDownload = vi.mocked(downloadDesignImage);
+const boardUrl = 'https://example.test/board.png';
 
 const build = (): LanhuElement =>
   buildVirtualDOM(buildLayerTree(convertDesignSource(figmaJson, 'd2c-figma')));
 
 interface ToolResultLike {
-  content: Array<{ type: string; text?: string }>;
+  content: Array<{ type: string; text?: string; data?: string }>;
 }
 
 async function runAndCollect(
   code: string,
   root: LanhuElement = build(),
+  imageUrl?: string,
+  sourceScaleHint: { designWidth?: number } = {},
 ): Promise<{ result: ToolResultLike; root: LanhuElement; error: boolean; text: string }> {
   const wrapped = toolWrap(async () => {
-    await runScript(root, code);
+    await runScript(root, code, imageUrl, sourceScaleHint);
   });
   const result = (await wrapped(undefined, undefined)) as ToolResultLike;
   return {
@@ -33,6 +42,10 @@ async function runAndCollect(
       .join('\n'),
   };
 }
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 describe('执行层', () => {
   it('用户代码可在隔离上下文查询虚拟 DOM', async () => {
@@ -94,5 +107,123 @@ describe('执行层', () => {
     );
 
     expect(text).toContain('undefined');
+  });
+
+  it('沙箱内可用 elementsFromPoint / findByText 和 name 属性定位图层', async () => {
+    const tree: SketchLayerNode = {
+      id: 'api-root',
+      parentID: null,
+      type: 'frame',
+      name: 'API 画板',
+      left: 0,
+      top: 0,
+      width: 100,
+      height: 100,
+      level: 0,
+      children: [
+        {
+          id: 'label',
+          parentID: 'api-root',
+          type: 'text',
+          name: '标题',
+          left: 10,
+          top: 10,
+          width: 50,
+          height: 20,
+          level: 1,
+          children: [],
+          font: {
+            content: '标题',
+            color: { r: 0, g: 0, b: 0, a: 1, value: '#000000' },
+            styles: [],
+            size: 12,
+            spacing: 0,
+            spacingPercent: null,
+            transform: 0,
+          },
+        },
+        {
+          id: 'gear',
+          parentID: 'api-root',
+          type: 'shape',
+          name: '设置图标',
+          left: 10,
+          top: 50,
+          width: 10,
+          height: 10,
+          level: 1,
+          children: [],
+        },
+      ],
+    };
+
+    const { text } = await runAndCollect(
+      `
+      const stack = document.elementsFromPoint(15, 15);
+      console.log(stack[0].lid, stack[0].name, stack[0].type);
+      console.log(document.findByText('标题').length);
+      console.log(document.artboardElement.querySelectorAll('[name*="设置"]').length);
+      console.log(document.findByText('标题'));
+      `,
+      buildVirtualDOM(tree),
+    );
+
+    expect(text).toContain('label');
+    expect(text).toContain('标题');
+    expect(text).toContain('text');
+    expect(text).toContain('1');
+    expect(text).toContain('"lid": "label"');
+  });
+
+  it('console.crop 使用 1x 底图并按 1x 图层尺寸裁剪', async () => {
+    const tree: SketchLayerNode = {
+      id: 'crop-root',
+      parentID: null,
+      type: 'frame',
+      left: 0,
+      top: 0,
+      width: 100,
+      height: 100,
+      level: 0,
+      children: [
+        {
+          id: 'child',
+          parentID: 'crop-root',
+          type: 'shape',
+          left: 10,
+          top: 10,
+          width: 20,
+          height: 20,
+          level: 1,
+          children: [],
+        },
+      ],
+    };
+    const root = buildVirtualDOM(tree);
+    const png = await sharp({
+      create: { width: 100, height: 100, channels: 3, background: '#ffffff' },
+    })
+      .png()
+      .toBuffer();
+    mockedDownload.mockResolvedValue({
+      data: png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer,
+      format: 'png',
+      mimeType: 'image/png',
+      url: boardUrl,
+    });
+
+    const { result } = await runAndCollect(
+      `await console.crop(document.querySelector('[lid="child"]'));`,
+      root,
+      boardUrl,
+      { designWidth: 100 },
+    );
+    const image = result.content.find((block) => block.type === 'image');
+    if (!image?.data) throw new Error('未返回裁剪图片');
+    const metadata = await sharp(Buffer.from(image.data, 'base64')).metadata();
+
+    expect(metadata.width).toBe(20);
+    expect(metadata.height).toBe(20);
+    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, { designWidth: 100 }, 1);
   });
 });
