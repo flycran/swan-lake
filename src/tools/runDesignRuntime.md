@@ -2,8 +2,6 @@
 
 虚拟 DOM 是只读的，所有修改都无法保存。
 
-运行时使用的底图固定为 1x：目测得到的像素坐标可以直接作为画板设计坐标使用；`console.crop` 也按 1x 图层尺寸返回图片。
-
 ## 入口
 
 `document.artboardElement` 返回画板根元素。
@@ -124,7 +122,7 @@ const navTitles = nav?.findByText('设置') ?? [];
 await console.crop(el);
 ```
 
-对元素进行截图，必须使用 `await` 关键字。底图是 1x，裁剪结果按图层的 1x 尺寸返回。
+对元素进行截图，必须使用 `await` 关键字。裁剪结果按图层的 1x 尺寸返回。
 
 ### element.info（兜底）
 

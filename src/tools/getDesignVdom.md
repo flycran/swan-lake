@@ -1,6 +1,6 @@
 获取设计图的底图与虚拟 DOM。
 
-默认同时返回底图（`image`）和 vdom（HTML）。传 `include_image=false` 可只返回 vdom。底图固定为 1x，用于看图和定位，目测像素可以直接当作画板设计坐标；导出类工具仍默认 2x。
+默认同时返回底图（`image`）和 vdom（HTML）。传 `include_image=false` 可只返回 vdom。
 
 `css_vars` 默认开启：递归收集设计中的 token，把 `<style>:root{--token: 值}</style>` 挂到文档上并随 vdom 输出，同时把元素样式中的 token 绑定值写成 `var(--token)`；传 `css_vars=false` 关闭。
 

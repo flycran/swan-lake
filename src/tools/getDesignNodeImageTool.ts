@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import { cropLayersBatch } from '../lanhu/asset/crop';
 import { downloadDesignImage } from '../lanhu/asset/download';
+import { DEFAULT_SCALE } from '../lanhu/asset/resample';
 import { loadDesignTree } from '../lanhu/design/load';
 import { ToolError, ToolResult, toolWrap } from '../tool-result';
 import { formatLayerFailures } from '../utils';
@@ -33,9 +34,12 @@ export function getDesignNodeImageTool(server: McpServer) {
       const { version, tree } = await loadDesignTree(project_id, target.imageId);
       if (!version.url) throw new Error('画板缺少原图 URL');
 
-      const base = await downloadDesignImage(version.url, {
-        designWidth: tree.width,
-      });
+      // 从 2x 底图裁剪，再按请求倍率缩放，画质更好
+      const base = await downloadDesignImage(
+        version.url,
+        { designWidth: tree.width },
+        DEFAULT_SCALE,
+      );
       const { images, failures } = await cropLayersBatch(Buffer.from(base.data), tree, lids, scale);
       // 全部失败时没有可信正文，整体作为异常返回
       if (images.length === 0) throw new ToolError(formatLayerFailures(failures));

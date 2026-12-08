@@ -16,6 +16,10 @@ Swan Lake 通过 stdio 暴露以下 MCP 工具。所有工具访问蓝湖 API �
 
 `name` 命中多个画板时会返回错误并列出候选画板及其 `image_id`，改用 `image_id` 重试即可。
 
+### 图片倍率
+
+图片输出默认 1x：像素与画板设计坐标 1:1，LLM 目测的像素坐标可以直接当作设计坐标使用。`downloadDesignSlice` 与 `getDesignNodeImage` 默认 2x，需要更高画质时用 `scale` 显式指定倍率。
+
 ### 分页与搜索
 
 `listTeams`、`listTeamProjects`、`listProjectSectors`、`listProjectImages` 支持：
@@ -194,8 +198,6 @@ Swan Lake 通过 stdio 暴露以下 MCP 工具。所有工具访问蓝湖 API �
 1. `image` 内容块（`include_image=true` 且有原图时）。
 2. 文本内容块，内含 `html` 代码块。
 
-返回的底图固定为 1x，便于看图和定位：目测像素可直接当作画板设计坐标；导出类工具仍默认 2x。
-
 HTML 中的元素带 `lid` 属性（图层 ID）和 `name` 属性（图层名，没有名称时不写），切图元素额外带 `slice` 属性，值为 `png`、`svg` 或 `png svg`。这些属性是后续查询和导出工具的入口。
 
 ### CSS 变量
@@ -211,8 +213,6 @@ HTML 中的元素带 `lid` 属性（图层 ID）和 `name` 属性（图层名，
 在画板虚拟 DOM 上执行 JS，代码在 async 上下文中执行，可以直接使用 `await`；`console` 输出会随执行实时返回，`console.crop` 截取的图片会一并返回。
 
 虚拟 DOM 只读，运行时的修改不会保存。
-
-运行时使用的底图固定为 1x：目测像素可以直接作为画板坐标使用；`console.crop` 也按 1x 图层尺寸返回图片。
 
 | 参数                | 类型          | 默认   | 说明                  |
 | ------------------- | ------------- | ------ | --------------------- |
@@ -289,14 +289,14 @@ console.table([...document.querySelectorAll('[slice]')].map((el) => el.toJSON())
 
 下载整张画板原图。
 
-| 参数                | 类型              | 默认    | 说明                                            |
-| ------------------- | ----------------- | ------- | ----------------------------------------------- |
-| `project_id`        | string (UUID)     | 必填    | 项目 ID                                         |
-| `image_id` / `name` | —                 | 二选一  | 画板定位                                        |
-| `scale`             | number > 0        | `2`     | 目标导出倍率，默认 2（1x 会放大，3x/4x 会缩小） |
-| `output`            | `image` \| `path` | `image` | 直接返回图片，或保存到临时目录并返回路径        |
+| 参数                | 类型              | 默认    | 说明                                     |
+| ------------------- | ----------------- | ------- | ---------------------------------------- |
+| `project_id`        | string (UUID)     | 必填    | 项目 ID                                  |
+| `image_id` / `name` | —                 | 二选一  | 画板定位                                 |
+| `scale`             | number > 0        | `1`     | 目标导出倍率，默认 1；传 2 导出 2x       |
+| `output`            | `image` \| `path` | `image` | 直接返回图片，或保存到临时目录并返回路径 |
 
-默认输出 2x PNG：源不是 2x（1x/3x/4x）时会重采样到 2x。源本身是 2x 时像素不变；1x 源会放大到 2x（上采样不会提升画质），3x/4x 源会缩小到 2x。显式 `scale` 可改目标倍率。
+默认输出 1x PNG：像素与画板设计坐标 1:1，适合 LLM 直接看图并按坐标定位。显式 `scale` 可改目标倍率（如 `scale=2` 导出 2x）。
 
 ## downloadDesignSlice
 

@@ -96,9 +96,12 @@ describe('getDesignNodeImageTool', () => {
     });
 
     expect(result.content).toEqual([imageBlock([1, 2, 3])]);
-    expect(mockedDownload).toHaveBeenCalledWith('https://example.com/board.png', {
-      designWidth: 100,
-    });
+    // 始终从 2x 底图裁剪，避免 1x 底图放大的画质损失
+    expect(mockedDownload).toHaveBeenCalledWith(
+      'https://example.com/board.png',
+      { designWidth: 100 },
+      2,
+    );
     expect(mockedCrop).toHaveBeenCalledWith(expect.any(Buffer), tree, [nodeId], 2);
   });
 
