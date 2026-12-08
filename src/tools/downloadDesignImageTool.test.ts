@@ -26,6 +26,7 @@ const boardUrl = 'https://example.com/board.png';
 
 const pngAsset = {
   data: new Uint8Array([1, 2, 3]).buffer,
+  format: 'png' as const,
   mimeType: 'image/png',
   url: boardUrl,
 };
@@ -66,13 +67,13 @@ describe('downloadDesignImageTool', () => {
         mimeType: 'image/png',
       },
     ]);
-    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, 2);
+    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, { designWidth: 100 }, 2);
   });
 
   it('scale 透传给下载层', async () => {
     await callTool({ project_id: projectId, image_id: imageId, scale: 1 }, client);
 
-    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, 1);
+    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, { designWidth: 100 }, 1);
   });
 
   it('output=path 时写入临时命名空间并返回本地路径', async () => {

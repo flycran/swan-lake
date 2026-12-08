@@ -6,7 +6,13 @@
  */
 import { client } from '../../api/client.gen';
 import type { SketchImage } from '../design/model';
-import { resampleRaster, SOURCE_SCALE } from './resample';
+import {
+  DEFAULT_SCALE,
+  type ImageMetadata,
+  isResampleFormat,
+  readImageMetadata,
+  resampleRaster,
+} from './resample';
 
 export type AssetFormat = 'png' | 'svg';
 
@@ -15,19 +21,43 @@ export interface AssetRef {
   format: AssetFormat;
 }
 
-export interface DownloadedAsset {
+export interface DownloadedAsset extends AssetRef {
   data: ArrayBuffer;
+  /** MIME 类型，由字节内容推导 */
   mimeType: string;
-  url: string;
 }
 
-const MIME: Record<AssetFormat, string> = {
-  png: 'image/png',
-  svg: 'image/svg+xml',
-};
+/** 推断源倍率所需的上下文 */
+export interface SourceScaleHint {
+  /** 对应 1x 设计尺寸的宽度（像素） */
+  designWidth?: number;
+}
 
-/** 下载资产 */
-export async function downloadAsset(url: string): Promise<DownloadedAsset> {
+/** sharp 格式名到 MIME 的映射 */
+function mimeFromSharpFormat(format: string): string {
+  return format === 'svg' ? 'image/svg+xml' : `image/${format}`;
+}
+
+/** 源倍率：资产像素宽 / 1x 设计宽；任一侧缺失或非法时报错，不做兜底 */
+export function resolveSourceScale(params: {
+  pixelWidth?: number;
+  designWidth?: number;
+  url?: string;
+}): number {
+  const { pixelWidth, designWidth, url } = params;
+  const positive = (value?: number): value is number =>
+    value !== undefined && Number.isFinite(value) && value > 0;
+  if (!positive(pixelWidth) || !positive(designWidth)) {
+    const where = url ? `（${url}）` : '';
+    throw new Error(
+      `无法确定源倍率：资产像素宽 ${String(pixelWidth)}，设计宽 ${String(designWidth)}${where}`,
+    );
+  }
+  return pixelWidth / designWidth;
+}
+
+/** 下载资产字节 */
+export async function downloadAsset(url: string): Promise<ArrayBuffer> {
   const parsed = new URL(url);
   const res = await client.get<ArrayBuffer, unknown, false>({
     security: [{ name: 'Cookie', type: 'apiKey' }],
@@ -35,26 +65,20 @@ export async function downloadAsset(url: string): Promise<DownloadedAsset> {
     baseUrl: parsed.origin,
     parseAs: 'arrayBuffer',
   });
-  if (res.error) throw new Error(`下载资产失败：${String(res.error)}`);
-  if (!(res.data instanceof ArrayBuffer)) throw new Error('资产响应不是二进制数据');
+  if (res.error) throw new Error(`下载资产失败（${url}）：${String(res.error)}`);
+  if (!(res.data instanceof ArrayBuffer)) throw new Error(`资产响应不是二进制数据（${url}）`);
 
-  const contentType = res.response?.headers.get('content-type');
-  const fallback = MIME[parsed.pathname.endsWith('.svg') ? 'svg' : 'png'];
-  return {
-    data: res.data,
-    mimeType: contentType?.split(';')[0]?.trim() || fallback,
-    url,
-  };
+  // 不读响应头 content-type，MIME 由字节解析得出
+  return res.data;
 }
 
-/** 切图资源选格式；请求格式缺失时回退另一种 */
+/** 切图资源选格式；只取请求的格式，不存在时返回 null */
 export function pickSliceAsset(
   image: SketchImage | undefined,
-  format: AssetFormat = 'png',
+  format: AssetFormat,
 ): AssetRef | null {
-  const png = image?.imageUrl ? { url: image.imageUrl, format: 'png' as const } : null;
-  const svg = image?.svgUrl ? { url: image.svgUrl, format: 'svg' as const } : null;
-  return format === 'png' ? (png ?? svg) : (svg ?? png);
+  if (format === 'svg') return image?.svgUrl ? { url: image.svgUrl, format: 'svg' } : null;
+  return image?.imageUrl ? { url: image.imageUrl, format: 'png' } : null;
 }
 
 /** 画板原图：剥离 OSS 变换参数，得到原始光栅 */
@@ -66,31 +90,65 @@ export function pickArtboardAsset(rawUrl: string): AssetRef {
 export async function downloadDesignSlice(
   image: SketchImage | undefined,
   format: AssetFormat = 'png',
-  scale: number = SOURCE_SCALE,
+  hint: SourceScaleHint = {},
+  scale: number = DEFAULT_SCALE,
 ): Promise<DownloadedAsset> {
   const ref = pickSliceAsset(image, format);
-  if (!ref) throw new Error('切图缺少可用资源');
-  return maybeResample(await downloadAsset(ref.url), scale);
+  if (!ref) throw new Error(`切图缺少 ${format === 'svg' ? 'SVG' : 'PNG'} 资源`);
+  return maybeResample(await downloadAsset(ref.url), ref, scale, hint);
 }
 
 /** 下载设计图（整张画板原图） */
 export async function downloadDesignImage(
   url: string,
-  scale: number = SOURCE_SCALE,
+  hint: SourceScaleHint = {},
+  scale: number = DEFAULT_SCALE,
 ): Promise<DownloadedAsset> {
-  return maybeResample(await downloadAsset(pickArtboardAsset(url).url), scale);
+  const ref = pickArtboardAsset(url);
+  return maybeResample(await downloadAsset(ref.url), ref, scale, hint);
 }
 
-/** 仅光栅需要重采样；SVG 是矢量，倍率由使用方决定 */
-async function maybeResample(asset: DownloadedAsset, scale: number): Promise<DownloadedAsset> {
-  if (asset.mimeType !== 'image/png' || scale === SOURCE_SCALE) return asset;
-  const resampled = await resampleRaster(Buffer.from(asset.data), scale);
+/** 位图按「目标倍率 / 源倍率」重采样；非位图原样返回 */
+async function maybeResample(
+  data: ArrayBuffer,
+  ref: AssetRef,
+  scale: number,
+  hint: SourceScaleHint,
+): Promise<DownloadedAsset> {
+  // SVG 原样返回，不解析字节
+  if (ref.format === 'svg') return { ...ref, data, mimeType: 'image/svg+xml' };
+
+  const buffer = Buffer.from(data);
+  let meta: ImageMetadata;
+  try {
+    meta = await readImageMetadata(buffer);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`资产不是可识别的图片：${ref.url}（${reason}）`);
+  }
+  // 未重采样的位图按实际格式给出 MIME
+  if (!isResampleFormat(meta.format)) {
+    return { ...ref, data, mimeType: mimeFromSharpFormat(meta.format) };
+  }
+
+  const sourceScale = resolveSourceScale({
+    pixelWidth: meta.width,
+    designWidth: hint.designWidth,
+    url: ref.url,
+  });
+  if (scale === sourceScale) {
+    return { ...ref, data, mimeType: mimeFromSharpFormat(meta.format) };
+  }
+
+  const resampled = await resampleRaster(buffer, scale, sourceScale);
   return {
-    ...asset,
+    ...ref,
     data: resampled.data.buffer.slice(
       resampled.data.byteOffset,
       resampled.data.byteOffset + resampled.data.byteLength,
     ) as ArrayBuffer,
+    // 重采样输出 PNG，MIME 同步为 image/png
+    mimeType: 'image/png',
   };
 }
 

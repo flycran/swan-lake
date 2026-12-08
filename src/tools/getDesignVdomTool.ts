@@ -38,7 +38,13 @@ export function getDesignVdomTool(server: McpServer) {
       });
       // body 内容即完整虚拟树，cssVars 模式下 body 首位还有 token 样式表
       if (include_image && version.url)
-        ToolResult.image(imageContent(await downloadDesignImage(version.url)));
+        ToolResult.image(
+          imageContent(
+            await downloadDesignImage(version.url, {
+              designWidth: tree.width,
+            }),
+          ),
+        );
       return `\`\`\`html\n${formatHtml(root.ownerDocument.body)}\n\`\`\``;
     }),
   );

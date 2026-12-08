@@ -57,6 +57,7 @@ function mockCropSuccess(): void {
   } as never);
   mockedDownload.mockResolvedValue({
     data: new Uint8Array([1, 2, 3]).buffer,
+    format: 'png',
     mimeType: 'image/png',
     url: 'https://example.com/board.png',
   });
@@ -95,7 +96,9 @@ describe('getDesignNodeImageTool', () => {
     });
 
     expect(result.content).toEqual([imageBlock([1, 2, 3])]);
-    expect(mockedDownload).toHaveBeenCalledWith('https://example.com/board.png');
+    expect(mockedDownload).toHaveBeenCalledWith('https://example.com/board.png', {
+      designWidth: 100,
+    });
     expect(mockedCrop).toHaveBeenCalledWith(expect.any(Buffer), tree, [nodeId], 2);
   });
 
@@ -221,6 +224,7 @@ describe('getDesignNodeImageTool', () => {
         board.byteOffset,
         board.byteOffset + board.byteLength,
       ) as ArrayBuffer,
+      format: 'png',
       mimeType: 'image/png',
       url: 'https://example.com/board.png',
     });

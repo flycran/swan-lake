@@ -1,7 +1,17 @@
 import sharp from 'sharp';
 
-/** 接口返回的引用光栅与设计标注的倍率关系：原图即 2x */
-export const SOURCE_SCALE = 2;
+/** 默认目标倍率 */
+export const DEFAULT_SCALE = 2;
+
+/** 可重采样的位图格式 */
+const RESAMPLE_FORMATS = ['png', 'jpeg', 'webp'] as const;
+type ResampleFormat = (typeof RESAMPLE_FORMATS)[number];
+
+export interface ImageMetadata {
+  format: string;
+  width: number;
+  height: number;
+}
 
 export interface ResampledRaster {
   data: Buffer;
@@ -9,26 +19,47 @@ export interface ResampledRaster {
   height: number;
 }
 
+/** 用 sharp 读取图片格式与像素尺寸；无法识别时抛错 */
+export async function readImageMetadata(data: Buffer): Promise<ImageMetadata> {
+  let meta: Awaited<ReturnType<ReturnType<typeof sharp>['metadata']>>;
+  try {
+    meta = await sharp(data).metadata();
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`无法读取图片元数据：${reason}`);
+  }
+  if (!meta.format) throw new Error('无法识别图片格式');
+  if (!meta.width || !meta.height) throw new Error('图片尺寸未知');
+  return { format: meta.format, width: meta.width, height: meta.height };
+}
+
+export function isResampleFormat(format: string): format is ResampleFormat {
+  return (RESAMPLE_FORMATS as readonly string[]).includes(format);
+}
+
 /**
- * 按设计倍率重采样光栅。
+ * 按目标倍率重采样光栅。
  *
- * scale 是相对设计标注的倍率，原图已是 2x，因此实际缩放系数为 scale / 2。
- * 2x 直接返回原数据，不做重编码。
+ * 缩放系数为 scale / sourceScale；两者相等时直接返回原数据，不做重编码。
  */
-export async function resampleRaster(data: Buffer, scale: number): Promise<ResampledRaster> {
+export async function resampleRaster(
+  data: Buffer,
+  scale: number,
+  sourceScale: number = DEFAULT_SCALE,
+): Promise<ResampledRaster> {
   if (!Number.isFinite(scale) || scale <= 0) throw new Error('导出倍率必须为正数');
+  if (!Number.isFinite(sourceScale) || sourceScale <= 0) throw new Error('源倍率必须为正数');
 
-  const image = sharp(data);
-  const meta = await image.metadata();
-  if (!meta.width || !meta.height) throw new Error('图片尺寸未知，无法重采样');
+  const source = await readImageMetadata(data);
 
-  if (scale === SOURCE_SCALE) {
-    return { data, width: meta.width, height: meta.height };
+  const factor = scale / sourceScale;
+  if (factor === 1) {
+    return { data, width: source.width, height: source.height };
   }
 
-  const factor = scale / SOURCE_SCALE;
-  const width = Math.max(1, Math.round(meta.width * factor));
-  const height = Math.max(1, Math.round(meta.height * factor));
+  const image = sharp(data);
+  const width = Math.max(1, Math.round(source.width * factor));
+  const height = Math.max(1, Math.round(source.height * factor));
   const resized = await image.resize({ width, height, fit: 'fill' }).png().toBuffer();
   return { data: resized, width, height };
 }

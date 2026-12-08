@@ -105,6 +105,7 @@ function mockDesign(design: Buffer): void {
       design.byteOffset,
       design.byteOffset + design.byteLength,
     ) as ArrayBuffer,
+    format: 'png',
     mimeType: 'image/png',
     url: 'https://example.com/board.png',
   });
@@ -280,6 +281,7 @@ describe('compareDesignImageTool', () => {
         board.byteOffset,
         board.byteOffset + board.byteLength,
       ) as ArrayBuffer,
+      format: 'png',
       mimeType: 'image/png',
       url: 'https://example.com/board.png',
     });

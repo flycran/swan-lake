@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { duplicateLayerReason, indexLayerTree, type SketchLayerNode } from '../design/tree';
-import { resampleRaster, SOURCE_SCALE } from './resample';
+import { DEFAULT_SCALE, resampleRaster } from './resample';
 
 export type CropSource = string | Buffer | Uint8Array;
 
@@ -98,7 +98,7 @@ export async function cropLayersBatch(
   background: CropSource,
   root: SketchLayerNode,
   lids: string[],
-  scale: number = SOURCE_SCALE,
+  scale: number = DEFAULT_SCALE,
 ): Promise<CropResult> {
   const rootWidth = root.width ?? 0;
   const rootHeight = root.height ?? 0;
@@ -169,7 +169,7 @@ export async function cropLayers(
   background: CropSource,
   root: SketchLayerNode,
   lids: string[],
-  scale: number = SOURCE_SCALE,
+  scale: number = DEFAULT_SCALE,
 ): Promise<CroppedImage[]> {
   const { images, failures } = await cropLayersBatch(background, root, lids, scale);
   if (failures.length > 0) {
