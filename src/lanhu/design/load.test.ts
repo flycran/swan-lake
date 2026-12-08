@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { getDesignImageInfoMock, fetchDesignSourceMock } = vi.hoisted(() => ({
+  getDesignImageInfoMock: vi.fn(),
+  fetchDesignSourceMock: vi.fn(),
+}));
+
+vi.mock('../../api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api')>();
+  return { ...actual, getDesignImageInfo: getDesignImageInfoMock };
+});
+vi.mock('../api/fetch', () => ({ fetchDesignSource: fetchDesignSourceMock }));
+
+import { loadDesignTree } from './load';
+
+const projectId = '00000000-0000-4000-8000-000000000001';
+const imageId = '00000000-0000-4000-8000-000000000002';
+
+/** 自造最小设计源文档：单画板，无真实项目数据 */
+const sourceDoc = {
+  pluginVersion: 'test',
+  ArtboardScale: 1,
+  sketchVersion: {},
+  pageName: 'Page 1',
+  skVersion: 1,
+  ArtboardID: 'board',
+  flowData: [],
+  skBuild: 1,
+  flow: false,
+  info: [
+    {
+      id: 'board',
+      parentID: null,
+      type: 'artboard',
+      name: 'Board',
+      left: 0,
+      top: 0,
+      width: 100,
+      height: 100,
+    },
+  ],
+  plVersion: '1',
+  type: 'sketchPlugin',
+};
+
+function mockDesignInfo(version: Record<string, unknown>): void {
+  getDesignImageInfoMock.mockResolvedValue({
+    data: {
+      code: '00000',
+      msg: 'success',
+      result: { versions: [version] },
+    },
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('loadDesignTree', () => {
+  it('缺少 json_url 时以业务错误 reject，而不是原生 Invalid URL', async () => {
+    mockDesignInfo({ id: 'v1', url: 'https://example.com/board.png' });
+
+    const error = await loadDesignTree(projectId, imageId).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe(
+      '画板缺少设计源文件（json_url 为空），该画板可能未正常上传',
+    );
+    expect((error as Error).message).not.toMatch(/Invalid URL/);
+    expect(fetchDesignSourceMock).not.toHaveBeenCalled();
+  });
+
+  it('json_url 存在时行为不变：按该地址拉取设计源并建树', async () => {
+    const jsonUrl = 'https://example.com/DesignJSON.json?Expires=1&Signature=x';
+    mockDesignInfo({ id: 'v1', json_url: jsonUrl, url: 'https://example.com/board.png' });
+    fetchDesignSourceMock.mockResolvedValue({ data: JSON.stringify(sourceDoc) });
+
+    const loaded = await loadDesignTree(projectId, imageId);
+
+    expect(fetchDesignSourceMock).toHaveBeenCalledWith(jsonUrl);
+    expect(loaded.version.json_url).toBe(jsonUrl);
+    expect(loaded.tree).toMatchObject({ id: 'board', level: 0 });
+  });
+});

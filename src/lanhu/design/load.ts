@@ -34,6 +34,9 @@ export async function loadDesignTree(projectId: string, imageId: string): Promis
   const info = body.result;
   const version = info?.versions?.[0];
   if (!info || !version) throw new Error('设计图缺少版本信息');
+  if (!version.json_url) {
+    throw new Error('画板缺少设计源文件（json_url 为空），该画板可能未正常上传');
+  }
 
   const sourceRes = await fetchDesignSource(version.json_url);
   if (sourceRes.error) throw new Error(`拉取设计源失败：${String(sourceRes.error)}`);
