@@ -15,16 +15,20 @@ export interface AssetRef {
   format: AssetFormat;
 }
 
-export interface DownloadedAsset {
+/** 下载得到的原始资产：格式来自资源选择结果，MIME 尚未由字节推导 */
+export interface AssetDownload {
   data: ArrayBuffer;
   /**
    * 资源选择结果中的格式：切图来自 pickSliceAsset 选中的 ref.format，整图固定 png。
    * 决定工具走图片还是 SVG 源码分支，不依赖响应头。
    */
   format: AssetFormat;
-  /** 响应头 content-type；蓝湖 OSS 常返回 application/octet-stream，仅作展示，不参与任何决策 */
-  mimeType: string;
   url: string;
+}
+
+export interface DownloadedAsset extends AssetDownload {
+  /** MIME 由字节（sharp metadata）推导，是 MCP image block 的必填解码信息 */
+  mimeType: string;
 }
 
 /** 推断有效源倍率所需的上下文 */
@@ -35,10 +39,10 @@ export interface SourceScaleHint {
   sliceScale?: number;
 }
 
-const MIME: Record<AssetFormat, string> = {
-  png: 'image/png',
-  svg: 'image/svg+xml',
-};
+/** sharp metadata.format → MIME；MIME 由字节决定，不由响应头决定 */
+function mimeFromSharpFormat(format: string): string {
+  return format === 'svg' ? 'image/svg+xml' : `image/${format}`;
+}
 
 /**
  * 有效源倍率，按可信度取值：
@@ -70,7 +74,7 @@ export function resolveSourceScale(params: {
 export async function downloadAsset(
   url: string,
   format: AssetFormat = new URL(url).pathname.endsWith('.svg') ? 'svg' : 'png',
-): Promise<DownloadedAsset> {
+): Promise<AssetDownload> {
   const parsed = new URL(url);
   const res = await client.get<ArrayBuffer, unknown, false>({
     security: [{ name: 'Cookie', type: 'apiKey' }],
@@ -81,14 +85,8 @@ export async function downloadAsset(
   if (res.error) throw new Error(`下载资产失败：${String(res.error)}`);
   if (!(res.data instanceof ArrayBuffer)) throw new Error('资产响应不是二进制数据');
 
-  const contentType = res.response?.headers.get('content-type');
-  const fallback = MIME[parsed.pathname.endsWith('.svg') ? 'svg' : 'png'];
-  return {
-    data: res.data,
-    format,
-    mimeType: contentType?.split(';')[0]?.trim() || fallback,
-    url,
-  };
+  // 不读响应头 content-type：蓝湖 OSS 常返回 application/octet-stream，MIME 由字节决定
+  return { data: res.data, format, url };
 }
 
 /** 切图资源选格式；请求格式缺失时回退另一种 */
@@ -136,7 +134,7 @@ export async function downloadDesignImage(
  * 比值为 1 时跳过。
  */
 async function maybeResample(
-  asset: DownloadedAsset,
+  asset: AssetDownload,
   scale: number,
   hint: SourceScaleHint,
 ): Promise<DownloadedAsset> {
@@ -148,15 +146,21 @@ async function maybeResample(
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`资产不是可识别的图片：${asset.url}（${reason}）`);
   }
-  // sharp 的 format 是唯一判据；SVG 等非位图原样返回，不看响应头
-  if (!isResampleFormat(meta.format)) return asset;
+  // SVG 走文本链路；mimeType 仍按资源语义写对
+  if (asset.format === 'svg') return { ...asset, mimeType: 'image/svg+xml' };
+  // 非重采样的位图也要按 sharp 的实际格式给 MIME，不沿用响应头
+  if (!isResampleFormat(meta.format)) {
+    return { ...asset, mimeType: mimeFromSharpFormat(meta.format) };
+  }
 
   const sourceScale = resolveSourceScale({
     pixelWidth: meta.width,
     designWidth: hint.designWidth,
     sliceScale: hint.sliceScale,
   });
-  if (scale === sourceScale) return asset;
+  if (scale === sourceScale) {
+    return { ...asset, mimeType: mimeFromSharpFormat(meta.format) };
+  }
 
   const resampled = await resampleRaster(data, scale, sourceScale);
   return {

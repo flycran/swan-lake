@@ -11,6 +11,7 @@ vi.mock('../../utils/cache', () => ({
   createCachedFetch: () => fetchMock,
 }));
 
+import { imageContent } from '../../utils/assetOutput';
 import {
   downloadAsset,
   downloadDesignImage,
@@ -78,10 +79,15 @@ describe('downloadAsset', () => {
     expect(requestUrl()).toBe(url);
   });
 
-  it('响应缺 content-type 时按扩展名推断 mime', async () => {
-    fetchMock.mockImplementation(async () => new Response(new Uint8Array([1])));
+  it('下载结果只带资源格式，不读取响应头', async () => {
+    fetchMock.mockImplementation(
+      async () => new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'text/plain' } }),
+    );
 
-    await expect(downloadAsset(svgUrl)).resolves.toMatchObject({ mimeType: 'image/svg+xml' });
+    const asset = await downloadAsset(svgUrl, 'svg');
+
+    expect(asset).toEqual({ data: expect.any(ArrayBuffer), format: 'svg', url: svgUrl });
+    expect(asset).not.toHaveProperty('mimeType');
   });
 });
 
@@ -130,15 +136,30 @@ describe('downloadDesignImage 默认 2x', () => {
     expect(await size(asset)).toMatchObject({ width: 200, height: 100 });
   });
 
-  it('2x 源不重采样，字节保持不变', async () => {
+  it('2x 源不重采样，字节不变；错误响应头不影响 mimeType', async () => {
     const source = await image(200, 100);
-    respond(source, 'image/png');
+    respond(source, 'text/plain');
 
     const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
 
     expect(Buffer.from(asset.data).equals(source)).toBe(true);
     expect(asset.format).toBe('png');
     expect(asset.mimeType).toBe('image/png');
+    expect(imageContent(asset)).toEqual({
+      type: 'image',
+      data: source.toString('base64'),
+      mimeType: 'image/png',
+    });
+  });
+
+  it('2x JPEG 源不重采样时 mimeType 按字节推导为 image/jpeg', async () => {
+    const source = await jpeg(200, 100);
+    respond(source, 'application/octet-stream');
+
+    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+
+    expect(Buffer.from(asset.data).equals(source)).toBe(true);
+    expect(asset.mimeType).toBe('image/jpeg');
   });
 
   it('显式 scale=1 从 4x 源得到 1x', async () => {
@@ -215,7 +236,7 @@ describe('downloadDesignSlice 默认 2x', () => {
 
     expect(Buffer.from(asset.data).toString('utf8')).toBe(svg);
     expect(asset.format).toBe('svg');
-    expect(asset.mimeType).toBe('application/octet-stream');
+    expect(asset.mimeType).toBe('image/svg+xml');
   });
 
   it('非图片字节抛出带 URL 的错误，不静默回退', async () => {
