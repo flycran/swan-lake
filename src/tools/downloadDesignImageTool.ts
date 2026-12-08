@@ -3,7 +3,7 @@ import { z } from 'zod/v4';
 import { downloadDesignImage } from '../lanhu/asset/download';
 import { loadDesignTree } from '../lanhu/design/load';
 import { ToolResult, toolWrap } from '../tool-result';
-import { imageContent, writeTempAsset } from '../utils/assetOutput';
+import { imageContent } from '../utils/assetOutput';
 import { resolveImageTarget } from '../utils/designTarget';
 import { image_id, name, output, project_id, scale } from '../utils/schema';
 
@@ -31,8 +31,10 @@ export function downloadDesignImageTool(server: McpServer) {
       if (!version.url) throw new Error('画板缺少原图 URL');
 
       const asset = await downloadDesignImage(version.url, { designWidth: tree.width }, scale);
-      if (output === 'path')
-        return await writeTempAsset(`board-${target.imageId}-${scale}x.png`, asset);
+      if (output === 'path') {
+        await ToolResult.file(`board-${target.imageId}-${scale}x.png`, asset);
+        return;
+      }
       ToolResult.image(imageContent(asset));
     }),
   );

@@ -27,7 +27,7 @@ import {
 } from '../lanhu/compare/raster';
 import { loadDesignTree } from '../lanhu/design/load';
 import { ToolResult, toolWrap } from '../tool-result';
-import { imageContent, writeTempAsset } from '../utils/assetOutput';
+import { imageContent } from '../utils/assetOutput';
 import { resolveImageTarget } from '../utils/designTarget';
 import { image_id, name, output, project_id } from '../utils/schema';
 import compareDesignImageDescription from './compareDesignImage.md' with { type: 'text' };
@@ -343,11 +343,11 @@ async function handle(params: compareDesignImageParams): Promise<void> {
 
   const diffImage = await renderDiffImage(designRaw, result);
   if (params.output === 'path') {
-    const filePath = await writeTempAsset(`compare-${target.imageId}-diff.png`, {
-      data: diffImage,
-      mimeType: 'image/png',
-    });
-    ToolResult.text(`差异图：${filePath}`);
+    await ToolResult.file(
+      `compare-${target.imageId}-diff.png`,
+      { data: diffImage, mimeType: 'image/png' },
+      '差异图',
+    );
     return;
   }
   ToolResult.image(imageContent({ data: diffImage, mimeType: 'image/png' }));

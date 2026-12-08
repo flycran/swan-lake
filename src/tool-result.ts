@@ -5,6 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { CallToolResult, ContentBlock, ImageContent } from '@modelcontextprotocol/server';
 import packageJson from '../package.json';
 import { getNewerVersion, kickUpdateCheck } from './update-check';
+import { type BinaryAsset, writeTempAsset } from './utils/assetOutput';
 
 /** 工具异常 */
 export class ToolError extends Error {
@@ -43,6 +44,16 @@ function json(value: unknown): void {
   if (store) pushText(store, JSON.stringify(value));
 }
 
+/**
+ * 写入临时文件并注入路径；label 用于多文件场景，输出为 "label: 路径"
+ */
+async function file(name: string, asset: BinaryAsset, label?: string): Promise<string> {
+  const filePath = await writeTempAsset(name, asset);
+  const store = toolStore.getStore();
+  if (store) pushText(store, label ? `${label}: ${filePath}` : filePath);
+  return filePath;
+}
+
 /** 注入图片块 */
 function image(block: ImageContent): void {
   toolStore.getStore()?.blocks.push(block);
@@ -57,6 +68,7 @@ function notice(content: string): void {
 
 /** 向工具结果添加内容 */
 export const ToolResult = {
+  file,
   image,
   json,
   text,
