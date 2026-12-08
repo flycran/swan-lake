@@ -210,7 +210,9 @@ HTML 中的元素带 `lid` 属性（图层 ID）和 `name` 属性（图层名，
 
 ## runDesignRuntime
 
-在画板虚拟 DOM 上执行 JS，代码在 async 上下文中执行，可以直接使用 `await`；`console` 输出会随执行实时返回，`console.crop` 截取的图片会一并返回。
+在画板虚拟 DOM 上执行 JS，代码按 async 函数体执行：可以直接使用顶层 `await`，也可以用 `return` 提前结束；`console` 输出会随执行实时返回，`console.crop` 截取的图片会一并返回。
+
+不要再用 `(async () => { … })()` 包裹代码：自调用函数里的 `return` 只退出该函数，里面的异常也不会作为工具异常返回（外层不会 await 它）。
 
 虚拟 DOM 只读，运行时的修改不会保存。
 
@@ -280,9 +282,8 @@ console.log(
 // 可切图层清单
 console.table([...document.querySelectorAll('[slice]')].map((el) => el.toJSON()));
 
-(async () => {
-  await console.crop(el);
-})();
+// 顶层 await 直接可用，无需自调用函数
+await console.crop(el);
 ```
 
 ## downloadDesignImage
