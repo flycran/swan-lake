@@ -80,7 +80,9 @@ export async function runScript(
   };
 
   const context = vm.createContext(sandbox);
-  // 代码在 async 上下文中执行，允许直接使用 await；严格模式下隐式全局与对冻结模型的写入都会抛错
+  // vm.Script 不支持顶层 await（只有模块可以），因此包成 async 函数体执行；
+  // 外层 await 保证 reject（包括 await 之后的异常）会作为工具异常返回，
+  // 也保证异步 console 输出在工具返回前写完。严格模式下隐式全局与对冻结模型的写入都会抛错。
   const script = `(async () => {\n'use strict';\n${code}\n})()`;
   await (vm.runInContext(script, context, {
     timeout: 2 * 60 * 1000,
