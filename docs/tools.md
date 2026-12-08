@@ -291,7 +291,6 @@ console.table(
 行为：
 
 - 只处理带切图资源的图层；`lid` 必须来自 `getDesignVdom` 的 HTML。
-- 请求的格式不存在时该项报错，不回退另一种格式。
 - PNG 默认输出 2x：源不是 2x（1x/3x/4x）时会重采样到 2x。
 - PNG 以图片内容返回；SVG 是矢量，原样返回且不受 2x 约束。
 - `output=path` 时每项返回 `lid: 绝对路径`。
