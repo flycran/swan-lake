@@ -32,13 +32,20 @@ export function getDesignVdomTool(server: McpServer) {
     },
     toolWrap(async ({ project_id, image_id, name, include_image, css_vars }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
-      const { version, tree } = await loadDesignTree(project_id, target.imageId);
+      const { version, tree, document } = await loadDesignTree(project_id, target.imageId);
       const root = buildVirtualDOM(tree, {
         cssVars: css_vars,
       });
       // body 内容即完整虚拟树，cssVars 模式下 body 首位还有 token 样式表
       if (include_image && version.url)
-        ToolResult.image(imageContent(await downloadDesignImage(version.url)));
+        ToolResult.image(
+          imageContent(
+            await downloadDesignImage(version.url, undefined, {
+              designWidth: tree.width,
+              sliceScale: document.sliceScale,
+            }),
+          ),
+        );
       return `\`\`\`html\n${formatHtml(root.ownerDocument.body)}\n\`\`\``;
     }),
   );

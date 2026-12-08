@@ -6,7 +6,7 @@
  */
 import { client } from '../../api/client.gen';
 import type { SketchImage } from '../design/model';
-import { resampleRaster, SOURCE_SCALE } from './resample';
+import { DEFAULT_SCALE, isResampleFormat, readImageMetadata, resampleRaster } from './resample';
 
 export type AssetFormat = 'png' | 'svg';
 
@@ -17,14 +17,49 @@ export interface AssetRef {
 
 export interface DownloadedAsset {
   data: ArrayBuffer;
+  /** 响应头 content-type；蓝湖 OSS 常返回 application/octet-stream，仅作展示，不参与重采样判断 */
   mimeType: string;
   url: string;
+}
+
+/** 推断有效源倍率所需的上下文 */
+export interface SourceScaleHint {
+  /** 该资产对应的 1x 设计尺寸宽度；整图用画板宽，切图用图层标注宽 */
+  designWidth?: number;
+  /** 设计源文档/版本 meta 的 sliceScale，实测不可用时兜底 */
+  sliceScale?: number;
 }
 
 const MIME: Record<AssetFormat, string> = {
   png: 'image/png',
   svg: 'image/svg+xml',
 };
+
+/**
+ * 有效源倍率，按可信度取值：
+ * 实测（资产像素宽 / 1x 设计尺寸宽）优先，其次 sliceScale，最后默认 2x。
+ */
+export function resolveSourceScale(params: {
+  pixelWidth?: number;
+  designWidth?: number;
+  sliceScale?: number;
+}): number {
+  const { pixelWidth, designWidth, sliceScale } = params;
+  if (
+    pixelWidth !== undefined &&
+    designWidth !== undefined &&
+    Number.isFinite(pixelWidth) &&
+    Number.isFinite(designWidth) &&
+    pixelWidth > 0 &&
+    designWidth > 0
+  ) {
+    return pixelWidth / designWidth;
+  }
+  if (sliceScale !== undefined && Number.isFinite(sliceScale) && sliceScale > 0) {
+    return sliceScale;
+  }
+  return DEFAULT_SCALE;
+}
 
 /** 下载资产 */
 export async function downloadAsset(url: string): Promise<DownloadedAsset> {
@@ -66,31 +101,62 @@ export function pickArtboardAsset(rawUrl: string): AssetRef {
 export async function downloadDesignSlice(
   image: SketchImage | undefined,
   format: AssetFormat = 'png',
-  scale: number = SOURCE_SCALE,
+  scale: number = DEFAULT_SCALE,
+  hint: SourceScaleHint = {},
 ): Promise<DownloadedAsset> {
   const ref = pickSliceAsset(image, format);
   if (!ref) throw new Error('切图缺少可用资源');
-  return maybeResample(await downloadAsset(ref.url), scale);
+  return maybeResample(await downloadAsset(ref.url), scale, hint);
 }
 
 /** 下载设计图（整张画板原图） */
 export async function downloadDesignImage(
   url: string,
-  scale: number = SOURCE_SCALE,
+  scale: number = DEFAULT_SCALE,
+  hint: SourceScaleHint = {},
 ): Promise<DownloadedAsset> {
-  return maybeResample(await downloadAsset(pickArtboardAsset(url).url), scale);
+  return maybeResample(await downloadAsset(pickArtboardAsset(url).url), scale, hint);
 }
 
-/** 仅光栅需要重采样；SVG 是矢量，倍率由使用方决定 */
-async function maybeResample(asset: DownloadedAsset, scale: number): Promise<DownloadedAsset> {
-  if (asset.mimeType !== 'image/png' || scale === SOURCE_SCALE) return asset;
-  const resampled = await resampleRaster(Buffer.from(asset.data), scale);
+/**
+ * 仅位图需要重采样；SVG 等非位图原样返回。
+ *
+ * 格式与尺寸以 sharp 的 metadata 为唯一事实来源，不信任 content-type：
+ * 蓝湖 OSS 常返回 application/octet-stream。按目标倍率 / 有效源倍率换算，
+ * 比值为 1 时跳过。
+ */
+async function maybeResample(
+  asset: DownloadedAsset,
+  scale: number,
+  hint: SourceScaleHint,
+): Promise<DownloadedAsset> {
+  const data = Buffer.from(asset.data);
+  let meta: Awaited<ReturnType<typeof readImageMetadata>>;
+  try {
+    meta = await readImageMetadata(data);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`资产不是可识别的图片：${asset.url}（${reason}）`);
+  }
+  // sharp 的 format 是唯一判据；SVG 等非位图原样返回，不看响应头
+  if (!isResampleFormat(meta.format)) return asset;
+
+  const sourceScale = resolveSourceScale({
+    pixelWidth: meta.width,
+    designWidth: hint.designWidth,
+    sliceScale: hint.sliceScale,
+  });
+  if (scale === sourceScale) return asset;
+
+  const resampled = await resampleRaster(data, scale, sourceScale);
   return {
     ...asset,
     data: resampled.data.buffer.slice(
       resampled.data.byteOffset,
       resampled.data.byteOffset + resampled.data.byteLength,
     ) as ArrayBuffer,
+    // resampleRaster 一律输出 PNG；不改标签会得到 PNG 字节 + image/jpeg 头
+    mimeType: 'image/png',
   };
 }
 

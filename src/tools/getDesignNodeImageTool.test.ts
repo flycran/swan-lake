@@ -53,6 +53,7 @@ function mockCropSuccess(): void {
   mockedLoad.mockResolvedValue({
     info: {},
     version: { url: 'https://example.com/board.png' },
+    document: { sliceScale: 4 },
     tree,
   } as never);
   mockedDownload.mockResolvedValue({
@@ -95,7 +96,10 @@ describe('getDesignNodeImageTool', () => {
     });
 
     expect(result.content).toEqual([imageBlock([1, 2, 3])]);
-    expect(mockedDownload).toHaveBeenCalledWith('https://example.com/board.png');
+    expect(mockedDownload).toHaveBeenCalledWith('https://example.com/board.png', undefined, {
+      designWidth: 100,
+      sliceScale: 4,
+    });
     expect(mockedCrop).toHaveBeenCalledWith(expect.any(Buffer), tree, [nodeId], 2);
   });
 
@@ -214,6 +218,7 @@ describe('getDesignNodeImageTool', () => {
     mockedLoad.mockResolvedValue({
       info: {},
       version: { url: 'https://example.com/board.png' },
+      document: { sliceScale: 4 },
       tree: root,
     } as never);
     mockedDownload.mockResolvedValue({

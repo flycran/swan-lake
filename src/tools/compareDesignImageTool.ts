@@ -257,14 +257,17 @@ async function handle(params: compareDesignImageParams): Promise<void> {
     image_id: params.image_id,
     name: params.name,
   });
-  const { version, tree } = await loadDesignTree(params.project_id, target.imageId);
+  const { version, tree, document } = await loadDesignTree(params.project_id, target.imageId);
   if (!version.url) throw new Error('画板缺少原图 URL');
 
   const rootWidth = tree.width ?? 0;
   const rootHeight = tree.height ?? 0;
   if (rootWidth <= 0 || rootHeight <= 0) throw new Error('设计图缺少有效尺寸');
 
-  const designAsset = await downloadDesignImage(version.url);
+  const designAsset = await downloadDesignImage(version.url, undefined, {
+    designWidth: tree.width,
+    sliceScale: document.sliceScale,
+  });
   const design = await normalizeImage(Buffer.from(designAsset.data));
   const screenshot = await readScreenshotSource({
     path: params.screenshot_path,

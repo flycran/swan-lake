@@ -49,6 +49,7 @@ beforeEach(async () => {
   mockedLoad.mockResolvedValue({
     info: {},
     version: { url: boardUrl },
+    document: { sliceScale: 4 },
     tree: { id: 'root', level: 0, width: 100, height: 100, children: [] },
   } as never);
   mockedDownload.mockResolvedValue(pngAsset);
@@ -66,13 +67,19 @@ describe('downloadDesignImageTool', () => {
         mimeType: 'image/png',
       },
     ]);
-    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, 2);
+    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, 2, {
+      designWidth: 100,
+      sliceScale: 4,
+    });
   });
 
   it('scale 透传给下载层', async () => {
     await callTool({ project_id: projectId, image_id: imageId, scale: 1 }, client);
 
-    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, 1);
+    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, 1, {
+      designWidth: 100,
+      sliceScale: 4,
+    });
   });
 
   it('output=path 时写入临时命名空间并返回本地路径', async () => {

@@ -27,9 +27,12 @@ export function runDesignRuntimeTool(server: McpServer) {
     },
     toolWrap(async ({ project_id, image_id, name, code, css_vars }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
-      const { version, tree } = await loadDesignTree(project_id, target.imageId);
+      const { version, tree, document } = await loadDesignTree(project_id, target.imageId);
       const root = buildVirtualDOM(tree, { cssVars: css_vars });
-      await runScript(root, code, version.url);
+      await runScript(root, code, version.url, {
+        designWidth: tree.width,
+        sliceScale: document.sliceScale,
+      });
     }),
   );
 }

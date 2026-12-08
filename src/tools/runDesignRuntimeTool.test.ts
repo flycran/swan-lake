@@ -72,6 +72,7 @@ describe('runDesignRuntimeTool', () => {
     mockedLoad.mockResolvedValue({
       info: {},
       version: { url: 'https://lanhu.example.test/board.png' },
+      document: { sliceScale: 4 },
       tree,
     } as never);
     mockedDownload.mockResolvedValue({

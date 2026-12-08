@@ -28,12 +28,12 @@ export function downloadDesignSliceTool(server: McpServer) {
     'downloadDesignSlice',
     {
       description:
-        '下载切图：一次可传多个图层 lid。PNG 默认返回 2x 图片，scale=1 重采样为一半尺寸；SVG 返回源码文本。output=path 时保存到系统临时目录并返回本地路径。个别图层失败不影响其他图层，失败项以提示列出。',
+        '下载切图：一次可传多个图层 lid。PNG 默认输出 2x：按该图层标注宽实测源倍率，源不是 2x（1x/3x/4x）时重采样到 2x，与文档 sliceScale 无关；显式 scale 可改目标倍率（scale=1 → 1x）。SVG 是矢量，原样返回且不受 2x 约束。output=path 时保存到系统临时目录并返回本地路径。个别图层失败不影响其他图层，失败项以提示列出。',
       inputSchema,
     },
     toolWrap(async ({ project_id, image_id, name, lids, format, scale, output }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
-      const { tree } = await loadDesignTree(project_id, target.imageId);
+      const { tree, document } = await loadDesignTree(project_id, target.imageId);
       const { byId, duplicated } = indexLayerTree(tree);
 
       const results = await Promise.all(
@@ -47,7 +47,13 @@ export function downloadDesignSliceTool(server: McpServer) {
               const node = byId.get(lid);
               if (!node) throw new Error('未找到图层');
               if (!node.image) throw new Error('图层不是切图');
-              return { lid, asset: await downloadDesignSlice(node.image, format, scale) };
+              return {
+                lid,
+                asset: await downloadDesignSlice(node.image, format, scale, {
+                  designWidth: node.width,
+                  sliceScale: document.sliceScale,
+                }),
+              };
             } catch (error) {
               return { lid, reason: errorMessage(error) };
             }

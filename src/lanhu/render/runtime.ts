@@ -10,21 +10,23 @@ import { ToolResult } from '../../tool-result';
 import type { ConsoleMethod } from '../../utils/formatConsole';
 import { formatConsoleCall } from '../../utils/formatConsole';
 import { cropDesignRect } from '../asset/crop';
-import type { DownloadedAsset } from '../asset/download';
+import type { DownloadedAsset, SourceScaleHint } from '../asset/download';
 import { downloadDesignImage } from '../asset/download';
+import { DEFAULT_SCALE } from '../asset/resample';
 import { type LanhuDocument, type LanhuElement, LanhuElementView } from './vdom';
 
 export async function runScript(
   root: LanhuElement,
   code: string,
   imageUrl?: string,
+  sourceScaleHint: SourceScaleHint = {},
 ): Promise<void> {
   const rootInfo = root.info;
   let basePromise: Promise<DownloadedAsset> | null = null;
 
   const getBase = async (): Promise<DownloadedAsset> => {
     if (!imageUrl) throw new Error('设计画板版本缺少底图 URL');
-    basePromise ??= downloadDesignImage(imageUrl);
+    basePromise ??= downloadDesignImage(imageUrl, DEFAULT_SCALE, sourceScaleHint);
     return basePromise;
   };
 

@@ -75,6 +75,7 @@ beforeEach(async () => {
   mockedLoad.mockResolvedValue({
     info: {},
     version: { url: 'https://example.com/board.png' },
+    document: { sliceScale: 4 },
     tree,
   } as never);
   mockedDownloadSlice.mockImplementation(async (image) => (image?.imageUrl ? pngAsset : svgAsset));
@@ -102,8 +103,14 @@ describe('downloadDesignSliceTool', () => {
       { type: 'text', text: 'b\n```svg\n<svg/>\n```' },
     ]);
     expect(mockedDownloadSlice).toHaveBeenCalledTimes(2);
-    expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', 2);
-    expect(mockedDownloadSlice).toHaveBeenCalledWith(svgSlice.image, 'png', 2);
+    expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', 2, {
+      designWidth: 10,
+      sliceScale: 4,
+    });
+    expect(mockedDownloadSlice).toHaveBeenCalledWith(svgSlice.image, 'png', 2, {
+      designWidth: 10,
+      sliceScale: 4,
+    });
   });
 
   it('部分图层失败时返回成功切图和失败清单', async () => {
@@ -144,6 +151,7 @@ describe('downloadDesignSliceTool', () => {
     mockedLoad.mockResolvedValue({
       info: {},
       version: { url: 'https://example.com/board.png' },
+      document: { sliceScale: 4 },
       tree: { ...tree, children: [pngSlice, duplicate] },
     } as never);
 
@@ -166,7 +174,10 @@ describe('downloadDesignSliceTool', () => {
       scale: 1,
     });
 
-    expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', 1);
+    expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', 1, {
+      designWidth: 10,
+      sliceScale: 4,
+    });
   });
 
   it('output=path 时写入临时命名空间并返回本地路径', async () => {

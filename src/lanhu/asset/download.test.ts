@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // client-config 在模块加载时读取环境变量并创建缓存 fetch，须在 import 前完成注入
@@ -10,7 +11,13 @@ vi.mock('../../utils/cache', () => ({
   createCachedFetch: () => fetchMock,
 }));
 
-import { downloadAsset, pickSliceAsset } from './download';
+import {
+  downloadAsset,
+  downloadDesignImage,
+  downloadDesignSlice,
+  pickSliceAsset,
+  resolveSourceScale,
+} from './download';
 
 const pngUrl = 'https://lanhu-oss-2537-2.lanhuapp.com/slice.png';
 const svgUrl = 'https://lanhu-oss-2537-2.lanhuapp.com/slice.svg';
@@ -19,6 +26,36 @@ const svgUrl = 'https://lanhu-oss-2537-2.lanhuapp.com/slice.svg';
 function requestUrl(): string {
   const input = fetchMock.mock.calls.at(-1)?.[0] as Request | URL | string;
   return input instanceof Request ? input.url : String(input);
+}
+
+/** 自造测试图：红色纯色位图，不依赖任何真实项目资产 */
+function image(width: number, height: number): Promise<Buffer> {
+  return sharp({ create: { width, height, channels: 4, background: '#ff0000' } })
+    .png()
+    .toBuffer();
+}
+
+async function jpeg(width: number, height: number): Promise<Buffer> {
+  return sharp({ create: { width, height, channels: 4, background: '#ff0000' } })
+    .jpeg()
+    .toBuffer();
+}
+
+async function webp(width: number, height: number): Promise<Buffer> {
+  return sharp({ create: { width, height, channels: 4, background: '#ff0000' } })
+    .webp()
+    .toBuffer();
+}
+
+function respond(body: Buffer | Uint8Array | string, contentType = 'application/octet-stream') {
+  const bytes = typeof body === 'string' ? new TextEncoder().encode(body) : Uint8Array.from(body);
+  fetchMock.mockImplementation(
+    async () => new Response(bytes, { status: 200, headers: { 'Content-Type': contentType } }),
+  );
+}
+
+async function size(asset: { data: ArrayBuffer }): Promise<{ width?: number; height?: number }> {
+  return await sharp(Buffer.from(asset.data)).metadata();
 }
 
 beforeEach(() => {
@@ -56,5 +93,133 @@ describe('pickSliceAsset', () => {
       format: 'png',
     });
     expect(pickSliceAsset(undefined)).toBeNull();
+  });
+});
+
+describe('resolveSourceScale', () => {
+  it('实测优先于 sliceScale', () => {
+    expect(resolveSourceScale({ pixelWidth: 400, designWidth: 100, sliceScale: 2 })).toBe(4);
+  });
+
+  it('无法实测时用 sliceScale 兜底', () => {
+    expect(resolveSourceScale({ pixelWidth: 400, sliceScale: 4 })).toBe(4);
+  });
+
+  it('都没有时回退 2', () => {
+    expect(resolveSourceScale({ pixelWidth: 400 })).toBe(2);
+    expect(resolveSourceScale({ designWidth: 0, sliceScale: 0 })).toBe(2);
+  });
+});
+
+describe('downloadDesignImage 默认 2x', () => {
+  it('4x 源（400px / 100 设计宽）重采样为 2x', async () => {
+    respond(await image(400, 200));
+
+    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+
+    expect(await size(asset)).toMatchObject({ width: 200, height: 100 });
+    expect(asset.mimeType).toBe('image/png');
+  });
+
+  it('1x 源（100px / 100 设计宽）上采样为 2x', async () => {
+    respond(await image(100, 50), 'image/png');
+
+    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+
+    expect(await size(asset)).toMatchObject({ width: 200, height: 100 });
+  });
+
+  it('2x 源不重采样，字节保持不变', async () => {
+    const source = await image(200, 100);
+    respond(source, 'image/png');
+
+    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+
+    expect(Buffer.from(asset.data).equals(source)).toBe(true);
+    expect(asset.mimeType).toBe('image/png');
+  });
+
+  it('显式 scale=1 从 4x 源得到 1x', async () => {
+    respond(await image(400, 200));
+
+    const asset = await downloadDesignImage(pngUrl, 1, { designWidth: 100 });
+
+    expect(await size(asset)).toMatchObject({ width: 100, height: 50 });
+  });
+
+  it('显式 scale=3 从 2x 源得到 3x', async () => {
+    respond(await image(200, 100));
+
+    const asset = await downloadDesignImage(pngUrl, 3, { designWidth: 100 });
+
+    expect(await size(asset)).toMatchObject({ width: 300, height: 150 });
+  });
+
+  it('无实测上下文时用 sliceScale 兜底', async () => {
+    respond(await image(400, 200));
+
+    const asset = await downloadDesignImage(pngUrl, undefined, { sliceScale: 4 });
+
+    expect(await size(asset)).toMatchObject({ width: 200, height: 100 });
+  });
+
+  it('响应头 application/octet-stream 但字节是 PNG 时仍重采样', async () => {
+    respond(await image(400, 200), 'application/octet-stream');
+
+    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+
+    expect(await size(asset)).toMatchObject({ width: 200, height: 100 });
+    expect(asset.mimeType).toBe('image/png');
+  });
+
+  it('JPEG 源重采样后标成 image/png，字节也是 PNG', async () => {
+    respond(await jpeg(400, 200), 'image/jpeg');
+
+    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+
+    expect(await size(asset)).toMatchObject({ format: 'png', width: 200, height: 100 });
+    expect(asset.mimeType).toBe('image/png');
+  });
+
+  it('WEBP 源也能按实测倍率重采样', async () => {
+    respond(await webp(400, 200), 'application/octet-stream');
+
+    const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
+
+    expect(await size(asset)).toMatchObject({ format: 'png', width: 200, height: 100 });
+    expect(asset.mimeType).toBe('image/png');
+  });
+});
+
+describe('downloadDesignSlice 默认 2x', () => {
+  it('按图层标注宽实测倍率：200px / 50 设计宽 = 4x，默认输出 2x', async () => {
+    respond(await image(200, 100), 'image/png');
+
+    const asset = await downloadDesignSlice({ isNew: true, imageUrl: pngUrl }, 'png', undefined, {
+      designWidth: 50,
+    });
+
+    expect(await size(asset)).toMatchObject({ width: 100, height: 50 });
+    expect(asset.mimeType).toBe('image/png');
+  });
+
+  it('SVG 原样返回，不重采样，mimeType 保持 image/svg+xml', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>';
+    respond(svg, 'image/svg+xml');
+
+    const asset = await downloadDesignSlice({ isNew: true, svgUrl }, 'svg', undefined, {
+      designWidth: 10,
+    });
+
+    expect(Buffer.from(asset.data).toString('utf8')).toBe(svg);
+    expect(asset.mimeType).toBe('image/svg+xml');
+  });
+
+  it('非图片字节抛出带 URL 的错误，不静默回退', async () => {
+    respond('not an image at all');
+
+    await expect(downloadDesignImage(pngUrl, undefined, { designWidth: 100 })).rejects.toThrow(
+      '资产不是可识别的图片',
+    );
   });
 });

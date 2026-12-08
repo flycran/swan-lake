@@ -56,7 +56,7 @@ export const scale = z
   .number()
   .positive()
   .default(2)
-  .describe('导出倍率，默认 2（接口原图即设计标注的 2x）；传 1 会重采样为原图一半尺寸');
+  .describe('目标导出倍率，默认 2：按源实际倍率换算，源不是 2x 时会重采样到 2x；传 1 输出 1x');
 
 export const output = z
   .enum(['image', 'path'])
