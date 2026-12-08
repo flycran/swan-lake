@@ -85,3 +85,31 @@ export const text_offset = z
   .describe(
     '* 只在无法正常获取完整工具响应时使用，结果将按照长度被跳过开头的部分，并且会强制格式化成文本，json结构会被破坏。谨慎使用',
   );
+
+export const doc_id = z
+  .string()
+  .regex(
+    /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/,
+    '不是有效的uuid',
+  )
+  .describe('文档ID，来自 listProductDocuments 返回的 doc_id');
+
+export const doc_ids = z.array(doc_id).min(1).max(20).describe('要下载的文档ID列表，最多 20 个');
+
+export const page_file = z
+  .string()
+  .min(1)
+  .max(300)
+  .describe('页面文件名，取自 getProductDocumentPages 返回的 file');
+
+export const page_output = z
+  .enum(['html', 'image', 'path'])
+  .default('image')
+  .describe(
+    '返回形式：image 返回整页截图（默认）；html 返回页面 HTML，不需要浏览器；path 保存截图到系统临时目录并返回本地路径',
+  );
+
+export const with_screenshots = z
+  .boolean()
+  .default(false)
+  .describe('是否为每个页面生成截图；开启后会启动浏览器，页数较多时明显变慢');
