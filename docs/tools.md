@@ -350,3 +350,119 @@ console.table(
 ## 临时文件
 
 `output=path` 时文件写入 `<系统临时目录>/swan-lake/`，返回绝对路径。文件名经过跨平台安全字符清洗并附加原文件名的哈希。
+
+## 产品文档（实验性）
+
+> 实验性功能：接口与返回结构可能随使用反馈调整。
+
+产品文档是项目里的 PRD / 原型等文件，通过 `listProductDocuments` 获取。按 `type` 分两类：
+
+- `axure`：可读页面目录、页面 HTML、页面截图
+- `pdf` / `word` / `ppt` / `excel`：只能下载源文件，内容读取交给本地工具
+
+### 浏览器（可选）
+
+不装浏览器也能用：文档列表、页面目录、页面 HTML、源文件下载都不需要它。只有页面截图（`getProductDocumentPage` 的 `image` / `path`、`getProductDocumentPages` 的 `screenshots=true`）需要 Chromium。
+
+按优先级：
+
+1. **推荐**：装一个专用内核
+
+   ```bash
+   npx playwright-core install chromium
+   ```
+
+2. **其次**：指定已有浏览器，任选一个环境变量
+
+   | 变量                           | 说明                                                     |
+   | ------------------------------ | -------------------------------------------------------- |
+   | `SWAN_LAKE_BROWSER_EXECUTABLE` | 浏览器可执行文件路径                                     |
+   | `SWAN_LAKE_BROWSER_CHANNEL`    | `chrome` / `msedge` / `chromium`，使用系统已安装的浏览器 |
+   | `SWAN_LAKE_BROWSER_CDP`        | 已开启调试端口的浏览器地址，如 `http://127.0.0.1:9222`   |
+
+   三个变量同时设置会报配置冲突。工具不会自动探测系统浏览器，不配置就只用第 1 种安装的内核。
+
+### listProductDocuments（实验性）
+
+列出项目下的产品文档。
+
+| 参数                                          | 类型 | 默认 | 说明       |
+| --------------------------------------------- | ---- | ---- | ---------- |
+| `team_id` / `project_id`                      | uuid | —    | 必填       |
+| `limit` / `offset` / `search` / `text_offset` | —    | —    | 见通用约定 |
+
+返回：
+
+```json
+{
+  "total": 2,
+  "documents": [
+    {
+      "doc_id": "2ee2f726-aedb-43f0-a73a-0f39d553a48e",
+      "name": "蓝湖演示Axure文档",
+      "type": "axure",
+      "update_time": "2020-09-29T03:40:36.000Z"
+    }
+  ]
+}
+```
+
+### downloadProductDocuments（实验性）
+
+把非 Axure 文档下载到本地，返回绝对路径。只下载，不解析内容。
+
+| 参数         | 类型        | 说明            |
+| ------------ | ----------- | --------------- |
+| `project_id` | uuid        | 必填            |
+| `doc_ids`    | uuid[] 1–20 | 要下载的文档 ID |
+
+每个文件一行「名称（类型）+ 绝对路径」：
+
+```text
+【蓝湖 Axure 客户端】教程（pdf）
+/tmp/swan-lake/axure-file/ead26e96-….pdf
+```
+
+- 文件按源文件地址的末段命名，同一文件重复调用直接复用
+- 文件放在系统临时目录，可能被系统清理
+- 单个文件下载失败时出现在响应的「提示」里，不影响其它文件
+- Axure 文档会提示改用 `getProductDocumentPages`
+
+### getProductDocumentPages（实验性）
+
+返回 Axure 文档的页面目录。
+
+| 参数          | 类型    | 默认    | 说明                                                 |
+| ------------- | ------- | ------- | ---------------------------------------------------- |
+| `project_id`  | uuid    | —       | 必填                                                 |
+| `doc_id`      | uuid    | —       | 必填                                                 |
+| `screenshots` | boolean | `false` | 为每页生成截图并返回路径，最多 20 页；需要浏览器内核 |
+
+返回：
+
+```json
+{
+  "document": { "doc_id": "…", "name": "蓝湖演示Axure文档", "version": "…" },
+  "total": 11,
+  "pages": [{ "file": "发现-推荐.html", "name": "发现-推荐", "path": ["蓝湖音乐APP"], "depth": 2 }]
+}
+```
+
+`screenshots=true` 时每页多一个 `screenshot` 字段，值为本地 PNG 绝对路径。
+
+### getProductDocumentPage（实验性）
+
+读取 Axure 文档的单个页面。
+
+| 参数         | 类型                        | 默认    | 说明                                       |
+| ------------ | --------------------------- | ------- | ------------------------------------------ |
+| `project_id` | uuid                        | —       | 必填                                       |
+| `doc_id`     | uuid                        | —       | 必填                                       |
+| `page`       | string                      | —       | 页面文件名，取自 `getProductDocumentPages` |
+| `output`     | `html` \| `image` \| `path` | `image` | 截图、HTML，或截图路径                     |
+
+- `image`（默认）：返回整页截图，效果最直观
+- `html`：返回页面 HTML，样式已内联，图片与链接指向原始地址；不需要浏览器
+- `path`：把整页截图写入临时目录并返回绝对路径
+
+`image` 和 `path` 需要本机有 Chromium：首次使用可执行 `npx playwright-core install chromium`。浏览器不可用时改用 `output=html`。
