@@ -92,12 +92,14 @@ describe('downloadAsset', () => {
 });
 
 describe('pickSliceAsset', () => {
-  it('请求格式缺失时回退另一种，都没有则返回 null', () => {
-    expect(pickSliceAsset({ isNew: true, svgUrl }, 'png')).toEqual({ url: svgUrl, format: 'svg' });
-    expect(pickSliceAsset({ isNew: true, imageUrl: pngUrl }, 'svg')).toEqual({
+  it('只返回请求的格式，不存在时返回 null', () => {
+    expect(pickSliceAsset({ isNew: true, imageUrl: pngUrl }, 'png')).toEqual({
       url: pngUrl,
       format: 'png',
     });
+    expect(pickSliceAsset({ isNew: true, svgUrl }, 'svg')).toEqual({ url: svgUrl, format: 'svg' });
+    expect(pickSliceAsset({ isNew: true, svgUrl }, 'png')).toBeNull();
+    expect(pickSliceAsset({ isNew: true, imageUrl: pngUrl }, 'svg')).toBeNull();
     expect(pickSliceAsset(undefined)).toBeNull();
   });
 });
@@ -232,6 +234,15 @@ describe('downloadDesignSlice 默认 2x', () => {
     expect(Buffer.from(asset.data).toString('utf8')).toBe(svg);
     expect(asset.format).toBe('svg');
     expect(asset.mimeType).toBe('image/svg+xml');
+  });
+
+  it('请求的格式不存在时报错，不回退另一种格式', async () => {
+    await expect(downloadDesignSlice({ isNew: true, svgUrl }, 'png')).rejects.toThrow(
+      '切图缺少 PNG 资源',
+    );
+    await expect(downloadDesignSlice({ isNew: true, imageUrl: pngUrl }, 'svg')).rejects.toThrow(
+      '切图缺少 SVG 资源',
+    );
   });
 
   it('非图片字节抛出带 URL 的错误，不静默回退', async () => {

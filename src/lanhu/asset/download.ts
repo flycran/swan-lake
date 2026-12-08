@@ -76,14 +76,13 @@ export async function downloadAsset(
   return { data: res.data, format, url };
 }
 
-/** 切图资源选格式；请求格式缺失时回退另一种 */
+/** 切图资源选格式；只取请求的格式，不存在时返回 null */
 export function pickSliceAsset(
   image: SketchImage | undefined,
   format: AssetFormat = 'png',
 ): AssetRef | null {
-  const png = image?.imageUrl ? { url: image.imageUrl, format: 'png' as const } : null;
-  const svg = image?.svgUrl ? { url: image.svgUrl, format: 'svg' as const } : null;
-  return format === 'png' ? (png ?? svg) : (svg ?? png);
+  if (format === 'svg') return image?.svgUrl ? { url: image.svgUrl, format: 'svg' } : null;
+  return image?.imageUrl ? { url: image.imageUrl, format: 'png' } : null;
 }
 
 /** 画板原图：剥离 OSS 变换参数，得到原始光栅 */
@@ -99,7 +98,7 @@ export async function downloadDesignSlice(
   hint: SourceScaleHint = {},
 ): Promise<DownloadedAsset> {
   const ref = pickSliceAsset(image, format);
-  if (!ref) throw new Error('切图缺少可用资源');
+  if (!ref) throw new Error(`切图缺少 ${format === 'svg' ? 'SVG' : 'PNG'} 资源`);
   return maybeResample(await downloadAsset(ref.url, ref.format), scale, hint);
 }
 
