@@ -118,6 +118,7 @@ describe('downloadDesignImage 默认 2x', () => {
     const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
 
     expect(await size(asset)).toMatchObject({ width: 200, height: 100 });
+    expect(asset.format).toBe('png');
     expect(asset.mimeType).toBe('image/png');
   });
 
@@ -136,6 +137,7 @@ describe('downloadDesignImage 默认 2x', () => {
     const asset = await downloadDesignImage(pngUrl, undefined, { designWidth: 100 });
 
     expect(Buffer.from(asset.data).equals(source)).toBe(true);
+    expect(asset.format).toBe('png');
     expect(asset.mimeType).toBe('image/png');
   });
 
@@ -203,16 +205,17 @@ describe('downloadDesignSlice 默认 2x', () => {
     expect(asset.mimeType).toBe('image/png');
   });
 
-  it('SVG 原样返回，不重采样，mimeType 保持 image/svg+xml', async () => {
+  it('SVG 原样返回：格式来自资源选择，不受 octet-stream 响应头影响', async () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>';
-    respond(svg, 'image/svg+xml');
+    respond(svg, 'application/octet-stream');
 
     const asset = await downloadDesignSlice({ isNew: true, svgUrl }, 'svg', undefined, {
       designWidth: 10,
     });
 
     expect(Buffer.from(asset.data).toString('utf8')).toBe(svg);
-    expect(asset.mimeType).toBe('image/svg+xml');
+    expect(asset.format).toBe('svg');
+    expect(asset.mimeType).toBe('application/octet-stream');
   });
 
   it('非图片字节抛出带 URL 的错误，不静默回退', async () => {

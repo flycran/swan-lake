@@ -77,6 +77,7 @@ describe('runDesignRuntimeTool', () => {
     } as never);
     mockedDownload.mockResolvedValue({
       data: await artboardPng(),
+      format: 'png',
       mimeType: 'image/png',
       url: 'https://lanhu.example.test/board.png',
     });

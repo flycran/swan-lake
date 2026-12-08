@@ -17,7 +17,12 @@ export interface AssetRef {
 
 export interface DownloadedAsset {
   data: ArrayBuffer;
-  /** 响应头 content-type；蓝湖 OSS 常返回 application/octet-stream，仅作展示，不参与重采样判断 */
+  /**
+   * 资源选择结果中的格式：切图来自 pickSliceAsset 选中的 ref.format，整图固定 png。
+   * 决定工具走图片还是 SVG 源码分支，不依赖响应头。
+   */
+  format: AssetFormat;
+  /** 响应头 content-type；蓝湖 OSS 常返回 application/octet-stream，仅作展示，不参与任何决策 */
   mimeType: string;
   url: string;
 }
@@ -61,8 +66,11 @@ export function resolveSourceScale(params: {
   return DEFAULT_SCALE;
 }
 
-/** 下载资产 */
-export async function downloadAsset(url: string): Promise<DownloadedAsset> {
+/** 下载资产；format 由资源选择结果决定，缺省时按扩展名推断仅用于直接调用 */
+export async function downloadAsset(
+  url: string,
+  format: AssetFormat = new URL(url).pathname.endsWith('.svg') ? 'svg' : 'png',
+): Promise<DownloadedAsset> {
   const parsed = new URL(url);
   const res = await client.get<ArrayBuffer, unknown, false>({
     security: [{ name: 'Cookie', type: 'apiKey' }],
@@ -77,6 +85,7 @@ export async function downloadAsset(url: string): Promise<DownloadedAsset> {
   const fallback = MIME[parsed.pathname.endsWith('.svg') ? 'svg' : 'png'];
   return {
     data: res.data,
+    format,
     mimeType: contentType?.split(';')[0]?.trim() || fallback,
     url,
   };
@@ -106,7 +115,7 @@ export async function downloadDesignSlice(
 ): Promise<DownloadedAsset> {
   const ref = pickSliceAsset(image, format);
   if (!ref) throw new Error('切图缺少可用资源');
-  return maybeResample(await downloadAsset(ref.url), scale, hint);
+  return maybeResample(await downloadAsset(ref.url, ref.format), scale, hint);
 }
 
 /** 下载设计图（整张画板原图） */
@@ -115,7 +124,8 @@ export async function downloadDesignImage(
   scale: number = DEFAULT_SCALE,
   hint: SourceScaleHint = {},
 ): Promise<DownloadedAsset> {
-  return maybeResample(await downloadAsset(pickArtboardAsset(url).url), scale, hint);
+  const ref = pickArtboardAsset(url);
+  return maybeResample(await downloadAsset(ref.url, ref.format), scale, hint);
 }
 
 /**

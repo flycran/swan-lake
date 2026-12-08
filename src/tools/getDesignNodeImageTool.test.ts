@@ -58,6 +58,7 @@ function mockCropSuccess(): void {
   } as never);
   mockedDownload.mockResolvedValue({
     data: new Uint8Array([1, 2, 3]).buffer,
+    format: 'png',
     mimeType: 'image/png',
     url: 'https://example.com/board.png',
   });
@@ -226,6 +227,7 @@ describe('getDesignNodeImageTool', () => {
         board.byteOffset,
         board.byteOffset + board.byteLength,
       ) as ArrayBuffer,
+      format: 'png',
       mimeType: 'image/png',
       url: 'https://example.com/board.png',
     });

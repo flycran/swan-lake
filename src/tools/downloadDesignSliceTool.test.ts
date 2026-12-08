@@ -25,11 +25,13 @@ const imageId = '00000000-0000-4000-8000-000000000002';
 
 const pngAsset = {
   data: new Uint8Array([1, 2, 3]).buffer,
+  format: 'png' as const,
   mimeType: 'image/png',
   url: 'https://example.com/a.png',
 };
 const svgAsset = {
   data: new TextEncoder().encode('<svg/>').buffer as ArrayBuffer,
+  format: 'svg' as const,
   mimeType: 'image/svg+xml',
   url: 'https://example.com/b.svg',
 };
@@ -111,6 +113,29 @@ describe('downloadDesignSliceTool', () => {
       designWidth: 10,
       sliceScale: 4,
     });
+  });
+
+  it('octet-stream 响应头不影响分支：SVG 走源码文本，PNG 走图片', async () => {
+    mockedDownloadSlice.mockImplementation(async (image) =>
+      image?.svgUrl
+        ? { ...svgAsset, mimeType: 'application/octet-stream' }
+        : { ...pngAsset, mimeType: 'application/octet-stream' },
+    );
+
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      lids: ['a', 'b'],
+    });
+
+    expect(result.content).toEqual([
+      {
+        type: 'image',
+        data: Buffer.from([1, 2, 3]).toString('base64'),
+        mimeType: 'application/octet-stream',
+      },
+      { type: 'text', text: 'b\n```svg\n<svg/>\n```' },
+    ]);
   });
 
   it('部分图层失败时返回成功切图和失败清单', async () => {

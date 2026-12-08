@@ -26,6 +26,7 @@ const boardUrl = 'https://example.com/board.png';
 
 const pngAsset = {
   data: new Uint8Array([1, 2, 3]).buffer,
+  format: 'png' as const,
   mimeType: 'image/png',
   url: boardUrl,
 };

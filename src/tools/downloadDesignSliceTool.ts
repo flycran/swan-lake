@@ -66,7 +66,8 @@ export function downloadDesignSliceTool(server: McpServer) {
           ToolResult.notice(`图层 ${result.lid} 处理失败：${result.reason}`);
           continue;
         }
-        const isSvg = result.asset.mimeType === 'image/svg+xml';
+        // 格式来自资源选择结果（pickSliceAsset），不依赖响应头
+        const isSvg = result.asset.format === 'svg';
         if (output === 'path') {
           const filePath = await writeTempAsset(
             `slice-${target.imageId}-${result.lid}-${scale}x.${isSvg ? 'svg' : 'png'}`,
