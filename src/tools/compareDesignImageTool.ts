@@ -49,12 +49,12 @@ const inputSchema = z.object({
   design_crop: cropSchema
     .optional()
     .describe(
-      '设计图裁剪框，默认整张画板。x/y/width/height 支持三种形态：数字（按 px，1x 设计坐标，相对画板左上角）、"10px"（按 px）或 "10%"（相对画板宽高，0-100 百分比）；其它字符串与旧 unit 字段会被拒绝',
+      '设计图裁剪框，默认整张画板。x/y/width/height 支持三种形态：数字（按 px，1x 设计坐标，相对画板左上角）、"10px"（按 px）或 "10%"（相对画板宽高，0-100 百分比）',
     ),
   screenshot_crop: cropSchema
     .optional()
     .describe(
-      '截图裁剪框，默认整张截图。x/y/width/height 支持三种形态：数字（按 px，相对截图左上角）、"10px"（按 px）或 "10%"（相对截图宽高，0-100 百分比）；其它字符串与旧 unit 字段会被拒绝。用于裁掉浏览器边框或只对比页面某段',
+      '截图裁剪框，默认整张截图。x/y/width/height 支持三种形态：数字（按 px，相对截图左上角）、"10px"（按 px）或 "10%"（相对截图宽高，0-100 百分比）。用于裁掉浏览器边框或只对比页面某段',
     ),
   compare_size: z
     .enum(['auto', 'design', 'screenshot'])
@@ -94,7 +94,7 @@ const inputSchema = z.object({
     .array(cropSchema)
     .default([])
     .describe(
-      '忽略区域（如状态栏、时间、头像），坐标相对 screenshot_crop；x/y/width/height 支持数字（px）、"10px" 或 "10%"（相对 screenshot_crop 宽高，0-100 百分比），其它字符串与旧 unit 字段会被拒绝；不计入差异和分母',
+      '忽略区域（如状态栏、时间、头像），坐标相对 screenshot_crop；x/y/width/height 支持数字（px）、"10px" 或 "10%"（相对 screenshot_crop 宽高，0-100 百分比）；不计入差异和分母',
     ),
   max_compare_pixels: z
     .number()

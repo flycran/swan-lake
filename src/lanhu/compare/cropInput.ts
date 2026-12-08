@@ -103,8 +103,7 @@ const unitDeprecated = z
       message:
         'unit 已废弃：请直接在坐标里带单位，百分比传 "50%"（0-100），px 可省略单位或传 "50px"',
     });
-  })
-  .describe('已废弃，不要传；请使用 "10px" / "10%" 字符串');
+  });
 
 const xDescription = '水平坐标。数字按 px；"10px" 按 px；"10%" 按参照宽度百分比（0-100）。默认 0';
 const yDescription = '垂直坐标。数字按 px；"10px" 按 px；"10%" 按参照高度百分比（0-100）。默认 0';
