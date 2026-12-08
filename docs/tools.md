@@ -321,17 +321,23 @@ console.table(
 | `image_id` / `name`  | —                                  | 二选一     | 画板定位                                                     |
 | `screenshot_path`    | string                             | —          | 截图本地绝对路径；与 `screenshot_base64` 二选一              |
 | `screenshot_base64`  | string                             | —          | 裸 base64 或 `data:image/...;base64,...`                     |
-| `design_crop`        | `{x,y,width,height,unit}`          | 整张画板   | 设计图裁剪；`unit=px` 为 1x 设计单位，`percent` 相对画板     |
-| `screenshot_crop`    | `{x,y,width,height,unit}`          | 整张截图   | 截图裁剪；`unit=px` 相对截图，`percent` 相对截图宽高         |
+| `design_crop`        | `{x,y,width,height}`               | 整张画板   | 设计图裁剪；数字按 px，`"10px"` 按 px，`"10%"` 相对画板宽高  |
+| `screenshot_crop`    | `{x,y,width,height}`               | 整张截图   | 截图裁剪；数字按 px，`"10px"` 按 px，`"10%"` 相对截图宽高    |
 | `compare_size`       | `auto` \| `design` \| `screenshot` | `auto`     | 统一比例的基准；`auto` 不放大任何一方                        |
 | `aspect_mode`        | `strict` \| `fill`                 | `strict`   | 宽高比不一致时：报错或拉伸                                   |
 | `threshold`          | number 0–1                         | `0.1`      | pixelmatch 感知色差阈值，越小越敏感                          |
 | `include_aa`         | boolean                            | `false`    | 是否把抗锯齿像素计入差异                                     |
 | `grid_size`          | integer 4–128                      | `16`       | 差异区域聚合块大小（对比画布像素）                           |
 | `max_regions`        | integer 1–50                       | `8`        | 返回的差异区域上限                                           |
-| `ignore_regions`     | `{x,y,width,height,unit}[]`        | `[]`       | 忽略区域（状态栏、时间、头像等），坐标相对 `screenshot_crop` |
+| `ignore_regions`     | `{x,y,width,height}[]`             | `[]`       | 忽略区域（状态栏、时间、头像等），坐标相对 `screenshot_crop` |
 | `max_compare_pixels` | integer                            | `10000000` | 对比画布像素上限，超出时等比缩小                             |
 | `output`             | `image` \| `path`                  | `image`    | 返回图片，或把差异图写入临时目录并返回路径                   |
+
+裁剪坐标（`design_crop` / `screenshot_crop` / `ignore_regions`）统一支持三种形态：
+
+- 数字：按 px；
+- `"10px"`：按 px；
+- `"10%"`：0-100 百分比，分别相对画板 / 截图 / `screenshot_crop` 的宽高。
 
 行为：
 
