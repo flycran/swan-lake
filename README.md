@@ -63,15 +63,16 @@ Swan Lake 读取蓝湖的源数据并自行归一化，从设计之初就兼容�
 
 ### 与主流方案的对比
 
-| 项目             | Swan Lake                         | [官方 MCP](https://lanhumcp.com) | [dsphper/lanhu-mcp](https://github.com/dsphper/lanhu-mcp) | [MrDgbot/lanhu-mcp](https://github.com/MrDgbot/lanhu-mcp) |
-| ---------------- | --------------------------------- | -------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
-| 实现             | TypeScript                        | 官方闭源客户端（Node 24）        | Python + Playwright                                       | TypeScript                                                |
-| 设计数据形态     | 带计算样式的虚拟 DOM              | 原始设计 JSON + 素材             | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
-| 任意脚本查询     | ✅ `runDesignRuntime`             | —                                | —                                                         | —                                                         |
-| 依赖真实浏览器   | 否，linkedom 虚拟 DOM             | 登录用 Playwright                | 是，需要 Chromium                                         | 否                                                        |
-| 设计图与截图对比 | ✅ `compareDesignImage`（实验性） | —                                | —                                                         | —                                                         |
-| 费用/额度        | 免费开源                          | 免费 10 次（累计），Pro 不限次   | 免费开源                                                  | 免费开源                                                  |
-| 主要定位         | 设计数据读取、还原与走查          | 官方设计读取，按次计费           | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
+| 项目             | Swan Lake                                                   | [官方 MCP](https://lanhumcp.com) | [dsphper/lanhu-mcp](https://github.com/dsphper/lanhu-mcp) | [MrDgbot/lanhu-mcp](https://github.com/MrDgbot/lanhu-mcp) |
+| ---------------- | ----------------------------------------------------------- | -------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
+| 实现             | TypeScript                                                  | 官方闭源客户端（Node 24）        | Python + Playwright                                       | TypeScript                                                |
+| 设计数据形态     | 带计算样式的虚拟 DOM                                        | 原始设计 JSON + 素材             | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
+| 任意脚本查询     | ✅ `runDesignRuntime`                                       | —                                | —                                                         | —                                                         |
+| 依赖真实浏览器   | 否，linkedom 虚拟 DOM                                       | 登录用 Playwright                | 是，需要 Chromium                                         | 否                                                        |
+| 设计图与截图对比 | ✅ `compareDesignImage`（实验性）                           | —                                | —                                                         | —                                                         |
+| 产品文档         | ✅ Axure 页面 HTML / 截图；PDF、Office 源文件下载（实验性） | 未确认                           | Axure 页面文本与截图                                      | 未确认                                                    |
+| 费用/额度        | 免费开源                                                    | 免费 10 次（累计），Pro 不限次   | 免费开源                                                  | 免费开源                                                  |
+| 主要定位         | 设计数据读取、还原与走查                                    | 官方设计读取，按次计费           | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
 
 以上对比依据各项目公开文档整理，能力范围以其最新说明为准；官方免费额度为账户累计次数，以个人中心显示为准。
 
@@ -87,6 +88,25 @@ Swan Lake 会检查蓝湖接口返回的数据结构有没有变。比对或检�
 
 - 使用：Node.js 20+
 - 开发与发布：Bun 1.4.2（见 `packageManager`）
+- 浏览器：可选。产品文档的页面截图需要 Chromium，推荐 `npx playwright-core install chromium`；不安装也能使用其它功能
+
+### 关于浏览器内核
+
+默认只用 Playwright 管理的 Chromium，不会自动探测或用你系统里的浏览器。不装内核时，除产品文档截图外的功能都正常。
+
+```bash
+npx playwright-core install chromium
+```
+
+已经装了 Chrome / Edge，也可以用环境变量指定，任选一个：
+
+| 变量                           | 说明                                                     |
+| ------------------------------ | -------------------------------------------------------- |
+| `SWAN_LAKE_BROWSER_EXECUTABLE` | 浏览器可执行文件路径                                     |
+| `SWAN_LAKE_BROWSER_CHANNEL`    | `chrome` / `msedge` / `chromium`，使用系统已安装的浏览器 |
+| `SWAN_LAKE_BROWSER_CDP`        | 已开启调试端口的浏览器地址，如 `http://127.0.0.1:9222`   |
+
+同时设置多个会报配置冲突。详细说明见 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md#浏览器可选)。
 
 ## 🚀快速开始
 
@@ -128,19 +148,23 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 
 ## 🧰工具
 
-| 工具                           | 用途                                           |
-| ------------------------------ | ---------------------------------------------- |
-| `listTeams`                    | 列出当前账号加入的全部团队                     |
-| `listTeamProjects`             | 列出指定团队下的全部项目                       |
-| `listProjectSectors`           | 列出项目下的分组                               |
-| `listProjectImages`            | 列出项目下的画板（可按分组过滤、搜索、分页）   |
-| `getProjectBoardMap`（实验性） | 按画板位置生成总看板大纲（区域 / 邻近组 / 行） |
-| `getDesignVdom`                | 获取画板底图与虚拟 DOM（HTML）                 |
-| `runDesignRuntime`             | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式   |
-| `downloadDesignImage`          | 下载整张画板原图                               |
-| `downloadDesignSlice`          | 按 `lid` 导出切图（PNG / SVG）                 |
-| `getDesignNodeImage`           | 按 `lid` 从底图裁剪截图                        |
-| `compareDesignImage`（实验性） | 设计图与实现截图对比，返回差异区域与候选图层   |
+| 工具                                 | 用途                                           |
+| ------------------------------------ | ---------------------------------------------- |
+| `listTeams`                          | 列出当前账号加入的全部团队                     |
+| `listTeamProjects`                   | 列出指定团队下的全部项目                       |
+| `listProjectSectors`                 | 列出项目下的分组                               |
+| `listProjectImages`                  | 列出项目下的画板（可按分组过滤、搜索、分页）   |
+| `getProjectBoardMap`（实验性）       | 按画板位置生成总看板大纲（区域 / 邻近组 / 行） |
+| `getDesignVdom`                      | 获取画板底图与虚拟 DOM（HTML）                 |
+| `runDesignRuntime`                   | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式   |
+| `downloadDesignImage`                | 下载整张画板原图                               |
+| `downloadDesignSlice`                | 按 `lid` 导出切图（PNG / SVG）                 |
+| `getDesignNodeImage`                 | 按 `lid` 从底图裁剪截图                        |
+| `compareDesignImage`（实验性）       | 设计图与实现截图对比，返回差异区域与候选图层   |
+| `listProductDocuments`（实验性）     | 列出项目下的产品文档                           |
+| `downloadProductDocuments`（实验性） | 下载 PDF / Word / PPT / Excel 源文件           |
+| `getProductDocumentPages`（实验性）  | 读取 Axure 文档的页面目录                      |
+| `getProductDocumentPage`（实验性）   | 读取 Axure 单个页面的 HTML 或截图              |
 
 完整的参数、返回值和示例见 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)。
 

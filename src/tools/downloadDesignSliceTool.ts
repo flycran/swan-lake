@@ -4,7 +4,7 @@ import { type DownloadedAsset, downloadDesignSlice } from '../lanhu/asset/downlo
 import { loadDesignTree } from '../lanhu/design/load';
 import { duplicateLayerReason, indexLayerTree } from '../lanhu/design/tree';
 import { ToolResult, toolWrap } from '../tool-result';
-import { imageContent, writeTempAsset } from '../utils/assetOutput';
+import { imageContent } from '../utils/assetOutput';
 import { errorMessage, resolveImageTarget } from '../utils/designTarget';
 import { image_id, lids, name, output, project_id, scale } from '../utils/schema';
 
@@ -70,11 +70,11 @@ export function downloadDesignSliceTool(server: McpServer) {
         }
         const isSvg = result.asset.format === 'svg';
         if (output === 'path') {
-          const filePath = await writeTempAsset(
+          await ToolResult.file(
             `slice-${target.imageId}-${result.lid}-${scale}x.${isSvg ? 'svg' : 'png'}`,
             result.asset,
+            result.lid,
           );
-          ToolResult.text(`${result.lid}: ${filePath}`);
         } else if (isSvg) {
           const svg = Buffer.from(result.asset.data).toString('utf8');
           ToolResult.text(`${result.lid}\n\`\`\`svg\n${svg}\n\`\`\``);

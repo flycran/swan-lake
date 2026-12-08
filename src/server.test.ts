@@ -28,6 +28,10 @@ describe('server 服务端', () => {
       'downloadDesignSlice',
       'getDesignNodeImage',
       'compareDesignImage',
+      'listProductDocuments',
+      'downloadProductDocuments',
+      'getProductDocumentPages',
+      'getProductDocumentPage',
     ]);
   });
 });

@@ -2,9 +2,13 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { compareDesignImageTool } from './compareDesignImageTool';
 import { downloadDesignImageTool } from './downloadDesignImageTool';
 import { downloadDesignSliceTool } from './downloadDesignSliceTool';
+import { downloadProductDocumentsTool } from './downloadProductDocumentsTool';
 import { getDesignNodeImageTool } from './getDesignNodeImageTool';
 import { getDesignVdomTool } from './getDesignVdomTool';
+import { getProductDocumentPagesTool } from './getProductDocumentPagesTool';
+import { getProductDocumentPageTool } from './getProductDocumentPageTool';
 import { getProjectBoardMapTool } from './getProjectBoardMapTool';
+import { listProductDocumentsTool } from './listProductDocumentsTool';
 import { listProjectImagesTool } from './listProjectImagesTool';
 import { listProjectSectorsTool } from './listProjectSectorsTool';
 import { listTeamProjectsTool } from './listTeamProjectsTool';
@@ -24,4 +28,8 @@ export function registerTools(server: McpServer): void {
   downloadDesignSliceTool(server);
   getDesignNodeImageTool(server);
   compareDesignImageTool(server);
+  listProductDocumentsTool(server);
+  downloadProductDocumentsTool(server);
+  getProductDocumentPagesTool(server);
+  getProductDocumentPageTool(server);
 }

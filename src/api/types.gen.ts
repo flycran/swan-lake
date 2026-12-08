@@ -226,7 +226,7 @@ export type EnvelopeOfMultiInfo = Envelope & {
 };
 
 export type EnvelopeOfProductDocuments = Envelope & {
-    data?: {
+    result?: {
         default_group_id?: string;
         doc_can_download?: boolean;
         need_group?: boolean;

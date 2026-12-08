@@ -5,7 +5,7 @@ import { downloadDesignImage } from '../lanhu/asset/download';
 import { loadDesignTree } from '../lanhu/design/load';
 import { ToolError, ToolResult, toolWrap } from '../tool-result';
 import { formatLayerFailures } from '../utils';
-import { imageContent, writeTempAsset } from '../utils/assetOutput';
+import { imageContent } from '../utils/assetOutput';
 import { resolveImageTarget } from '../utils/designTarget';
 import { image_id, lids, name, output, project_id, scale } from '../utils/schema';
 
@@ -42,11 +42,11 @@ export function getDesignNodeImageTool(server: McpServer) {
 
       for (const cropped of images) {
         if (output === 'path') {
-          const filePath = await writeTempAsset(
+          await ToolResult.file(
             `node-${target.imageId}-${cropped.lid}-${scale}x.png`,
             cropped,
+            cropped.lid,
           );
-          ToolResult.text(`${cropped.lid}: ${filePath}`);
         } else {
           ToolResult.image(imageContent(cropped));
         }

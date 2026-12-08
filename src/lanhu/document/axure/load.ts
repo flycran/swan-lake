@@ -1,0 +1,55 @@
+import { loadProductDocument, type ProductDocumentMeta } from '../meta';
+import { buildAssetIndex, downloadPageAssets } from './download';
+import { fetchAxureAsset, fetchAxurePageMapping } from './fetch';
+import { type AxurePageMapping, parseAxurePageMapping } from './model';
+import {
+  type AxurePageRef,
+  type AxureProjectMapping,
+  listPages,
+  parseProjectMapping,
+} from './project';
+
+export interface LoadedAxureProject {
+  meta: ProductDocumentMeta;
+  mapping: AxureProjectMapping;
+  pages: AxurePageRef[];
+}
+
+/** 读取 Axure 文档的工程 mapping 与页面目录 */
+export async function loadAxureProject(
+  projectId: string,
+  docId: string,
+): Promise<LoadedAxureProject> {
+  const meta = await loadProductDocument(projectId, docId);
+  if (meta.type !== 'axure') throw new Error(`文档类型为 ${meta.type || '未知'}，不是 Axure`);
+  if (!meta.mappingUrl) throw new Error('文档缺少工程 mapping 地址');
+
+  const res = await fetchAxureAsset(new URL(meta.mappingUrl).pathname.replace(/^\//, ''));
+  if (res.error) throw new Error(`拉取工程 mapping 失败：${String(res.error)}`);
+
+  const { mapping, rootNodes } = parseProjectMapping(res.data);
+  return { meta, mapping, pages: listPages(rootNodes) };
+}
+
+export interface LoadedAxurePage {
+  page: AxurePageMapping;
+  /** src → sign_md5 */
+  index: Map<string, string>;
+}
+
+/** 读取单页 mapping 并把该页资源下载到本地 */
+export async function loadAxurePage(
+  project: LoadedAxureProject,
+  file: string,
+  storeDir: string,
+): Promise<LoadedAxurePage> {
+  const entry = project.mapping.pages[file];
+  if (!entry) throw new Error(`页面不存在：${file}`);
+
+  const res = await fetchAxurePageMapping(entry.mapping_md5);
+  if (res.error) throw new Error(`拉取页面 mapping 失败：${String(res.error)}`);
+
+  const page = parseAxurePageMapping(res.data);
+  await downloadPageAssets(page, { destDir: storeDir });
+  return { page, index: buildAssetIndex(page) };
+}

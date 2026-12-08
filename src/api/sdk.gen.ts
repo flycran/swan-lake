@@ -92,9 +92,7 @@ export const getProjectMultiInfo = <ThrowOnError extends boolean = false>(option
 /**
  * 项目的产品文档（Axure PRD/原型）列表
  *
- * 成功 code 同时接受数字 `0` 和字符串 `"00000"`（代码两者都判断
- * ——处理 code 时应宽容字符串/数字）。payload 先取 `data`，
- * 回退 `result`（代码两个都检查）。
+ * 成功 code 同时接受数字 `0` 和字符串 `"00000"`。payload 固定为 `result`。
  * `resources[].create_time`/`update_time` 是 RFC 2822 GMT 字符串
  * （如 "Fri, 09 Jan 2026 10:07:29 GMT"）——注意这与
  * /api/project/images 使用的 ISO-8601 UTC 不同。

@@ -522,7 +522,7 @@
       "get": {
         "summary": "项目的产品文档（Axure PRD/原型）列表",
         "deprecated": false,
-        "description": "成功 code 同时接受数字 `0` 和字符串 `\"00000\"`（代码两者都判断\n——处理 code 时应宽容字符串/数字）。payload 先取 `data`，\n回退 `result`（代码两个都检查）。\n`resources[].create_time`/`update_time` 是 RFC 2822 GMT 字符串\n（如 \"Fri, 09 Jan 2026 10:07:29 GMT\"）——注意这与\n/api/project/images 使用的 ISO-8601 UTC 不同。\n`resources[]` 每项在流量中观察到大量噪声字段：batch、group、\ngroup_to_source_id、height、home、is_replaced、layout_data、order、\npinyinname、position_x、position_y、share_id、sketch_id、source、\ntext_scale、trash_recovery、url、user_id、width。\n",
+        "description": "成功 code 同时接受数字 `0` 和字符串 `\"00000\"`。payload 固定为 `result`。\n`resources[].create_time`/`update_time` 是 RFC 2822 GMT 字符串\n（如 \"Fri, 09 Jan 2026 10:07:29 GMT\"）——注意这与\n/api/project/images 使用的 ISO-8601 UTC 不同。\n`resources[]` 每项在流量中观察到大量噪声字段：batch、group、\ngroup_to_source_id、height、home、is_replaced、layout_data、order、\npinyinname、position_x、position_y、share_id、sketch_id、source、\ntext_scale、trash_recovery、url、user_id、width。\n",
         "operationId": "listProductDocuments",
         "tags": [
           "project"
@@ -1500,7 +1500,7 @@
           {
             "type": "object",
             "properties": {
-              "data": {
+              "result": {
                 "type": "object",
                 "properties": {
                   "default_group_id": {
@@ -1577,7 +1577,7 @@
               }
             },
             "x-apifox-orders": [
-              "data"
+              "result"
             ],
             "x-apifox-ignore-properties": []
           }
