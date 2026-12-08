@@ -3,11 +3,12 @@
  *
  * 语义逐条对齐蓝湖 inspect 页（chunk inspect.61333967.js，webcrack 拆包模块 Lo9p.js）的
  * Web 代码面板：webPlCode / webPlFontCode / getBlurInfo / vectorXDandSKtoCSSDeg /
- * getFontWeight / colorFormat / getModel。凡官方留空（如 text-align、背景模糊）或官方
+ * getFontWeight / colorFormat / getModel。凡官方留空（如 text-align）或官方
  * 依赖非标准字段（shadowWebCalc 等运行时增强）的项同样留空，不做自有发挥；
  * 无法表达或数据缺失的项记入 unrepresented。
  */
 import type {
+  SketchBlur,
   SketchColor,
   SketchFont,
   SketchGradient,
@@ -286,23 +287,44 @@ function convertBorder(
   return {};
 }
 
-/** 官方 getBlurInfo：数组形态只认首个"高斯模糊"，radius 原值不缩放；背景模糊被忽略 */
+/**
+ * 官方 getBlurInfo（Lo9p.js:574-588）的逐行等价实现：
+ * - 数组形态（d2c 转换结果）取首个 type === "高斯模糊"，取不到则不输出；
+ *   数组里的背景模糊不参与输出；
+ * - 非数组对象（Sketch 直通文档）按 blurType === 3 输出 backdrop-filter，其余 filter；
+ * - 两条路径统一输出 `blur(radius px)`，radius 原值不缩放。
+ *
+ * 与官方的唯一差异：官方在 radius 缺失时直接拼出 `blur(undefinedpx)`，
+ * 这里沿用既有防御性处理，不输出该声明。
+ */
 function convertBlur(
   node: SketchNodeInfo,
   ctx: Ctx,
   unrepresented: string[],
 ): Record<string, string> {
-  const blurs = node.blur ?? [];
-  const gaussian = blurs.filter((blur) => blur.type === '高斯模糊')[0];
-  if (!gaussian) {
-    if (blurs.some((blur) => blur.type === '背景模糊')) {
-      unrepresented.push(
-        '背景模糊：官方数组形态路径不输出（仅 PS 链路 blurType===3 对象形态支持）',
-      );
+  const blur = node.blur;
+  if (!blur) return {};
+
+  let property = 'filter';
+  let target: SketchBlur;
+  if (Array.isArray(blur)) {
+    if (blur.length === 0) return {};
+    const gaussian = blur.filter((item) => item.type === '高斯模糊')[0];
+    if (!gaussian) {
+      if (blur.some((item) => item.type === '背景模糊')) {
+        unrepresented.push(
+          '背景模糊：数组形态路径不输出（对象形态 blurType===3 才走 backdrop-filter）',
+        );
+      }
+      return {};
     }
-    return {};
+    target = gaussian;
+  } else {
+    if (blur.blurType === 3) property = 'backdrop-filter';
+    target = blur;
   }
-  return { filter: ctx.value(`blur(${gaussian.radius ?? 0}px)`, gaussian.swatchName) };
+  if (target.radius === undefined) return {};
+  return { [property]: ctx.value(`blur(${target.radius}px)`, target.swatchName) };
 }
 
 /** 字体名双段输出，字重后缀剥离后两段相同："Roboto-Medium" → "Roboto, Roboto"；"PingFangSC" → "PingFang SC" */

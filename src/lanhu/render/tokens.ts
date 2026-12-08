@@ -145,7 +145,8 @@ export function tokenDeclarations(
     }
   }
 
-  for (const blur of node.blur ?? []) {
+  const blurs = Array.isArray(node.blur) ? node.blur : node.blur ? [node.blur] : [];
+  for (const blur of blurs) {
     if (blur.swatchName) assign(out, blur.swatchName, `blur(${fmt.length(blur.radius)})`);
   }
 

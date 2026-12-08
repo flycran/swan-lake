@@ -700,7 +700,8 @@ function applySharedStyle(node: SketchNodeInfo, layer: SourceLayer): void {
     for (const shadow of node.shadow) shadow.color.swatchName = shared.effects.name;
   }
   if (node.blur && shared.effects) {
-    for (const blur of node.blur) blur.swatchName = shared.effects.name;
+    const blurs = Array.isArray(node.blur) ? node.blur : [node.blur];
+    for (const blur of blurs) blur.swatchName = shared.effects.name;
   }
   if (node.borders && shared.stroke) {
     for (const border of node.borders) {

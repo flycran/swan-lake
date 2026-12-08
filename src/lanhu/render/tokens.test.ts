@@ -144,6 +144,17 @@ describe('token → CSS 自定义属性', () => {
     });
   });
 
+  it('模糊：数组与对象两种形态都收集 token', () => {
+    const arrayBlur: SketchNodeInfo = {
+      blur: [{ radius: 4, type: '高斯模糊', swatchName: 'effect/array' }],
+    };
+    const objectBlur: SketchNodeInfo = {
+      blur: { radius: 8, blurType: 3, swatchName: 'effect/object' },
+    };
+    expect(tokenDeclarations(arrayBlur, fmt)).toEqual({ '--effect-array': 'blur(4px)' });
+    expect(tokenDeclarations(objectBlur, fmt)).toEqual({ '--effect-object': 'blur(8px)' });
+  });
+
   it('无 token 的节点不产生声明', () => {
     const node: SketchNodeInfo = {
       width: 100,

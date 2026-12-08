@@ -112,6 +112,27 @@ describe('CSS 变量模式', () => {
     });
   });
 
+  it('对象形态 blur（Sketch 直通）在 CSS 变量模式下可收集并渲染', () => {
+    const blurTree: SketchLayerNode = {
+      id: 'card',
+      parentID: null,
+      type: 'shape',
+      width: 120,
+      height: 80,
+      level: 0,
+      children: [],
+      blur: { radius: 6, blurType: 3, swatchName: 'effect/blur' },
+    };
+
+    expect(collectTokenVariables(blurTree, tokenFormatters())).toEqual({
+      '--effect-blur': 'blur(6px)',
+    });
+
+    const root = buildVirtualDOM(blurTree, { cssVars: true });
+    expect(root.ownerDocument.body.innerHTML).toContain('--effect-blur: blur(6px);');
+    expect(root.getAttribute('style')).toContain('backdrop-filter: var(--effect-blur);');
+  });
+
   it('样式值改写为 var(--token)，变量声明只出现在开头的 style 标签', () => {
     const root = buildVirtualDOM(tree, { cssVars: true });
     const html = root.ownerDocument.body.innerHTML;
