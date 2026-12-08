@@ -53,7 +53,6 @@ function mockCropSuccess(): void {
   mockedLoad.mockResolvedValue({
     info: {},
     version: { url: 'https://example.com/board.png' },
-    document: { sliceScale: 4 },
     tree,
   } as never);
   mockedDownload.mockResolvedValue({
@@ -218,7 +217,6 @@ describe('getDesignNodeImageTool', () => {
     mockedLoad.mockResolvedValue({
       info: {},
       version: { url: 'https://example.com/board.png' },
-      document: { sliceScale: 4 },
       tree: root,
     } as never);
     mockedDownload.mockResolvedValue({

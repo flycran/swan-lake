@@ -77,7 +77,6 @@ beforeEach(async () => {
   mockedLoad.mockResolvedValue({
     info: {},
     version: { url: 'https://example.com/board.png' },
-    document: { sliceScale: 4 },
     tree,
   } as never);
   mockedDownloadSlice.mockImplementation(async (image) => (image?.imageUrl ? pngAsset : svgAsset));
@@ -174,7 +173,6 @@ describe('downloadDesignSliceTool', () => {
     mockedLoad.mockResolvedValue({
       info: {},
       version: { url: 'https://example.com/board.png' },
-      document: { sliceScale: 4 },
       tree: { ...tree, children: [pngSlice, duplicate] },
     } as never);
 

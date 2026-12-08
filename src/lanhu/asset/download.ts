@@ -115,6 +115,9 @@ async function maybeResample(
   scale: number,
   hint: SourceScaleHint,
 ): Promise<DownloadedAsset> {
+  // SVG 原样返回，不解析字节
+  if (asset.format === 'svg') return { ...asset, mimeType: 'image/svg+xml' };
+
   const data = Buffer.from(asset.data);
   let meta: Awaited<ReturnType<typeof readImageMetadata>>;
   try {
@@ -123,8 +126,6 @@ async function maybeResample(
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`资产不是可识别的图片：${asset.url}（${reason}）`);
   }
-  // SVG 原样返回
-  if (asset.format === 'svg') return { ...asset, mimeType: 'image/svg+xml' };
   // 未重采样的位图按实际格式给出 MIME
   if (!isResampleFormat(meta.format)) {
     return { ...asset, mimeType: mimeFromSharpFormat(meta.format) };

@@ -98,7 +98,6 @@ function mockDesign(design: Buffer): void {
   mockedLoad.mockResolvedValue({
     info: {},
     version: { url: 'https://example.com/board.png' },
-    document: { sliceScale: 4 },
     tree,
   } as never);
   mockedDownload.mockResolvedValue({
@@ -267,7 +266,6 @@ describe('compareDesignImageTool', () => {
     mockedLoad.mockResolvedValue({
       info: {},
       version: { url: 'https://example.com/board.png' },
-      document: { sliceScale: 4 },
       tree: {
         id: 'root',
         left: 0,

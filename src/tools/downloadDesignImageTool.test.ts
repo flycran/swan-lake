@@ -50,7 +50,6 @@ beforeEach(async () => {
   mockedLoad.mockResolvedValue({
     info: {},
     version: { url: boardUrl },
-    document: { sliceScale: 4 },
     tree: { id: 'root', level: 0, width: 100, height: 100, children: [] },
   } as never);
   mockedDownload.mockResolvedValue(pngAsset);

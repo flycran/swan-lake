@@ -3,9 +3,6 @@ import sharp from 'sharp';
 /** 默认目标倍率 */
 export const DEFAULT_SCALE = 2;
 
-/** 兼容旧名，等同于 DEFAULT_SCALE */
-export const SOURCE_SCALE = DEFAULT_SCALE;
-
 /** 可重采样的位图格式 */
 export const RESAMPLE_FORMATS = ['png', 'jpeg', 'webp'] as const;
 export type ResampleFormat = (typeof RESAMPLE_FORMATS)[number];
@@ -48,7 +45,7 @@ export function isResampleFormat(format: string): format is ResampleFormat {
 export async function resampleRaster(
   data: Buffer,
   scale: number,
-  sourceScale: number = SOURCE_SCALE,
+  sourceScale: number = DEFAULT_SCALE,
 ): Promise<ResampledRaster> {
   if (!Number.isFinite(scale) || scale <= 0) throw new Error('导出倍率必须为正数');
   if (!Number.isFinite(sourceScale) || sourceScale <= 0) throw new Error('源倍率必须为正数');
