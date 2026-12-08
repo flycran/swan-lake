@@ -74,7 +74,7 @@ describe('downloadAsset', () => {
   it('保留 URL 的查询参数（签名 URL 丢参数即失效）', async () => {
     const url = `${pngUrl}?Expires=1&Signature=x`;
 
-    await downloadAsset(url);
+    await downloadAsset(url, 'png');
 
     expect(requestUrl()).toBe(url);
   });

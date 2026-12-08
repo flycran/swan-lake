@@ -57,11 +57,8 @@ export function resolveSourceScale(params: {
   return pixelWidth / designWidth;
 }
 
-/** 下载资产；format 缺省时按 URL 扩展名推断 */
-export async function downloadAsset(
-  url: string,
-  format: AssetFormat = new URL(url).pathname.endsWith('.svg') ? 'svg' : 'png',
-): Promise<AssetDownload> {
+/** 下载资产；format 由资源选择结果决定 */
+export async function downloadAsset(url: string, format: AssetFormat): Promise<AssetDownload> {
   const parsed = new URL(url);
   const res = await client.get<ArrayBuffer, unknown, false>({
     security: [{ name: 'Cookie', type: 'apiKey' }],
