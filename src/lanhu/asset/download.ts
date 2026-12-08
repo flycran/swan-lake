@@ -15,15 +15,8 @@ export interface AssetRef {
   format: AssetFormat;
 }
 
-/** 下载得到的原始字节 */
-export interface AssetDownload {
+export interface DownloadedAsset extends AssetRef {
   data: ArrayBuffer;
-  url: string;
-}
-
-export interface DownloadedAsset extends AssetDownload {
-  /** 资产格式：svg 为矢量源码，png 为位图 */
-  format: AssetFormat;
   /** MIME 类型，由字节内容推导 */
   mimeType: string;
 }
@@ -58,7 +51,7 @@ export function resolveSourceScale(params: {
 }
 
 /** 下载资产；format 由资源选择结果决定 */
-export async function downloadAsset(url: string): Promise<AssetDownload> {
+export async function downloadAsset(url: string): Promise<ArrayBuffer> {
   const parsed = new URL(url);
   const res = await client.get<ArrayBuffer, unknown, false>({
     security: [{ name: 'Cookie', type: 'apiKey' }],
@@ -66,11 +59,11 @@ export async function downloadAsset(url: string): Promise<AssetDownload> {
     baseUrl: parsed.origin,
     parseAs: 'arrayBuffer',
   });
-  if (res.error) throw new Error(`下载资产失败：${String(res.error)}`);
-  if (!(res.data instanceof ArrayBuffer)) throw new Error('资产响应不是二进制数据');
+  if (res.error) throw new Error(`下载资产失败（${url}）：${String(res.error)}`);
+  if (!(res.data instanceof ArrayBuffer)) throw new Error(`资产响应不是二进制数据（${url}）`);
 
   // 不读响应头 content-type，MIME 由字节解析得出
-  return { data: res.data, url };
+  return res.data;
 }
 
 /** 切图资源选格式；只取请求的格式，不存在时返回 null */
@@ -96,7 +89,7 @@ export async function downloadDesignSlice(
 ): Promise<DownloadedAsset> {
   const ref = pickSliceAsset(image, format);
   if (!ref) throw new Error(`切图缺少 ${format === 'svg' ? 'SVG' : 'PNG'} 资源`);
-  return maybeResample(await downloadAsset(ref.url), ref.format, scale, hint);
+  return maybeResample(await downloadAsset(ref.url), ref, scale, hint);
 }
 
 /** 下载设计图（整张画板原图） */
@@ -106,45 +99,44 @@ export async function downloadDesignImage(
   hint: SourceScaleHint = {},
 ): Promise<DownloadedAsset> {
   const ref = pickArtboardAsset(url);
-  return maybeResample(await downloadAsset(ref.url), ref.format, scale, hint);
+  return maybeResample(await downloadAsset(ref.url), ref, scale, hint);
 }
 
 /** 位图按「目标倍率 / 源倍率」重采样；非位图原样返回 */
 async function maybeResample(
-  asset: AssetDownload,
-  format: AssetFormat,
+  data: ArrayBuffer,
+  ref: AssetRef,
   scale: number,
   hint: SourceScaleHint,
 ): Promise<DownloadedAsset> {
   // SVG 原样返回，不解析字节
-  if (format === 'svg') return { ...asset, format, mimeType: 'image/svg+xml' };
+  if (ref.format === 'svg') return { ...ref, data, mimeType: 'image/svg+xml' };
 
-  const data = Buffer.from(asset.data);
+  const buffer = Buffer.from(data);
   let meta: Awaited<ReturnType<typeof readImageMetadata>>;
   try {
-    meta = await readImageMetadata(data);
+    meta = await readImageMetadata(buffer);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`资产不是可识别的图片：${asset.url}（${reason}）`);
+    throw new Error(`资产不是可识别的图片：${ref.url}（${reason}）`);
   }
   // 未重采样的位图按实际格式给出 MIME
   if (!isResampleFormat(meta.format)) {
-    return { ...asset, format, mimeType: mimeFromSharpFormat(meta.format) };
+    return { ...ref, data, mimeType: mimeFromSharpFormat(meta.format) };
   }
 
   const sourceScale = resolveSourceScale({
     pixelWidth: meta.width,
     designWidth: hint.designWidth,
-    url: asset.url,
+    url: ref.url,
   });
   if (scale === sourceScale) {
-    return { ...asset, format, mimeType: mimeFromSharpFormat(meta.format) };
+    return { ...ref, data, mimeType: mimeFromSharpFormat(meta.format) };
   }
 
-  const resampled = await resampleRaster(data, scale, sourceScale);
+  const resampled = await resampleRaster(buffer, scale, sourceScale);
   return {
-    ...asset,
-    format,
+    ...ref,
     data: resampled.data.buffer.slice(
       resampled.data.byteOffset,
       resampled.data.byteOffset + resampled.data.byteLength,

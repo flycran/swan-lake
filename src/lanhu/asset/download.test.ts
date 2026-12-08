@@ -79,16 +79,16 @@ describe('downloadAsset', () => {
     expect(requestUrl()).toBe(url);
   });
 
-  it('下载结果只有字节与 URL，不读取响应头', async () => {
+  it('只返回响应字节，不读取响应头', async () => {
     fetchMock.mockImplementation(
-      async () => new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'text/plain' } }),
+      async () =>
+        new Response(new Uint8Array([1, 2]), { headers: { 'Content-Type': 'text/plain' } }),
     );
 
-    const asset = await downloadAsset(svgUrl);
+    const data = await downloadAsset(svgUrl);
 
-    expect(asset).toEqual({ data: expect.any(ArrayBuffer), url: svgUrl });
-    expect(asset).not.toHaveProperty('mimeType');
-    expect(asset).not.toHaveProperty('format');
+    expect(data).toBeInstanceOf(ArrayBuffer);
+    expect(new Uint8Array(data)).toEqual(new Uint8Array([1, 2]));
   });
 });
 
