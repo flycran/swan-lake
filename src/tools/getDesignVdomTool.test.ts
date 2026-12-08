@@ -1,17 +1,21 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { downloadDesignImage } from '../lanhu/asset/download';
 import { loadDesignTree } from '../lanhu/design/load';
 import type { SketchColor, SketchTextStyle } from '../lanhu/design/model';
 import type { SketchLayerNode } from '../lanhu/design/tree';
 import { createServer } from '../server';
 
 vi.mock('../lanhu/design/load', () => ({ loadDesignTree: vi.fn() }));
+vi.mock('../lanhu/asset/download', () => ({ downloadDesignImage: vi.fn() }));
 
 const mockedLoad = vi.mocked(loadDesignTree);
+const mockedDownload = vi.mocked(downloadDesignImage);
 
 const projectId = '00000000-0000-4000-8000-000000000001';
 const imageId = '00000000-0000-4000-8000-000000000002';
+const boardUrl = 'https://example.test/board.png';
 
 const fill: SketchColor = { r: 255, g: 0, b: 0, a: 1, value: '#ff0000' };
 
@@ -59,10 +63,10 @@ async function connectClient(): Promise<Client> {
   return client;
 }
 
-function callGetDesignVdom(client: Client): Promise<any> {
+function callGetDesignVdom(client: Client, args: Record<string, unknown> = {}): Promise<any> {
   return client.callTool({
     name: 'getDesignVdom',
-    arguments: { project_id: projectId, image_id: imageId, include_image: false },
+    arguments: { project_id: projectId, image_id: imageId, include_image: false, ...args },
   });
 }
 
@@ -128,5 +132,33 @@ describe('getDesignVdomTool', () => {
     expect(noticeText).toContain('富文本分段无法还原整段文本');
     expect(noticeText).toContain('创建 issue');
     expect(noticeText).toContain('https://github.com/flycran/swan-lake/issues/new');
+  });
+
+  it('include_image 使用 1x 底图，便于目测坐标直接当画板坐标', async () => {
+    const tree: SketchLayerNode = {
+      id: 'root',
+      parentID: null,
+      type: 'frame',
+      width: 200,
+      height: 100,
+      level: 0,
+      children: [],
+    };
+    mockedLoad.mockResolvedValue({
+      info: {},
+      version: { url: boardUrl },
+      tree,
+    } as never);
+    mockedDownload.mockResolvedValue({
+      data: new Uint8Array([1, 2, 3]).buffer,
+      format: 'png',
+      mimeType: 'image/png',
+      url: boardUrl,
+    });
+
+    const result = await callGetDesignVdom(client, { include_image: true });
+
+    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, { designWidth: 200 }, 1);
+    expect(result.content.some((block: { type: string }) => block.type === 'image')).toBe(true);
   });
 });

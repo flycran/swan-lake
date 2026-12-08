@@ -47,14 +47,20 @@
 
 ### VDOM Runtime：即时计算
 
-Swan Lake 通过 `runDesignRuntime` 在虚拟 DOM 上提供了一个轻量 JS 运行时。运行时不启动浏览器，毫秒级启动。LLM 不必把整棵图层树塞进上下文，而是写一段脚本查询、计算，只读取真正需要的信息。
+Swan Lake 通过 `runDesignRuntime` 在虚拟 DOM 上提供了一个轻量 JS 运行时。运行时不启动浏览器，毫秒级启动。LLM 不必把整棵图层树塞进上下文，而是写一段脚本查询、计算，只读取真正需要的信息。底图默认 1x，目测像素可以直接当作画板坐标。
 
 ```js
 console.table(
-  [...root.querySelectorAll('text')]
+  [...document.querySelectorAll('text')]
     .filter((e) => parseFloat(e.style.fontSize) >= 24)
     .map((e) => ({ text: e.textContent, size: e.style.fontSize, color: e.style.color })),
 );
+
+// 定位图层：完整命中栈、按文本、按图层名、可切图层清单
+console.log(document.elementsFromPoint(24, 24));
+console.log(document.findByText('设置'));
+console.log([...document.querySelectorAll('[name*="设置"]')]);
+console.log([...document.querySelectorAll('[slice~="svg"]')]);
 ```
 
 ### 多来源支持
@@ -173,8 +179,8 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 1. 从蓝湖 URL 读取项目与画板：`?pid=<project_id>`、`?image_id=<image_id>`。
 2. 不知道项目 ID 时，用 `listTeams` / `listTeamProjects` 列出项目。
 3. 只有项目 ID 时，先用 `listProjectSectors` / `listProjectImages` 定位画板；如果项目靠画板位置而不是目录分组，先用 `getProjectBoardMap` 看空间关系。
-4. 用 `getDesignVdom` 同时拿到底图和虚拟 DOM，先理解视觉，再按 `lid` 定位结构。
-5. 需要精确数值时用 `runDesignRuntime` 读取 `element.style` / `element.layout`。
+4. 用 `getDesignVdom` 同时拿到底图（1x，目测坐标即设计坐标）和虚拟 DOM，先理解视觉，再按 `lid` / `name` / `[slice]` 定位结构。
+5. 需要精确数值时用 `runDesignRuntime`：按文本用 `document.findByText`，按名称用 `[name="…"]`，坐标命中用 `document.elementsFromPoint`；再读取 `element.style` / `element.layout`。
 6. 按需导出：整图用 `downloadDesignImage`，切图用 `downloadDesignSlice`，任意节点用 `getDesignNodeImage`。
 7. 还原后走查：用 `compareDesignImage` 对比设计图与实现截图，按差异区域和候选 `lid` 定位问题。
 
@@ -182,7 +188,7 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 
 - 图片类工具默认直接返回 MCP image 内容，适合 AI 直接查看。
 - 传 `output: "path"` 时，文件写入系统临时目录，并返回绝对路径。文件名会做安全清洗并附加哈希，避免撞名。
-- 图片输出默认统一为 `2x`：源不是 2x（1x/3x/4x）时重采样到 2x；`scale` 可显式改目标倍率（`scale=1` → 1x）。
+- 图片输出默认 `1x`：像素与画板设计坐标 1:1，LLM 目测的像素坐标可以直接当作设计坐标。切图与节点截图默认 `2x`；`scale` 可显式改目标倍率。
 - 批量切图 / 截图时，单个图层失败不会影响其他图层，失败项以文本列出。
 
 详细行为与参数默认值查看 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)。

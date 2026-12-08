@@ -16,6 +16,10 @@ Swan Lake 通过 stdio 暴露以下 MCP 工具。所有工具访问蓝湖 API �
 
 `name` 命中多个画板时会返回错误并列出候选画板及其 `image_id`，改用 `image_id` 重试即可。
 
+### 图片倍率
+
+图片输出默认 1x：像素与画板设计坐标 1:1，LLM 目测的像素坐标可以直接当作设计坐标使用。`downloadDesignSlice` 与 `getDesignNodeImage` 默认 2x，需要更高画质时用 `scale` 显式指定倍率。
+
 ### 分页与搜索
 
 `listTeams`、`listTeamProjects`、`listProjectSectors`、`listProjectImages` 支持：
@@ -194,7 +198,7 @@ Swan Lake 通过 stdio 暴露以下 MCP 工具。所有工具访问蓝湖 API �
 1. `image` 内容块（`include_image=true` 且有原图时）。
 2. 文本内容块，内含 `html` 代码块。
 
-HTML 中的元素带 `lid` 属性（图层 ID），切图元素额外带 `slice` 属性，值为可用格式（如 `png`、`svg`）。这两个属性是后续导出工具的入口。
+HTML 中的元素带 `lid` 属性（图层 ID）和 `name` 属性（图层名，没有名称时不写），切图元素额外带 `slice` 属性，值为 `png`、`svg` 或 `png svg`。这些属性是后续查询和导出工具的入口。
 
 ### CSS 变量
 
@@ -206,7 +210,9 @@ HTML 中的元素带 `lid` 属性（图层 ID），切图元素额外带 `slice`
 
 ## runDesignRuntime
 
-在画板虚拟 DOM 上执行 JS，代码在 async 上下文中执行，可以直接使用 `await`；`console` 输出会随执行实时返回，`console.crop` 截取的图片会一并返回。
+在画板虚拟 DOM 上执行 JS，代码在 async 上下文中执行，可以直接使用顶层 `await`；`console` 输出会随执行实时返回，`console.crop` 截取的图片会一并返回。
+
+不需要用 `(async () => { … })()` 包裹代码：自调用函数返回的 Promise 不会被等待，其中的异常也不会作为工具异常返回。
 
 虚拟 DOM 只读，运行时的修改不会保存。
 
@@ -221,12 +227,15 @@ HTML 中的元素带 `lid` 属性（图层 ID），切图元素额外带 `slice`
 
 - `document.artboardElement`（别名 `root`）：画板根元素。
 - `document.styleElement`：`css_vars=true` 且存在 token 时的 `<style>` 节点。
+- `document.elementsFromPoint(x, y)`：按画板坐标返回完整命中栈，从最上层到最下层；只包含 `view`，`text` 不参与命中；非法坐标返回 `[]`。每项为 `view`，提供 `lid` / `name` / `type` / `rect` / `slice` 和 `toJSON()`。
+- `document.findByText(text, { exact } = {})`：按 `textContent` 在整个画板的文本图层中查找；默认子串匹配、大小写敏感，`exact: true` 为完全相等；返回 `view` 数组；空字符串返回 `[]`。没有 `findByName`，图层名用 `[name="…"]` / `[name*="…"]` 查询。
+- `element.findByText(text, { exact } = {})`：只在该元素的后代中查找，不包含元素自身，行为与 `element.querySelectorAll` 一致；搜索整张画板用 `document.findByText`。
 - `document.elementFromPoint(x, y, level = 1)`：按画板坐标返回从上层到下层的第 N 个图层 `view`，`level=1` 为最上层。`level` 表示命中顺序，不是 DOM 深度。只有图层 `view` 参与命中，且要求自身矩形包含坐标；四条边都算命中（`left` / `top` / `right` / `bottom` 边界上的点也会命中），相邻元素共享边缘时可能同时命中，最终按 `level` 顺序返回。`text` 不参与命中，详见下方。祖先不会因后代命中而自动补位。非法坐标或越界返回 `null`。
-- `element.querySelector` / `querySelectorAll`：按标签（`view`、`text`）或 `[lid="…"]` 查询；定位图层时优先用 `[lid]`。
+- `document.querySelector` / `querySelectorAll`：按标签（`view`、`text`）、`[lid="…"]`、`[name="…"]` / `[name*="…"]`、`[slice]` / `[slice~="svg"]` 查询整个画板（包含画板根）；定位图层时优先用 `[lid]`。需要限定子树时再用 `element.querySelectorAll`。
 - `element.style`：标准 `CSSStyleDeclaration`，构建时已写入完整内联样式。
-- `element.info` / `element.layout`：仅图层 `view` 提供；`element.layout` 为 `{ position, left, top }`，相对最近父级原点。`text` 是文本内容元素，不带图层级数据。
+- `element.info` / `element.layout` / `element.lid` / `element.name` / `element.type` / `element.slice` / `element.rect`：仅图层 `view` 提供；`element.layout` 为 `{ position, left, top }`，相对最近父级原点；`element.rect` 为画板坐标系 `{ x, y, width, height }`。`text` 是文本内容元素，不带图层级数据。
 - `element.getBoundingClientRect()`：返回图层在画板坐标系中的包围盒，结果实现 `toJSON()`；需要文本图层几何时取外层 `view`。
-- `console.log / info / warn / error / debug / table`：输出实时返回；对象与数组输出 JSON 代码块，标量输出行内代码，`console.table` 转为 Markdown 表格。
+- `console.log / info / warn / error / debug / table`：输出实时返回；对象与数组输出 JSON 代码块，标量输出行内代码，`console.table` 转为 Markdown 表格。数组中的 `view` 会通过 `toJSON()` 输出 `{ lid, name, type, rect, slice? }`。
 - `console.crop(element)`：异步截取指定元素为 PNG，必须使用 `await`；截取的图片会一并返回，传入元素需有有效尺寸。
 
 ### 图层 view 与文本 text
@@ -234,15 +243,17 @@ HTML 中的元素带 `lid` 属性（图层 ID），切图元素额外带 `slice`
 文本图层在虚拟 DOM 中是一个 `view` 包含一个或多个 `text`：
 
 ```html
-<view lid="图层id">
+<view lid="图层id" name="图层名">
   <text>第一段</text>
   <text>第二段</text>
 </view>
 ```
 
-- `view` 是图层节点，带 `lid`、位置和尺寸，可读取 `element.info` / `element.layout`，也用于命中查询和截图。
+- `view` 是图层节点，带 `lid`、`name`、位置和尺寸，可读取 `element.info` / `element.layout`，也用于命中查询和截图。
 - `text` 是文本内容节点，只承载文字和文本样式，没有 `lid`、位置和尺寸，不参与命中。富文本的多个 `text` 都属于同一个外层 `view`。
-- 定位文本图层时用外层 `view` 或 `[lid]`；读取文字时用 `text.textContent`。
+- 定位文本图层时用外层 `view` 或 `[lid]`；按文本查找用 `document.findByText`（全画板）或 `element.findByText`（元素子树）；读取文字用 `text.textContent`。
+
+`slice` 属性值为 `png`、`svg` 或 `png svg`。列出所有可切图层用 `[slice]`，列出含 SVG 的图层用 `[slice~="svg"]`；不要用 `[slice="svg"]`，它不会匹配同时含两种格式的图层。`:has-text()` 不是标准 CSS，会抛 `Unknown pseudo-class`，应改用 `document.findByText`。
 
 示例：
 
@@ -251,29 +262,42 @@ const el = document.artboardElement.querySelector('[lid="图层id"]');
 console.log(el.style.width, el.style.height, el.style.font);
 
 console.table(
-  [...document.artboardElement.querySelectorAll('text')].map((e) => ({
+  [...document.querySelectorAll('text')].map((e) => ({
     text: e.textContent,
     size: e.style.fontSize,
   })),
 );
 
-(async () => {
-  await console.crop(el);
-})();
+// 完整命中栈（自造画板示例）
+console.log(document.elementsFromPoint(24, 24));
+
+// 按文本 / 名称
+const titles = document.findByText('设置');
+const gears = document.querySelectorAll('[name="设置图标"]');
+console.log(
+  titles,
+  [...gears].map((el) => el.toJSON()),
+);
+
+// 可切图层清单
+console.table([...document.querySelectorAll('[slice]')].map((el) => el.toJSON()));
+
+// 顶层 await 直接可用，无需自调用函数
+await console.crop(el);
 ```
 
 ## downloadDesignImage
 
 下载整张画板原图。
 
-| 参数                | 类型              | 默认    | 说明                                            |
-| ------------------- | ----------------- | ------- | ----------------------------------------------- |
-| `project_id`        | string (UUID)     | 必填    | 项目 ID                                         |
-| `image_id` / `name` | —                 | 二选一  | 画板定位                                        |
-| `scale`             | number > 0        | `2`     | 目标导出倍率，默认 2（1x 会放大，3x/4x 会缩小） |
-| `output`            | `image` \| `path` | `image` | 直接返回图片，或保存到临时目录并返回路径        |
+| 参数                | 类型              | 默认    | 说明                                     |
+| ------------------- | ----------------- | ------- | ---------------------------------------- |
+| `project_id`        | string (UUID)     | 必填    | 项目 ID                                  |
+| `image_id` / `name` | —                 | 二选一  | 画板定位                                 |
+| `scale`             | number > 0        | `1`     | 目标导出倍率，默认 1；传 2 导出 2x       |
+| `output`            | `image` \| `path` | `image` | 直接返回图片，或保存到临时目录并返回路径 |
 
-默认输出 2x PNG：源不是 2x（1x/3x/4x）时会重采样到 2x。源本身是 2x 时像素不变；1x 源会放大到 2x（上采样不会提升画质），3x/4x 源会缩小到 2x。显式 `scale` 可改目标倍率。
+默认输出 1x PNG：像素与画板设计坐标 1:1，适合 LLM 直接看图并按坐标定位。显式 `scale` 可改目标倍率（如 `scale=2` 导出 2x）。
 
 ## downloadDesignSlice
 
@@ -290,7 +314,7 @@ console.table(
 
 行为：
 
-- 只处理带切图资源的图层；`lid` 必须来自 `getDesignVdom` 的 HTML。
+- 只处理带切图资源的图层；`lid` 可来自 `getDesignVdom` 的 HTML，或 `runDesignRuntime` 中 `[slice]` / `[slice~="svg"]` / `[slice~="png"]` 的查询结果。非切图图层会返回“图层不是切图”，需要设计师添加切图。
 - PNG 默认输出 2x：源不是 2x（1x/3x/4x）时会重采样到 2x。
 - PNG 以图片内容返回；SVG 是矢量，原样返回且不受 2x 约束。
 - `output=path` 时每项返回 `lid: 绝对路径`。

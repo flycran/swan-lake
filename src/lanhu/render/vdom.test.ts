@@ -25,6 +25,11 @@ function elementFromPoint(
   return document.elementFromPoint(x, y, level);
 }
 
+function elementsFromPoint(root: LanhuElementView, x: number, y: number): LanhuElementView[] {
+  const document = root.ownerDocument as LanhuDocument;
+  return document.elementsFromPoint(x, y);
+}
+
 describe('虚拟 DOM 层', () => {
   const root = buildVirtualDOM(sourceTree);
 
@@ -582,9 +587,239 @@ describe('虚拟 DOM 层', () => {
     expect(elementFromPoint(root, 30, 30, 3)).toBeNull();
   });
 
+  it('elementsFromPoint 一次返回完整命中栈，从最上层到最下层', () => {
+    const tree: SketchLayerNode = {
+      id: 'hit-root',
+      parentID: null,
+      type: 'frame',
+      left: 0,
+      top: 0,
+      width: 120,
+      height: 120,
+      level: 0,
+      children: [
+        {
+          id: 'behind',
+          parentID: 'hit-root',
+          type: 'shape',
+          left: 0,
+          top: 0,
+          width: 50,
+          height: 50,
+          level: 1,
+          children: [],
+        },
+        {
+          id: 'group',
+          parentID: 'hit-root',
+          type: 'frame',
+          left: 20,
+          top: 20,
+          width: 25,
+          height: 25,
+          level: 1,
+          children: [
+            {
+              id: 'target',
+              parentID: 'group',
+              type: 'shape',
+              left: 25,
+              top: 25,
+              width: 10,
+              height: 10,
+              level: 2,
+              children: [],
+            },
+          ],
+        },
+      ],
+    };
+    const root = buildVirtualDOM(tree);
+
+    expect(elementsFromPoint(root, 32, 32).map((el) => el.info.id)).toEqual([
+      'target',
+      'group',
+      'behind',
+      'hit-root',
+    ]);
+    // 坐标非法或画板外没有命中时返回空数组，而不是 null
+    expect(elementsFromPoint(root, Number.NaN, 0)).toEqual([]);
+    expect(elementsFromPoint(root, 200, 200)).toEqual([]);
+  });
+
+  it('view 的 lid/name/type/slice/rect getter 与 toJSON 输出统一结构', () => {
+    const tree: SketchLayerNode = {
+      id: 'demo-board',
+      parentID: null,
+      type: 'frame',
+      name: '示例画板',
+      left: 0,
+      top: 0,
+      width: 200,
+      height: 100,
+      level: 0,
+      children: [
+        {
+          id: 'gear',
+          parentID: 'demo-board',
+          type: 'shape',
+          name: '设置图标',
+          left: 10,
+          top: 20,
+          width: 16,
+          height: 16,
+          level: 1,
+          children: [],
+          image: {
+            isNew: true,
+            imageUrl: 'https://example.test/gear.png',
+            svgUrl: 'https://example.test/gear.svg',
+          },
+        },
+        {
+          id: 'avatar',
+          parentID: 'demo-board',
+          type: 'slice',
+          name: '头像',
+          left: 40,
+          top: 20,
+          width: 16,
+          height: 16,
+          level: 1,
+          children: [],
+          image: { isNew: true, imageUrl: 'https://example.test/avatar.png' },
+        },
+      ],
+    };
+    const root = buildVirtualDOM(tree);
+    const gear = root.querySelector('[lid="gear"]') as LanhuElementView;
+
+    expect(gear.lid).toBe('gear');
+    expect(gear.name).toBe('设置图标');
+    expect(gear.type).toBe('shape');
+    expect(gear.slice).toBe('png svg');
+    expect(gear.rect).toEqual({ x: 10, y: 20, width: 16, height: 16 });
+    expect(gear.toJSON()).toEqual({
+      lid: 'gear',
+      name: '设置图标',
+      type: 'shape',
+      rect: { x: 10, y: 20, width: 16, height: 16 },
+      slice: 'png svg',
+    });
+    expect(root.querySelectorAll('[name="设置图标"]')).toHaveLength(1);
+    expect(root.querySelectorAll('[name*="设置"]')).toHaveLength(1);
+    expect(root.querySelectorAll('[slice]')).toHaveLength(2);
+    expect(root.querySelectorAll('[slice~="svg"]')).toHaveLength(1);
+    expect(root.querySelectorAll('[slice~="png"]')).toHaveLength(2);
+    // [slice="svg"] 只匹配单格式，png svg 的图层不会命中
+    expect(root.querySelectorAll('[slice="svg"]')).toHaveLength(0);
+  });
+
+  it('name 属性按源图层名写入，缺失时不写，并在 HTML 中正确转义引号', () => {
+    const named: SketchLayerNode = {
+      id: 'named',
+      parentID: null,
+      type: 'frame',
+      name: 'A "quoted" name',
+      width: 10,
+      height: 10,
+      level: 0,
+      children: [],
+    };
+    const unnamed: SketchLayerNode = {
+      id: 'unnamed',
+      parentID: null,
+      type: 'frame',
+      width: 10,
+      height: 10,
+      level: 0,
+      children: [],
+    };
+
+    const namedRoot = buildVirtualDOM(named);
+    expect(namedRoot.getAttribute('name')).toBe('A "quoted" name');
+    expect(namedRoot.outerHTML).toContain('name="A &quot;quoted&quot; name"');
+
+    const unnamedRoot = buildVirtualDOM(unnamed);
+    expect(unnamedRoot.hasAttribute('name')).toBe(false);
+  });
+
+  it('findByText 默认子串匹配、大小写敏感，只命中文本图层', () => {
+    const tree: SketchLayerNode = {
+      id: 'text-root',
+      parentID: null,
+      type: 'frame',
+      name: '文本画板',
+      left: 0,
+      top: 0,
+      width: 200,
+      height: 100,
+      level: 0,
+      children: [
+        {
+          id: 'title',
+          parentID: 'text-root',
+          type: 'text',
+          name: '标题',
+          left: 0,
+          top: 0,
+          width: 100,
+          height: 20,
+          level: 1,
+          children: [],
+          font: {
+            content: '设置 Settings',
+            color: { r: 0, g: 0, b: 0, a: 1, value: '#000000' },
+            styles: [],
+            size: 12,
+            spacing: 0,
+            spacingPercent: null,
+            transform: 0,
+          },
+        },
+        {
+          id: 'exact',
+          parentID: 'text-root',
+          type: 'text',
+          name: '精确标题',
+          left: 0,
+          top: 30,
+          width: 100,
+          height: 20,
+          level: 1,
+          children: [],
+          font: {
+            content: '设置',
+            color: { r: 0, g: 0, b: 0, a: 1, value: '#000000' },
+            styles: [],
+            size: 12,
+            spacing: 0,
+            spacingPercent: null,
+            transform: 0,
+          },
+        },
+      ],
+    };
+    const root = buildVirtualDOM(tree);
+    const document = root.ownerDocument as LanhuDocument;
+
+    expect(document.findByText('设置').map((el) => el.info.id)).toEqual(['title', 'exact']);
+    expect(document.findByText('设置', { exact: true }).map((el) => el.info.id)).toEqual(['exact']);
+    expect(document.findByText('settings')).toEqual([]);
+    expect(document.findByText('Settings').map((el) => el.info.id)).toEqual(['title']);
+    expect(document.findByText('')).toEqual([]);
+    // 祖先 frame 的 textContent 也包含“设置”，但它不是 text 图层，不应命中
+    expect(document.findByText('设置').some((el) => el.info.id === 'text-root')).toBe(false);
+
+    // 元素级 findByText 只查后代，不包含自身；根 frame 仍能查到两个文本子层
+    expect(root.findByText('设置').map((el) => el.info.id)).toEqual(['title', 'exact']);
+    const title = root.querySelector('[lid="title"]') as LanhuElementView;
+    expect(title.findByText('设置')).toEqual([]);
+  });
+
   it('构建结果直接输出完整 HTML（含构建时的内联样式）', () => {
     const html = buildVirtualDOM(sourceTree).ownerDocument.body.innerHTML;
-    expect(html).toMatch(/^<view style="width: \d+px/);
+    expect(html).toMatch(/^<view[^>]*style="width: \d+px/);
     expect(html).toContain(`lid="${sourceTree.id}"`);
     expect(html).toContain('style=');
     // 同一输入两次构建输出一致，且所有层元素都带 style

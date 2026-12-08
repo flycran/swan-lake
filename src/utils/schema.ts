@@ -58,6 +58,13 @@ export const scale = z
   .default(2)
   .describe('目标导出倍率，默认 2：源不是 2x 时会重采样到 2x；传 1 输出 1x');
 
+/** 画板底图导出倍率：默认 1x，像素与画板设计坐标 1:1，便于目测坐标直接使用 */
+export const board_scale = z
+  .number()
+  .positive()
+  .default(1)
+  .describe('目标导出倍率，默认 1（1x，像素与画板设计坐标 1:1）；传 2 输出 2x');
+
 export const output = z
   .enum(['image', 'path'])
   .default('image')

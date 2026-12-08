@@ -56,6 +56,29 @@ export class DOMRect {
   }
 }
 
+/** 图层的稳定描述（坐标使用画板坐标系，与 getBoundingClientRect 一致） */
+export interface LayerRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** 查询结果的统一描述；console / JSON.stringify 会直接输出该结构 */
+export interface LayerRef {
+  lid?: string;
+  name?: string;
+  type?: string;
+  rect: LayerRect;
+  /** 原始 slice 属性：'png' | 'svg' | 'png svg'；非切图层没有该字段 */
+  slice?: string;
+}
+
+export interface LayerFindOptions {
+  /** false（默认）为子串匹配，true 为完全相等 */
+  exact?: boolean;
+}
+
 export class LanhuElementView extends HTMLElement {
   constructor(
     readonly info: SketchNodeInfo,
@@ -77,6 +100,47 @@ export class LanhuElementView extends HTMLElement {
       this.info.width ?? 0,
       this.info.height ?? 0,
     );
+  }
+
+  get lid(): string | undefined {
+    return this.getAttribute('lid') ?? undefined;
+  }
+
+  get name(): string | undefined {
+    return this.getAttribute('name') ?? this.info.name;
+  }
+
+  get type(): string | undefined {
+    return this.info.type;
+  }
+
+  get slice(): string | undefined {
+    return this.getAttribute('slice') ?? undefined;
+  }
+
+  get rect(): LayerRect {
+    const { x, y, width, height } = this.getBoundingClientRect();
+    return { x, y, width, height };
+  }
+
+  /** 在当前元素的后代中按文本查找；与 element.querySelectorAll 一样不包含自身 */
+  findByText(text: string, options: LayerFindOptions = {}): LanhuElementView[] {
+    return findTextMatches(this, text, options, false);
+  }
+
+  /**
+   * linkedom 的 HTMLElement 默认把自身序列化成内部数组；
+   * 这里统一成查询结果结构，便于 console.log / JSON.stringify 读取。
+   * 基类签名是 any[]，返回 LayerRef 时用 any 兼容第三方类型。
+   */
+  toJSON(): any {
+    return {
+      lid: this.lid,
+      name: this.name,
+      type: this.type,
+      rect: this.rect,
+      slice: this.slice,
+    };
   }
 }
 
@@ -107,31 +171,69 @@ function collectHitBoxes(element: LanhuElementView, x: number, y: number, hits: 
   if (containsPoint(rect, x, y)) hits.push({ element, rect });
 }
 
-/** 创建挂载在 document 上的命中查询；坐标是画板坐标系 */
+/** 一次遍历收集完整命中栈；坐标是画板坐标系 */
+function collectHitStack(root: LanhuElementView, x: number, y: number): DesignHit[] {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return [];
+  const hits: DesignHit[] = [];
+  collectHitBoxes(root, x, y, hits);
+  return hits;
+}
+
+/** 旧接口：返回命中顺序中的第 level 个图层 */
 function createElementFromPoint(
   root: LanhuElementView,
 ): (x: number, y: number, level?: number) => LanhuElementView | null {
   return (x, y, level = 1) => {
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
     const index = Math.trunc(level);
     if (!Number.isFinite(level) || index < 1) return null;
-
-    const hits: DesignHit[] = [];
-    collectHitBoxes(root, x, y, hits);
-    return hits[index - 1]?.element ?? null;
+    return collectHitStack(root, x, y)[index - 1]?.element ?? null;
   };
+}
+
+/** 复数版：返回完整命中栈，从最上层到最下层 */
+function createElementsFromPoint(
+  root: LanhuElementView,
+): (x: number, y: number) => LanhuElementView[] {
+  return (x, y) => collectHitStack(root, x, y).map(({ element }) => element);
+}
+
+function collectLayerViews(root: LanhuElementView, includeRoot: boolean): LanhuElementView[] {
+  const views = [...root.querySelectorAll('view')] as LanhuElementView[];
+  return includeRoot ? [root, ...views] : [...views];
+}
+
+function matchLayerValue(value: string | undefined, query: string, exact: boolean): boolean {
+  if (value === undefined) return false;
+  return exact ? value === query : value.includes(query);
+}
+
+/** 只匹配文本图层的 textContent；includeRoot 用于 document 级查询覆盖画板根 */
+function findTextMatches(
+  root: LanhuElementView,
+  text: string,
+  options: LayerFindOptions,
+  includeRoot: boolean,
+): LanhuElementView[] {
+  if (typeof text !== 'string' || text.length === 0) return [];
+  const exact = options.exact === true;
+  return collectLayerViews(root, includeRoot).filter(
+    (element) =>
+      element.info.type === 'text' && matchLayerValue(element.textContent ?? '', text, exact),
+  );
 }
 
 /** 兼容旧调用方的类型名；所有图层节点现在都是 view */
 export type LanhuElement = LanhuElementView;
 
 /** 画板文档：除标准 Document 外，挂载画板与 token 样式表入口 */
-export type LanhuDocument = Document & {
+export type LanhuDocument = Omit<Document, 'elementsFromPoint'> & {
   /** 画板根元素；构建画板文档时挂载 */
   artboardElement: LanhuElementView;
   /** token 样式表节点；cssVars 且存在 token 时挂载在 document 上 */
   styleElement?: HTMLStyleElement;
   elementFromPoint(x: number, y: number, level?: number): LanhuElementView | null;
+  elementsFromPoint(x: number, y: number): LanhuElementView[];
+  findByText(text: string, options?: LayerFindOptions): LanhuElementView[];
 };
 
 interface Engine {
@@ -250,6 +352,8 @@ function buildElement(
   // 所有层节点统一用 view；<text> 只表达文本内容
   const el = new LanhuElementView(nodeInfo(node), layout, document);
   if (node.id !== undefined) el.setAttribute('lid', node.id);
+  // 图层名作为普通 name 属性暴露；属性值转义交给 linkedom 的序列化
+  if (node.name !== undefined) el.setAttribute('name', node.name);
   /** slice 标记可用导出格式，切图下载按 lids 与 format 取图 */
   const formats: string[] = [];
   if (node.image?.imageUrl) formats.push('png');
@@ -314,6 +418,9 @@ export function buildVirtualDOM(
   const lanhuDocument: LanhuDocument = Object.assign(engine.document, {
     artboardElement: el,
     elementFromPoint: createElementFromPoint(el),
+    elementsFromPoint: createElementsFromPoint(el),
+    findByText: (text: string, options: LayerFindOptions = {}) =>
+      findTextMatches(el, text, options, true),
   });
   if (cssVars) attachTokenStyle(engine.document, collectTokenVariables(root, tokenFormatters()));
   // @ts-expect-error 第三方类型缺陷

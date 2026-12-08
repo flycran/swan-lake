@@ -57,7 +57,7 @@ beforeEach(async () => {
 });
 
 describe('downloadDesignImageTool', () => {
-  it('默认返回 2x PNG 图片', async () => {
+  it('默认返回 1x PNG 图片', async () => {
     const result = await callTool({ project_id: projectId, image_id: imageId }, client);
 
     expect(result.content).toEqual([
@@ -67,13 +67,13 @@ describe('downloadDesignImageTool', () => {
         mimeType: 'image/png',
       },
     ]);
-    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, { designWidth: 100 }, 2);
+    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, { designWidth: 100 }, 1);
   });
 
   it('scale 透传给下载层', async () => {
-    await callTool({ project_id: projectId, image_id: imageId, scale: 1 }, client);
+    await callTool({ project_id: projectId, image_id: imageId, scale: 2 }, client);
 
-    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, { designWidth: 100 }, 1);
+    expect(mockedDownload).toHaveBeenCalledWith(boardUrl, { designWidth: 100 }, 2);
   });
 
   it('output=path 时写入临时命名空间并返回本地路径', async () => {
@@ -83,10 +83,10 @@ describe('downloadDesignImageTool', () => {
     );
 
     expect(result.content).toEqual([
-      { type: 'text', text: `/tmp/swan-lake/board-${imageId}-2x.png` },
+      { type: 'text', text: `/tmp/swan-lake/board-${imageId}-1x.png` },
     ]);
     expect(mockedWrite).toHaveBeenCalledWith(
-      `board-${imageId}-2x.png`,
+      `board-${imageId}-1x.png`,
       expect.objectContaining({ mimeType: 'image/png' }),
     );
   });
