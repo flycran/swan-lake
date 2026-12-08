@@ -123,6 +123,11 @@ export class LanhuElementView extends HTMLElement {
     return { x, y, width, height };
   }
 
+  /** 在当前元素的后代中按文本查找；与 element.querySelectorAll 一样不包含自身 */
+  findByText(text: string, options: LayerFindOptions = {}): LanhuElementView[] {
+    return findTextMatches(this, text, options, false);
+  }
+
   /**
    * linkedom 的 HTMLElement 默认把自身序列化成内部数组；
    * 这里统一成查询结果结构，便于 console.log / JSON.stringify 读取。
@@ -192,9 +197,9 @@ function createElementsFromPoint(
   return (x, y) => collectHitStack(root, x, y).map(({ element }) => element);
 }
 
-/** 包含画板根在内的全部图层；root.querySelectorAll 不包含 root 自身 */
-function collectLayerViews(root: LanhuElementView): LanhuElementView[] {
-  return [root, ...root.querySelectorAll('view')] as LanhuElementView[];
+function collectLayerViews(root: LanhuElementView, includeRoot: boolean): LanhuElementView[] {
+  const views = [...root.querySelectorAll('view')] as LanhuElementView[];
+  return includeRoot ? [root, ...views] : [...views];
 }
 
 function matchLayerValue(value: string | undefined, query: string, exact: boolean): boolean {
@@ -202,18 +207,19 @@ function matchLayerValue(value: string | undefined, query: string, exact: boolea
   return exact ? value === query : value.includes(query);
 }
 
-/** 只匹配文本图层的 textContent，避免祖先 frame 的整段文本误命中 */
-function createFindByText(
+/** 只匹配文本图层的 textContent；includeRoot 用于 document 级查询覆盖画板根 */
+function findTextMatches(
   root: LanhuElementView,
-): (text: string, options?: LayerFindOptions) => LanhuElementView[] {
-  return (text, options = {}) => {
-    if (typeof text !== 'string' || text.length === 0) return [];
-    const exact = options.exact === true;
-    return collectLayerViews(root).filter(
-      (element) =>
-        element.info.type === 'text' && matchLayerValue(element.textContent ?? '', text, exact),
-    );
-  };
+  text: string,
+  options: LayerFindOptions,
+  includeRoot: boolean,
+): LanhuElementView[] {
+  if (typeof text !== 'string' || text.length === 0) return [];
+  const exact = options.exact === true;
+  return collectLayerViews(root, includeRoot).filter(
+    (element) =>
+      element.info.type === 'text' && matchLayerValue(element.textContent ?? '', text, exact),
+  );
 }
 
 /** 兼容旧调用方的类型名；所有图层节点现在都是 view */
@@ -413,7 +419,8 @@ export function buildVirtualDOM(
     artboardElement: el,
     elementFromPoint: createElementFromPoint(el),
     elementsFromPoint: createElementsFromPoint(el),
-    findByText: createFindByText(el),
+    findByText: (text: string, options: LayerFindOptions = {}) =>
+      findTextMatches(el, text, options, true),
   });
   if (cssVars) attachTokenStyle(engine.document, collectTokenVariables(root, tokenFormatters()));
   // @ts-expect-error 第三方类型缺陷

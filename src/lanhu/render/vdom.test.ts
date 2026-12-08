@@ -810,6 +810,11 @@ describe('虚拟 DOM 层', () => {
     expect(document.findByText('')).toEqual([]);
     // 祖先 frame 的 textContent 也包含“设置”，但它不是 text 图层，不应命中
     expect(document.findByText('设置').some((el) => el.info.id === 'text-root')).toBe(false);
+
+    // 元素级 findByText 只查后代，不包含自身；根 frame 仍能查到两个文本子层
+    expect(root.findByText('设置').map((el) => el.info.id)).toEqual(['title', 'exact']);
+    const title = root.querySelector('[lid="title"]') as LanhuElementView;
+    expect(title.findByText('设置')).toEqual([]);
   });
 
   it('构建结果直接输出完整 HTML（含构建时的内联样式）', () => {

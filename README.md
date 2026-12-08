@@ -51,7 +51,7 @@ Swan Lake 通过 `runDesignRuntime` 在虚拟 DOM 上提供了一个轻量 JS �
 
 ```js
 console.table(
-  [...root.querySelectorAll('text')]
+  [...document.querySelectorAll('text')]
     .filter((e) => parseFloat(e.style.fontSize) >= 24)
     .map((e) => ({ text: e.textContent, size: e.style.fontSize, color: e.style.color })),
 );
@@ -59,8 +59,8 @@ console.table(
 // 定位图层：完整命中栈、按文本、按图层名、可切图层清单
 console.log(document.elementsFromPoint(24, 24));
 console.log(document.findByText('设置'));
-console.log([...root.querySelectorAll('[name*="设置"]')]);
-console.log([...root.querySelectorAll('[slice~="svg"]')]);
+console.log([...document.querySelectorAll('[name*="设置"]')]);
+console.log([...document.querySelectorAll('[slice~="svg"]')]);
 ```
 
 ### 多来源支持

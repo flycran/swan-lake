@@ -226,9 +226,10 @@ HTML 中的元素带 `lid` 属性（图层 ID）和 `name` 属性（图层名，
 - `document.artboardElement`（别名 `root`）：画板根元素。
 - `document.styleElement`：`css_vars=true` 且存在 token 时的 `<style>` 节点。
 - `document.elementsFromPoint(x, y)`：按画板坐标返回完整命中栈，从最上层到最下层；只包含 `view`，`text` 不参与命中；非法坐标返回 `[]`。每项为 `view`，提供 `lid` / `name` / `type` / `rect` / `slice` 和 `toJSON()`。
-- `document.findByText(text, { exact } = {})`：按 `textContent` 在文本图层中查找；默认子串匹配、大小写敏感，`exact: true` 为完全相等；返回 `view` 数组；空字符串返回 `[]`。没有 `findByName`，图层名用 `[name="…"]` / `[name*="…"]` 查询。
+- `document.findByText(text, { exact } = {})`：按 `textContent` 在整个画板的文本图层中查找；默认子串匹配、大小写敏感，`exact: true` 为完全相等；返回 `view` 数组；空字符串返回 `[]`。没有 `findByName`，图层名用 `[name="…"]` / `[name*="…"]` 查询。
+- `element.findByText(text, { exact } = {})`：只在该元素的后代中查找，不包含元素自身，行为与 `element.querySelectorAll` 一致；搜索整张画板用 `document.findByText`。
 - `document.elementFromPoint(x, y, level = 1)`：按画板坐标返回从上层到下层的第 N 个图层 `view`，`level=1` 为最上层。`level` 表示命中顺序，不是 DOM 深度。只有图层 `view` 参与命中，且要求自身矩形包含坐标；四条边都算命中（`left` / `top` / `right` / `bottom` 边界上的点也会命中），相邻元素共享边缘时可能同时命中，最终按 `level` 顺序返回。`text` 不参与命中，详见下方。祖先不会因后代命中而自动补位。非法坐标或越界返回 `null`。
-- `element.querySelector` / `querySelectorAll`：按标签（`view`、`text`）、`[lid="…"]`、`[name="…"]` / `[name*="…"]`、`[slice]` / `[slice~="svg"]` 查询；定位图层时优先用 `[lid]`。`document.artboardElement.querySelectorAll(...)` 不包含画板根自身。
+- `document.querySelector` / `querySelectorAll`：按标签（`view`、`text`）、`[lid="…"]`、`[name="…"]` / `[name*="…"]`、`[slice]` / `[slice~="svg"]` 查询整个画板（包含画板根）；定位图层时优先用 `[lid]`。需要限定子树时再用 `element.querySelectorAll`。
 - `element.style`：标准 `CSSStyleDeclaration`，构建时已写入完整内联样式。
 - `element.info` / `element.layout` / `element.lid` / `element.name` / `element.type` / `element.slice` / `element.rect`：仅图层 `view` 提供；`element.layout` 为 `{ position, left, top }`，相对最近父级原点；`element.rect` 为画板坐标系 `{ x, y, width, height }`。`text` 是文本内容元素，不带图层级数据。
 - `element.getBoundingClientRect()`：返回图层在画板坐标系中的包围盒，结果实现 `toJSON()`；需要文本图层几何时取外层 `view`。
@@ -248,7 +249,7 @@ HTML 中的元素带 `lid` 属性（图层 ID）和 `name` 属性（图层名，
 
 - `view` 是图层节点，带 `lid`、`name`、位置和尺寸，可读取 `element.info` / `element.layout`，也用于命中查询和截图。
 - `text` 是文本内容节点，只承载文字和文本样式，没有 `lid`、位置和尺寸，不参与命中。富文本的多个 `text` 都属于同一个外层 `view`。
-- 定位文本图层时用外层 `view` 或 `[lid]`；按文本查找用 `document.findByText`；读取文字用 `text.textContent`。
+- 定位文本图层时用外层 `view` 或 `[lid]`；按文本查找用 `document.findByText`（全画板）或 `element.findByText`（元素子树）；读取文字用 `text.textContent`。
 
 `slice` 属性值为 `png`、`svg` 或 `png svg`。列出所有可切图层用 `[slice]`，列出含 SVG 的图层用 `[slice~="svg"]`；不要用 `[slice="svg"]`，它不会匹配同时含两种格式的图层。`:has-text()` 不是标准 CSS，会抛 `Unknown pseudo-class`，应改用 `document.findByText`。
 
@@ -259,7 +260,7 @@ const el = document.artboardElement.querySelector('[lid="图层id"]');
 console.log(el.style.width, el.style.height, el.style.font);
 
 console.table(
-  [...document.artboardElement.querySelectorAll('text')].map((e) => ({
+  [...document.querySelectorAll('text')].map((e) => ({
     text: e.textContent,
     size: e.style.fontSize,
   })),
@@ -270,14 +271,14 @@ console.log(document.elementsFromPoint(24, 24));
 
 // 按文本 / 名称
 const titles = document.findByText('设置');
-const gears = document.artboardElement.querySelectorAll('[name="设置图标"]');
+const gears = document.querySelectorAll('[name="设置图标"]');
 console.log(
   titles,
   [...gears].map((el) => el.toJSON()),
 );
 
 // 可切图层清单
-console.table([...document.artboardElement.querySelectorAll('[slice]')].map((el) => el.toJSON()));
+console.table([...document.querySelectorAll('[slice]')].map((el) => el.toJSON()));
 
 (async () => {
   await console.crop(el);

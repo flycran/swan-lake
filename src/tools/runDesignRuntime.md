@@ -8,21 +8,22 @@
 
 `document.artboardElement` 返回画板根元素。
 
-- `document.artboardElement.querySelector('view')` / `querySelectorAll('text')`：按标签查询
-- `document.artboardElement.querySelector('[lid="图层id"]')`：按图层 id 查询
-- `document.artboardElement.querySelectorAll('[name="图层名"]')` / `[name*="图层名"]`：按图层名精确/子串查询；没有名称的图层不写 `name` 属性
-- `document.artboardElement.querySelectorAll('[slice]')`：列出所有可切图层
-- `document.artboardElement.querySelectorAll('[slice~="svg"]')`：列出含 SVG 的可切图层
-- `document.artboardElement.children`：子元素集合
+- `document.querySelectorAll('view')` / `querySelectorAll('text')`：按标签查询整个画板（包含画板根）
+- `document.querySelector('[lid="图层id"]')`：按图层 id 查询
+- `document.querySelectorAll('[name="图层名"]')` / `[name*="图层名"]`：按图层名精确/子串查询；没有名称的图层不写 `name` 属性
+- `document.querySelectorAll('[slice]')`：列出所有可切图层
+- `document.querySelectorAll('[slice~="svg"]')`：列出含 SVG 的可切图层
+- `document.artboardElement.children`：根元素的直接子元素
 - `document.elementsFromPoint(x, y)`：按画板坐标返回完整命中栈（从最上层到最下层）
 - `document.findByText(text, { exact?: boolean })`：按文本查找图层
+- `element.findByText(text, { exact?: boolean })`：在该元素的后代中按文本查找；和 `element.querySelectorAll` 一样不包含元素自身
 - `document.elementFromPoint(x, y, level = 1)`：按画板坐标命中第 N 个图层（旧接口，保留）
 
-`document.artboardElement.querySelectorAll(...)` 不包含画板根自身；需要把根也纳入查询时，用 `document.querySelectorAll(...)` 或在结果前显式加上 `document.artboardElement`。
+常规查询优先用 `document.querySelectorAll(...)`；只有需要限定在某个图层子树内时，才用 `element.querySelectorAll(...)` / `element.findByText(...)`。
 
 `slice` 属性值为 `png`、`svg` 或 `png svg`（空格分隔）。优先用 `[slice~="svg"]` / `[slice~="png"]`，不要用 `[slice="svg"]`，因为它不会匹配同时含两种格式的图层。
 
-`:has-text()` 不是标准 CSS，linkedom 不支持，会抛 `Unknown pseudo-class`；文本查找请用 `document.findByText`。图层名中如果包含双引号，写选择器时需要用反斜杠转义（例如 `[name="A \\"quoted\\""]`）。
+`:has-text()` 不是标准 CSS，linkedom 不支持，会抛 `Unknown pseudo-class`；文本查找请用 `document.findByText` / `element.findByText`。图层名中如果包含双引号，写选择器时需要用反斜杠转义（例如 `[name="A \\"quoted\\""]`）。
 
 ## view 与 text
 
@@ -98,6 +99,15 @@ console.log(stack);
 const titles = document.findByText('设置');
 const exactTitles = document.findByText('设置', { exact: true });
 console.log(titles);
+```
+
+### element.findByText
+
+`element.findByText(text, { exact } = {})` 与 `document.findByText` 使用相同的匹配规则，但只在该元素的后代中查找，不包含元素自身；行为与 `element.querySelectorAll` 一致。需要搜索整张画板时用 `document.findByText`。
+
+```js
+const nav = document.querySelector('[name="左侧导航"]');
+const navTitles = nav?.findByText('设置') ?? [];
 ```
 
 ### document.elementFromPoint
