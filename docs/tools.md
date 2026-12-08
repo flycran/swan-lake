@@ -273,7 +273,7 @@ console.table(
 | `scale`             | number > 0        | `2`     | 目标导出倍率，默认 2（1x 会放大，3x/4x 会缩小） |
 | `output`            | `image` \| `path` | `image` | 直接返回图片，或保存到临时目录并返回路径        |
 
-默认输出 2x PNG：用资产像素宽 / 画板标注宽实测源倍率（实测优先于文档 `sliceScale`，最后兜底 2），再按「目标倍率 / 源倍率」重采样。源本身是 2x 时像素不变；1x 源会放大到 2x（上采样不会提升画质），3x/4x 源会缩小到 2x。显式 `scale` 可改目标倍率。
+默认输出 2x PNG：源不是 2x（1x/3x/4x）时会重采样到 2x，与文档 `sliceScale` 无关。源本身是 2x 时像素不变；1x 源会放大到 2x（上采样不会提升画质），3x/4x 源会缩小到 2x。显式 `scale` 可改目标倍率。
 
 ## downloadDesignSlice
 
@@ -292,7 +292,7 @@ console.table(
 
 - 只处理带切图资源的图层；`lid` 必须来自 `getDesignVdom` 的 HTML。
 - 请求的格式缺失时回退到另一种可用格式。
-- PNG 默认输出 2x：用资产像素宽 / 该图层标注宽实测源倍率（实测优先于文档 `sliceScale`，最后兜底 2），按「目标倍率 / 源倍率」重采样；与文档 `sliceScale` 无关。
+- PNG 默认输出 2x：源不是 2x（1x/3x/4x）时会重采样到 2x，与文档 `sliceScale` 无关。
 - PNG 以图片内容返回；SVG 是矢量，原样返回且不受 2x 约束。
 - `output=path` 时每项返回 `lid: 绝对路径`。
 

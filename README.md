@@ -158,7 +158,7 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 
 - 图片类工具默认直接返回 MCP image 内容，适合 AI 直接查看。
 - 传 `output: "path"` 时，文件写入系统临时目录，并返回绝对路径。文件名会做安全清洗并附加哈希，避免撞名。
-- 图片输出默认统一为 `2x`：按资产像素与 1x 设计尺寸实测源倍率，源不是 2x（1x/3x/4x）时重采样到 2x，与文档 `sliceScale` 无关；`scale` 可显式改目标倍率（`scale=1` → 1x）。
+- 图片输出默认统一为 `2x`：源不是 2x（1x/3x/4x）时重采样到 2x，与文档 `sliceScale` 无关；`scale` 可显式改目标倍率（`scale=1` → 1x）。
 - 批量切图 / 截图时，单个图层失败不会影响其他图层，失败项以文本列出。
 
 详细行为与参数默认值查看 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)。

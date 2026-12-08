@@ -56,7 +56,7 @@ export const scale = z
   .number()
   .positive()
   .default(2)
-  .describe('目标导出倍率，默认 2：按源实际倍率换算，源不是 2x 时会重采样到 2x；传 1 输出 1x');
+  .describe('目标导出倍率，默认 2：源不是 2x 时会重采样到 2x；传 1 输出 1x');
 
 export const output = z
   .enum(['image', 'path'])
