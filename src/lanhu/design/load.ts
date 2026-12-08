@@ -16,8 +16,6 @@ export type DesignVersion = DesignInfo['versions'][number];
 export interface LoadedDesign {
   info: DesignInfo;
   version: DesignVersion;
-  /** 转换后的内部模型文档 */
-  document: SketchDocument;
   tree: SketchLayerNode;
 }
 
@@ -47,5 +45,5 @@ export async function loadDesignTree(projectId: string, imageId: string): Promis
     ? convertDesignSource(raw as { meta: unknown }, kind)
     : (raw as SketchDocument);
 
-  return { info, version, document: doc, tree: buildLayerTree(doc) };
+  return { info, version, tree: buildLayerTree(doc) };
 }

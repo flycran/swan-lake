@@ -107,11 +107,9 @@ describe('downloadDesignSliceTool', () => {
     expect(mockedDownloadSlice).toHaveBeenCalledTimes(2);
     expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', 2, {
       designWidth: 10,
-      sliceScale: 4,
     });
     expect(mockedDownloadSlice).toHaveBeenCalledWith(svgSlice.image, 'png', 2, {
       designWidth: 10,
-      sliceScale: 4,
     });
   });
 
@@ -201,7 +199,6 @@ describe('downloadDesignSliceTool', () => {
 
     expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', 1, {
       designWidth: 10,
-      sliceScale: 4,
     });
   });
 

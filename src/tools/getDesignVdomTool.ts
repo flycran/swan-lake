@@ -32,7 +32,7 @@ export function getDesignVdomTool(server: McpServer) {
     },
     toolWrap(async ({ project_id, image_id, name, include_image, css_vars }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
-      const { version, tree, document } = await loadDesignTree(project_id, target.imageId);
+      const { version, tree } = await loadDesignTree(project_id, target.imageId);
       const root = buildVirtualDOM(tree, {
         cssVars: css_vars,
       });
@@ -42,7 +42,6 @@ export function getDesignVdomTool(server: McpServer) {
           imageContent(
             await downloadDesignImage(version.url, undefined, {
               designWidth: tree.width,
-              sliceScale: document.sliceScale,
             }),
           ),
         );

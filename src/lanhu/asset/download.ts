@@ -32,8 +32,6 @@ export interface DownloadedAsset extends AssetDownload {
 export interface SourceScaleHint {
   /** 对应 1x 设计尺寸的宽度（像素） */
   designWidth?: number;
-  /** 文档声明的 sliceScale，实测不可用时兜底 */
-  sliceScale?: number;
 }
 
 /** sharp 格式名到 MIME 的映射 */
@@ -41,27 +39,22 @@ function mimeFromSharpFormat(format: string): string {
   return format === 'svg' ? 'image/svg+xml' : `image/${format}`;
 }
 
-/** 源倍率：优先按像素宽实测，其次取 sliceScale，最后回退 2x */
+/** 源倍率：资产像素宽 / 1x 设计宽；任一侧缺失或非法时报错，不做兜底 */
 export function resolveSourceScale(params: {
   pixelWidth?: number;
   designWidth?: number;
-  sliceScale?: number;
+  url?: string;
 }): number {
-  const { pixelWidth, designWidth, sliceScale } = params;
-  if (
-    pixelWidth !== undefined &&
-    designWidth !== undefined &&
-    Number.isFinite(pixelWidth) &&
-    Number.isFinite(designWidth) &&
-    pixelWidth > 0 &&
-    designWidth > 0
-  ) {
-    return pixelWidth / designWidth;
+  const { pixelWidth, designWidth, url } = params;
+  const positive = (value?: number): value is number =>
+    value !== undefined && Number.isFinite(value) && value > 0;
+  if (!positive(pixelWidth) || !positive(designWidth)) {
+    const where = url ? `（${url}）` : '';
+    throw new Error(
+      `无法确定源倍率：资产像素宽 ${String(pixelWidth)}，设计宽 ${String(designWidth)}${where}`,
+    );
   }
-  if (sliceScale !== undefined && Number.isFinite(sliceScale) && sliceScale > 0) {
-    return sliceScale;
-  }
-  return DEFAULT_SCALE;
+  return pixelWidth / designWidth;
 }
 
 /** 下载资产；format 缺省时按 URL 扩展名推断 */
@@ -144,7 +137,7 @@ async function maybeResample(
   const sourceScale = resolveSourceScale({
     pixelWidth: meta.width,
     designWidth: hint.designWidth,
-    sliceScale: hint.sliceScale,
+    url: asset.url,
   });
   if (scale === sourceScale) {
     return { ...asset, mimeType: mimeFromSharpFormat(meta.format) };

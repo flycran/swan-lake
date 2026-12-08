@@ -33,7 +33,7 @@ export function downloadDesignSliceTool(server: McpServer) {
     },
     toolWrap(async ({ project_id, image_id, name, lids, format, scale, output }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
-      const { tree, document } = await loadDesignTree(project_id, target.imageId);
+      const { tree } = await loadDesignTree(project_id, target.imageId);
       const { byId, duplicated } = indexLayerTree(tree);
 
       const results = await Promise.all(
@@ -51,7 +51,6 @@ export function downloadDesignSliceTool(server: McpServer) {
                 lid,
                 asset: await downloadDesignSlice(node.image, format, scale, {
                   designWidth: node.width,
-                  sliceScale: document.sliceScale,
                 }),
               };
             } catch (error) {

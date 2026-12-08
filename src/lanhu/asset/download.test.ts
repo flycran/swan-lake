@@ -103,17 +103,14 @@ describe('pickSliceAsset', () => {
 });
 
 describe('resolveSourceScale', () => {
-  it('实测优先于 sliceScale', () => {
-    expect(resolveSourceScale({ pixelWidth: 400, designWidth: 100, sliceScale: 2 })).toBe(4);
+  it('按资产像素宽 / 1x 设计宽实测', () => {
+    expect(resolveSourceScale({ pixelWidth: 400, designWidth: 100 })).toBe(4);
   });
 
-  it('无法实测时用 sliceScale 兜底', () => {
-    expect(resolveSourceScale({ pixelWidth: 400, sliceScale: 4 })).toBe(4);
-  });
-
-  it('都没有时回退 2', () => {
-    expect(resolveSourceScale({ pixelWidth: 400 })).toBe(2);
-    expect(resolveSourceScale({ designWidth: 0, sliceScale: 0 })).toBe(2);
+  it('缺少设计宽或像素宽时报错，不做兜底', () => {
+    expect(() => resolveSourceScale({ pixelWidth: 400 })).toThrow('无法确定源倍率');
+    expect(() => resolveSourceScale({ designWidth: 100 })).toThrow('无法确定源倍率');
+    expect(() => resolveSourceScale({ pixelWidth: 400, designWidth: 0 })).toThrow('无法确定源倍率');
   });
 });
 
@@ -178,12 +175,10 @@ describe('downloadDesignImage 默认 2x', () => {
     expect(await size(asset)).toMatchObject({ width: 300, height: 150 });
   });
 
-  it('无实测上下文时用 sliceScale 兜底', async () => {
+  it('缺少设计宽时直接报错，不静默兜底', async () => {
     respond(await image(400, 200));
 
-    const asset = await downloadDesignImage(pngUrl, undefined, { sliceScale: 4 });
-
-    expect(await size(asset)).toMatchObject({ width: 200, height: 100 });
+    await expect(downloadDesignImage(pngUrl, undefined, {})).rejects.toThrow('无法确定源倍率');
   });
 
   it('响应头 application/octet-stream 但字节是 PNG 时仍重采样', async () => {

@@ -30,12 +30,11 @@ export function getDesignNodeImageTool(server: McpServer) {
     },
     toolWrap(async ({ project_id, image_id, name, lids, scale, output }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
-      const { version, tree, document } = await loadDesignTree(project_id, target.imageId);
+      const { version, tree } = await loadDesignTree(project_id, target.imageId);
       if (!version.url) throw new Error('画板缺少原图 URL');
 
       const base = await downloadDesignImage(version.url, undefined, {
         designWidth: tree.width,
-        sliceScale: document.sliceScale,
       });
       const { images, failures } = await cropLayersBatch(Buffer.from(base.data), tree, lids, scale);
       // 全部失败时没有可信正文，整体作为异常返回

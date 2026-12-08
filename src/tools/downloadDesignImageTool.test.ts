@@ -70,7 +70,6 @@ describe('downloadDesignImageTool', () => {
     ]);
     expect(mockedDownload).toHaveBeenCalledWith(boardUrl, 2, {
       designWidth: 100,
-      sliceScale: 4,
     });
   });
 
@@ -79,7 +78,6 @@ describe('downloadDesignImageTool', () => {
 
     expect(mockedDownload).toHaveBeenCalledWith(boardUrl, 1, {
       designWidth: 100,
-      sliceScale: 4,
     });
   });
 

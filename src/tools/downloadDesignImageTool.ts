@@ -27,12 +27,11 @@ export function downloadDesignImageTool(server: McpServer) {
     },
     toolWrap(async ({ project_id, image_id, name, scale, output }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
-      const { version, tree, document } = await loadDesignTree(project_id, target.imageId);
+      const { version, tree } = await loadDesignTree(project_id, target.imageId);
       if (!version.url) throw new Error('画板缺少原图 URL');
 
       const asset = await downloadDesignImage(version.url, scale, {
         designWidth: tree.width,
-        sliceScale: document.sliceScale,
       });
       if (output === 'path')
         return await writeTempAsset(`board-${target.imageId}-${scale}x.png`, asset);

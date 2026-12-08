@@ -257,7 +257,7 @@ async function handle(params: compareDesignImageParams): Promise<void> {
     image_id: params.image_id,
     name: params.name,
   });
-  const { version, tree, document } = await loadDesignTree(params.project_id, target.imageId);
+  const { version, tree } = await loadDesignTree(params.project_id, target.imageId);
   if (!version.url) throw new Error('画板缺少原图 URL');
 
   const rootWidth = tree.width ?? 0;
@@ -266,7 +266,6 @@ async function handle(params: compareDesignImageParams): Promise<void> {
 
   const designAsset = await downloadDesignImage(version.url, undefined, {
     designWidth: tree.width,
-    sliceScale: document.sliceScale,
   });
   const design = await normalizeImage(Buffer.from(designAsset.data));
   const screenshot = await readScreenshotSource({
