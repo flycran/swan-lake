@@ -251,10 +251,25 @@ describe('compareDesignImageTool', () => {
       project_id: projectId,
       image_id: imageId,
       screenshot_base64: (await accentPng(100, 50)).toString('base64'),
-      ignore_regions: [{ x: 10, y: 10, width: 20, height: 10, unit: 'px' }],
+      ignore_regions: [{ x: 10, y: 10, width: 20, height: 10 }],
     });
 
     expect(result.content[0].text).toContain('0.00%');
+  });
+
+  it('ignore_regions 的旧 unit 字段会被拒绝并提示迁移', async () => {
+    mockDesign(await png(200, 100, () => WHITE));
+
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      screenshot_base64: (await accentPng(100, 50)).toString('base64'),
+      ignore_regions: [{ x: 10, y: 10, width: 20, height: 10, unit: 'percent' }],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('unit 已废弃');
+    expect(result.content[0].text).toContain('50%');
   });
 
   it('与真实设计图联动：相同内容差异为 0', async () => {

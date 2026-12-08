@@ -3,15 +3,9 @@ import path from 'node:path';
 import sharp, { type Metadata } from 'sharp';
 import type { PixelRect } from '../asset/crop';
 
-export type CropUnit = 'px' | 'percent';
+export type { CropInput, CropLength, CropUnit } from './cropInput';
 
-export interface CropInput {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  unit: CropUnit;
-}
+import type { CropInput, CropLength } from './cropInput';
 
 export interface DesignRect {
   x: number;
@@ -275,18 +269,20 @@ export function resolveCompareSize(
   return { width, height, warnings };
 }
 
+/** 按参照尺寸把 px / percent 长度换算成实际像素；percent 语义为 0-100 */
+function resolveCropLength(length: CropLength, base: number): number {
+  return length.unit === 'percent' ? (length.value / 100) * base : length.value;
+}
+
 /** design_crop → 画板设计坐标；省略时为整张画板 */
 export function cropToDesignRect(crop: CropInput | undefined, artboard: RectSize): DesignRect {
   if (!crop) return { x: 0, y: 0, width: artboard.width, height: artboard.height };
-  if (crop.unit === 'percent') {
-    return {
-      x: (crop.x / 100) * artboard.width,
-      y: (crop.y / 100) * artboard.height,
-      width: (crop.width / 100) * artboard.width,
-      height: (crop.height / 100) * artboard.height,
-    };
-  }
-  return { x: crop.x, y: crop.y, width: crop.width, height: crop.height };
+  return {
+    x: resolveCropLength(crop.x, artboard.width),
+    y: resolveCropLength(crop.y, artboard.height),
+    width: resolveCropLength(crop.width, artboard.width),
+    height: resolveCropLength(crop.height, artboard.height),
+  };
 }
 
 /** 把设计裁剪矩形钳制到画板内，完全越界时抛错 */
@@ -303,10 +299,10 @@ export function clampDesignRect(rect: DesignRect, artboard: RectSize): DesignRec
 export function cropToScreenshotRect(crop: CropInput | undefined, image: RectSize): PixelRect {
   if (!crop) return { left: 0, top: 0, width: image.width, height: image.height };
 
-  const x = crop.unit === 'percent' ? (crop.x / 100) * image.width : crop.x;
-  const y = crop.unit === 'percent' ? (crop.y / 100) * image.height : crop.y;
-  const width = crop.unit === 'percent' ? (crop.width / 100) * image.width : crop.width;
-  const height = crop.unit === 'percent' ? (crop.height / 100) * image.height : crop.height;
+  const x = resolveCropLength(crop.x, image.width);
+  const y = resolveCropLength(crop.y, image.height);
+  const width = resolveCropLength(crop.width, image.width);
+  const height = resolveCropLength(crop.height, image.height);
 
   const left = Math.round(x);
   const top = Math.round(y);
@@ -333,21 +329,21 @@ export function mapIgnoreRegions(
 ): PixelRect[] {
   return regions.flatMap((region) => {
     const x =
-      region.unit === 'percent'
-        ? (region.x / 100) * compare.width
-        : (region.x / screenshotCrop.width) * compare.width;
+      region.x.unit === 'percent'
+        ? (region.x.value / 100) * compare.width
+        : (region.x.value / screenshotCrop.width) * compare.width;
     const y =
-      region.unit === 'percent'
-        ? (region.y / 100) * compare.height
-        : (region.y / screenshotCrop.height) * compare.height;
+      region.y.unit === 'percent'
+        ? (region.y.value / 100) * compare.height
+        : (region.y.value / screenshotCrop.height) * compare.height;
     const width =
-      region.unit === 'percent'
-        ? (region.width / 100) * compare.width
-        : (region.width / screenshotCrop.width) * compare.width;
+      region.width.unit === 'percent'
+        ? (region.width.value / 100) * compare.width
+        : (region.width.value / screenshotCrop.width) * compare.width;
     const height =
-      region.unit === 'percent'
-        ? (region.height / 100) * compare.height
-        : (region.height / screenshotCrop.height) * compare.height;
+      region.height.unit === 'percent'
+        ? (region.height.value / 100) * compare.height
+        : (region.height.value / screenshotCrop.height) * compare.height;
 
     const left = Math.max(0, Math.round(x));
     const top = Math.max(0, Math.round(y));

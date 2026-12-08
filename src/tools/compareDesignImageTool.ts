@@ -4,6 +4,7 @@ import { z } from 'zod/v4';
 import { designRectToPixelRect, type PixelRect } from '../lanhu/asset/crop';
 import { downloadDesignImage } from '../lanhu/asset/download';
 import { attributeRegion, collectLayerRects, type LayerHit } from '../lanhu/compare/attribute';
+import { cropSchema } from '../lanhu/compare/cropInput';
 import {
   type PixelCompareResult,
   type RegionReport,
@@ -31,14 +32,6 @@ import { resolveImageTarget } from '../utils/designTarget';
 import { image_id, name, output, project_id } from '../utils/schema';
 import compareDesignImageDescription from './compareDesignImage.md' with { type: 'text' };
 
-const cropSchema = z.object({
-  x: z.number().finite().default(0),
-  y: z.number().finite().default(0),
-  width: z.number().positive(),
-  height: z.number().positive(),
-  unit: z.enum(['px', 'percent']).default('px'),
-});
-
 const inputSchema = z.object({
   project_id,
   image_id,
@@ -56,12 +49,12 @@ const inputSchema = z.object({
   design_crop: cropSchema
     .optional()
     .describe(
-      '设计图裁剪框，默认整张画板。unit=px 时使用设计标注的 1x 坐标（相对画板左上角）；unit=percent 时相对画板宽高',
+      '设计图裁剪框，默认整张画板。x/y/width/height 支持三种形态：数字（按 px，1x 设计坐标，相对画板左上角）、"10px"（按 px）或 "10%"（相对画板宽高，0-100 百分比）；其它字符串与旧 unit 字段会被拒绝',
     ),
   screenshot_crop: cropSchema
     .optional()
     .describe(
-      '截图裁剪框，默认整张截图。unit=px 时相对截图左上角；unit=percent 时相对截图宽高。用于裁掉浏览器边框或只对比页面某段',
+      '截图裁剪框，默认整张截图。x/y/width/height 支持三种形态：数字（按 px，相对截图左上角）、"10px"（按 px）或 "10%"（相对截图宽高，0-100 百分比）；其它字符串与旧 unit 字段会被拒绝。用于裁掉浏览器边框或只对比页面某段',
     ),
   compare_size: z
     .enum(['auto', 'design', 'screenshot'])
@@ -100,7 +93,9 @@ const inputSchema = z.object({
   ignore_regions: z
     .array(cropSchema)
     .default([])
-    .describe('忽略区域（如状态栏、时间、头像），坐标相对 screenshot_crop；不计入差异和分母'),
+    .describe(
+      '忽略区域（如状态栏、时间、头像），坐标相对 screenshot_crop；x/y/width/height 支持数字（px）、"10px" 或 "10%"（相对 screenshot_crop 宽高，0-100 百分比），其它字符串与旧 unit 字段会被拒绝；不计入差异和分母',
+    ),
   max_compare_pixels: z
     .number()
     .int()

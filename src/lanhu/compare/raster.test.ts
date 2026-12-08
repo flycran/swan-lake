@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
+import { cropSchema } from './cropInput';
 import {
   clampDesignRect,
   cropToDesignRect,
@@ -189,11 +190,9 @@ describe('resolveCompareSize', () => {
 });
 
 describe('裁剪坐标', () => {
-  it('design_crop percent 相对画板', () => {
-    const rect = cropToDesignRect(
-      { x: 10, y: 10, width: 50, height: 50, unit: 'percent' },
-      { width: 100, height: 200 },
-    );
+  it('design_crop 百分比字符串相对画板', () => {
+    const crop = cropSchema.parse({ x: '10%', y: '10%', width: '50%', height: '50%' });
+    const rect = cropToDesignRect(crop, { width: 100, height: 200 });
 
     expect(rect).toEqual({ x: 10, y: 20, width: 50, height: 100 });
   });
@@ -207,27 +206,22 @@ describe('裁剪坐标', () => {
     expect(rect).toEqual({ x: 0, y: 0, width: 100, height: 50 });
   });
 
-  it('screenshot_crop 按截图尺寸换算', () => {
-    const rect = cropToScreenshotRect(
-      { x: 10, y: 10, width: 20, height: 20, unit: 'percent' },
-      { width: 100, height: 200 },
-    );
+  it('screenshot_crop 百分比字符串按截图尺寸换算', () => {
+    const crop = cropSchema.parse({ x: '10%', y: '10%', width: '20%', height: '20%' });
+    const rect = cropToScreenshotRect(crop, { width: 100, height: 200 });
 
     expect(rect).toEqual({ left: 10, top: 20, width: 20, height: 40 });
   });
 
   it('screenshot_crop 越界报错', () => {
-    expect(() =>
-      cropToScreenshotRect(
-        { x: 90, y: 0, width: 20, height: 20, unit: 'px' },
-        { width: 100, height: 100 },
-      ),
-    ).toThrow('超出截图范围');
+    const crop = cropSchema.parse({ x: '90px', y: 0, width: '20px', height: 20 });
+    expect(() => cropToScreenshotRect(crop, { width: 100, height: 100 })).toThrow('超出截图范围');
   });
 
   it('ignore_regions 从截图坐标映射到对比画布', () => {
+    const regions = [cropSchema.parse({ x: 10, y: 20, width: 20, height: 40 })];
     const rects = mapIgnoreRegions(
-      [{ x: 10, y: 20, width: 20, height: 40, unit: 'px' }],
+      regions,
       { left: 10, top: 20, width: 100, height: 200 },
       { width: 50, height: 100 },
     );
@@ -235,14 +229,113 @@ describe('裁剪坐标', () => {
     expect(rects).toEqual([{ left: 5, top: 10, width: 10, height: 20 }]);
   });
 
-  it('ignore_regions 支持 percent', () => {
+  it('ignore_regions 支持百分比字符串', () => {
+    const regions = [cropSchema.parse({ x: '10%', y: '10%', width: '20%', height: '20%' })];
     const rects = mapIgnoreRegions(
-      [{ x: 10, y: 10, width: 20, height: 20, unit: 'percent' }],
+      regions,
       { left: 0, top: 0, width: 100, height: 100 },
       { width: 50, height: 100 },
     );
 
     expect(rects).toEqual([{ left: 5, top: 10, width: 10, height: 20 }]);
+  });
+});
+
+describe('裁剪坐标解析', () => {
+  it('数字按 px', () => {
+    const crop = cropSchema.parse({ x: 10, y: 20, width: 30, height: 40 });
+
+    expect(crop).toEqual({
+      x: { value: 10, unit: 'px' },
+      y: { value: 20, unit: 'px' },
+      width: { value: 30, unit: 'px' },
+      height: { value: 40, unit: 'px' },
+    });
+  });
+
+  it('px 字符串按 px', () => {
+    const crop = cropSchema.parse({ x: '10px', y: '20PX', width: '30.5px', height: '+40px' });
+
+    expect(crop).toEqual({
+      x: { value: 10, unit: 'px' },
+      y: { value: 20, unit: 'px' },
+      width: { value: 30.5, unit: 'px' },
+      height: { value: 40, unit: 'px' },
+    });
+  });
+
+  it('百分比字符串保留 0-100 语义与单位', () => {
+    const crop = cropSchema.parse({ x: '12.5%', y: '0%', width: '50%', height: '100%' });
+
+    expect(crop).toEqual({
+      x: { value: 12.5, unit: 'percent' },
+      y: { value: 0, unit: 'percent' },
+      width: { value: 50, unit: 'percent' },
+      height: { value: 100, unit: 'percent' },
+    });
+  });
+
+  it('x/y 允许负 px', () => {
+    const crop = cropSchema.parse({ x: '-10px', y: -5, width: 10, height: 10 });
+
+    expect(crop.x).toEqual({ value: -10, unit: 'px' });
+    expect(crop.y).toEqual({ value: -5, unit: 'px' });
+  });
+
+  it('省略 x/y 时默认为 0px', () => {
+    const crop = cropSchema.parse({ width: 10, height: 20 });
+
+    expect(crop.x).toEqual({ value: 0, unit: 'px' });
+    expect(crop.y).toEqual({ value: 0, unit: 'px' });
+  });
+
+  it.each(['abc', '50em', '', '50', '50 %', ' 50px', '50px ', '--10px', '1e2px'])(
+    '拒绝非法坐标字符串 %j',
+    (value) => {
+      const result = cropSchema.safeParse({ x: value, y: 0, width: 10, height: 10 });
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues[0]?.message).toContain('无法解析');
+      }
+    },
+  );
+
+  it.each(['-10%', '100.1%'])('拒绝超范围百分比 %j', (value) => {
+    const result = cropSchema.safeParse({ x: value, y: 0, width: 10, height: 10 });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toContain('0-100');
+    }
+  });
+
+  it.each([
+    ['width', { width: '-10px', height: 10 }],
+    ['width', { width: '0%', height: 10 }],
+    ['height', { width: 10, height: 0 }],
+  ])('拒绝非正数宽高（%s）', (_label, dimensions) => {
+    const result = cropSchema.safeParse({ x: 0, y: 0, ...dimensions });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toContain('必须为正数');
+    }
+  });
+
+  it('拒绝已废弃的 unit 字段', () => {
+    const result = cropSchema.safeParse({
+      x: 10,
+      y: 10,
+      width: 50,
+      height: 50,
+      unit: 'percent',
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toContain('unit 已废弃');
+    }
   });
 });
 
