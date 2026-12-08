@@ -66,7 +66,6 @@ export function downloadDesignSliceTool(server: McpServer) {
           ToolResult.notice(`图层 ${result.lid} 处理失败：${result.reason}`);
           continue;
         }
-        // 格式来自资源选择结果（pickSliceAsset），不依赖响应头
         const isSvg = result.asset.format === 'svg';
         if (output === 'path') {
           const filePath = await writeTempAsset(

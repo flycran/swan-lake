@@ -1,12 +1,12 @@
 import sharp from 'sharp';
 
-/** 默认导出倍率：图片输出统一为设计标注的 2x */
+/** 默认目标倍率 */
 export const DEFAULT_SCALE = 2;
 
-/** 兼容旧名：裁剪链路的底图已由 downloadDesignImage 归一化为 2x */
+/** 兼容旧名，等同于 DEFAULT_SCALE */
 export const SOURCE_SCALE = DEFAULT_SCALE;
 
-/** 可以重采样的位图格式；sharp 的 metadata.format 是唯一判据 */
+/** 可重采样的位图格式 */
 export const RESAMPLE_FORMATS = ['png', 'jpeg', 'webp'] as const;
 export type ResampleFormat = (typeof RESAMPLE_FORMATS)[number];
 
@@ -22,11 +22,7 @@ export interface ResampledRaster {
   height: number;
 }
 
-/**
- * 用 sharp 读取图片元数据（格式与像素尺寸）。
- *
- * sharp 不认识或无法解码的字节直接抛错，不猜格式、不静默回退。
- */
+/** 用 sharp 读取图片格式与像素尺寸；无法识别时抛错 */
 export async function readImageMetadata(data: Buffer): Promise<ImageMetadata> {
   let meta: Awaited<ReturnType<ReturnType<typeof sharp>['metadata']>>;
   try {
@@ -47,8 +43,7 @@ export function isResampleFormat(format: string): format is ResampleFormat {
 /**
  * 按目标倍率重采样光栅。
  *
- * scale 是相对设计标注的目标倍率，sourceScale 是原图相对设计标注的实际倍率。
- * 实际缩放系数为 scale / sourceScale；两者相等时直接返回原数据，不做重编码。
+ * 缩放系数为 scale / sourceScale；两者相等时直接返回原数据，不做重编码。
  */
 export async function resampleRaster(
   data: Buffer,

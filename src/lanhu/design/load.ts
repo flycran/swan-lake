@@ -16,7 +16,7 @@ export type DesignVersion = DesignInfo['versions'][number];
 export interface LoadedDesign {
   info: DesignInfo;
   version: DesignVersion;
-  /** 转换后的内部模型文档；sliceScale 等文档级元信息在此处 */
+  /** 转换后的内部模型文档 */
   document: SketchDocument;
   tree: SketchLayerNode;
 }

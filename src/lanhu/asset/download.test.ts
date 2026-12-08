@@ -29,7 +29,7 @@ function requestUrl(): string {
   return input instanceof Request ? input.url : String(input);
 }
 
-/** 自造测试图：红色纯色位图，不依赖任何真实项目资产 */
+/** 生成纯色测试位图 */
 function image(width: number, height: number): Promise<Buffer> {
   return sharp({ create: { width, height, channels: 4, background: '#ff0000' } })
     .png()

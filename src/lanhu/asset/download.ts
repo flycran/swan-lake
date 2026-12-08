@@ -15,39 +15,33 @@ export interface AssetRef {
   format: AssetFormat;
 }
 
-/** 下载得到的原始资产：格式来自资源选择结果，MIME 尚未由字节推导 */
+/** 下载得到的原始资产 */
 export interface AssetDownload {
   data: ArrayBuffer;
-  /**
-   * 资源选择结果中的格式：切图来自 pickSliceAsset 选中的 ref.format，整图固定 png。
-   * 决定工具走图片还是 SVG 源码分支，不依赖响应头。
-   */
+  /** 资产格式：svg 为矢量源码，png 为位图 */
   format: AssetFormat;
   url: string;
 }
 
 export interface DownloadedAsset extends AssetDownload {
-  /** MIME 由字节（sharp metadata）推导，是 MCP image block 的必填解码信息 */
+  /** MIME 类型，由字节内容推导 */
   mimeType: string;
 }
 
-/** 推断有效源倍率所需的上下文 */
+/** 推断源倍率所需的上下文 */
 export interface SourceScaleHint {
-  /** 该资产对应的 1x 设计尺寸宽度；整图用画板宽，切图用图层标注宽 */
+  /** 对应 1x 设计尺寸的宽度（像素） */
   designWidth?: number;
-  /** 设计源文档/版本 meta 的 sliceScale，实测不可用时兜底 */
+  /** 文档声明的 sliceScale，实测不可用时兜底 */
   sliceScale?: number;
 }
 
-/** sharp metadata.format → MIME；MIME 由字节决定，不由响应头决定 */
+/** sharp 格式名到 MIME 的映射 */
 function mimeFromSharpFormat(format: string): string {
   return format === 'svg' ? 'image/svg+xml' : `image/${format}`;
 }
 
-/**
- * 有效源倍率，按可信度取值：
- * 实测（资产像素宽 / 1x 设计尺寸宽）优先，其次 sliceScale，最后默认 2x。
- */
+/** 源倍率：优先按像素宽实测，其次取 sliceScale，最后回退 2x */
 export function resolveSourceScale(params: {
   pixelWidth?: number;
   designWidth?: number;
@@ -70,7 +64,7 @@ export function resolveSourceScale(params: {
   return DEFAULT_SCALE;
 }
 
-/** 下载资产；format 由资源选择结果决定，缺省时按扩展名推断仅用于直接调用 */
+/** 下载资产；format 缺省时按 URL 扩展名推断 */
 export async function downloadAsset(
   url: string,
   format: AssetFormat = new URL(url).pathname.endsWith('.svg') ? 'svg' : 'png',
@@ -85,7 +79,7 @@ export async function downloadAsset(
   if (res.error) throw new Error(`下载资产失败：${String(res.error)}`);
   if (!(res.data instanceof ArrayBuffer)) throw new Error('资产响应不是二进制数据');
 
-  // 不读响应头 content-type：蓝湖 OSS 常返回 application/octet-stream，MIME 由字节决定
+  // 不读响应头 content-type，MIME 由字节解析得出
   return { data: res.data, format, url };
 }
 
@@ -126,13 +120,7 @@ export async function downloadDesignImage(
   return maybeResample(await downloadAsset(ref.url, ref.format), scale, hint);
 }
 
-/**
- * 仅位图需要重采样；SVG 等非位图原样返回。
- *
- * 格式与尺寸以 sharp 的 metadata 为唯一事实来源，不信任 content-type：
- * 蓝湖 OSS 常返回 application/octet-stream。按目标倍率 / 有效源倍率换算，
- * 比值为 1 时跳过。
- */
+/** 位图按「目标倍率 / 源倍率」重采样；非位图原样返回 */
 async function maybeResample(
   asset: AssetDownload,
   scale: number,
@@ -146,9 +134,9 @@ async function maybeResample(
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`资产不是可识别的图片：${asset.url}（${reason}）`);
   }
-  // SVG 走文本链路；mimeType 仍按资源语义写对
+  // SVG 原样返回
   if (asset.format === 'svg') return { ...asset, mimeType: 'image/svg+xml' };
-  // 非重采样的位图也要按 sharp 的实际格式给 MIME，不沿用响应头
+  // 未重采样的位图按实际格式给出 MIME
   if (!isResampleFormat(meta.format)) {
     return { ...asset, mimeType: mimeFromSharpFormat(meta.format) };
   }
@@ -169,7 +157,7 @@ async function maybeResample(
       resampled.data.byteOffset,
       resampled.data.byteOffset + resampled.data.byteLength,
     ) as ArrayBuffer,
-    // resampleRaster 一律输出 PNG；不改标签会得到 PNG 字节 + image/jpeg 头
+    // 重采样输出 PNG，MIME 同步为 image/png
     mimeType: 'image/png',
   };
 }
