@@ -1,0 +1,59 @@
+import type { McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod/v4';
+import type { ImageSummary } from '../../api';
+import { listProjectImages, listProjectSectors } from '../../api';
+import { toolWrap } from '../../tool-result';
+import { paginateSlice } from '../../utils';
+import { unwrap } from '../../utils/request-result-helpers';
+import { limit, offset, project_id, search, sector_id, text_offset } from '../../utils/schema';
+import listProjectImagesDescription from './listProjectImages.md' with { type: 'text' };
+
+const inputSchema = z.object({
+  project_id,
+  sector_id,
+  limit,
+  offset,
+  search,
+  text_offset,
+});
+
+export type listProjectImagesParams = z.output<typeof inputSchema>;
+
+export function listProjectImagesTool(server: McpServer) {
+  server.registerTool(
+    'listProjectImages',
+    {
+      description: listProjectImagesDescription,
+      inputSchema,
+    },
+    toolWrap(async ({ project_id, sector_id, limit, offset, search }) => {
+      const { data } = unwrap(await listProjectImages({ query: { project_id } }));
+      let images = data.images;
+
+      if (sector_id) {
+        const sectors = unwrap(await listProjectSectors({ query: { project_id } })).data.sectors;
+        const sector = sectors.find((e) => e.id === sector_id);
+        if (!sector) throw new Error('分组不存在');
+        const ids = new Set(sector.images);
+        images = images.filter((e) => ids.has(e.id));
+      }
+
+      return {
+        name: data.name,
+        total: images.length,
+        images: paginateSlice(
+          search ? images.filter((e) => e.name.includes(search)) : images,
+          limit,
+          offset,
+        ).map((e) => ({
+          name: e.name,
+          id: e.id,
+          url: e.url,
+          width: e.width,
+          height: e.height,
+          update_time: e.update_time,
+        })),
+      };
+    }),
+  );
+}

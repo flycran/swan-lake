@@ -1,19 +1,19 @@
 import type { McpServer } from '@modelcontextprotocol/server';
-import { compareDesignImageTool } from './compareDesignImageTool';
-import { downloadDesignImageTool } from './downloadDesignImageTool';
-import { downloadDesignSliceTool } from './downloadDesignSliceTool';
-import { downloadProductDocumentsTool } from './downloadProductDocumentsTool';
-import { getDesignNodeImageTool } from './getDesignNodeImageTool';
-import { getDesignVdomTool } from './getDesignVdomTool';
-import { getProductDocumentPagesTool } from './getProductDocumentPagesTool';
-import { getProductDocumentPageTool } from './getProductDocumentPageTool';
-import { getProjectBoardMapTool } from './getProjectBoardMapTool';
-import { listProductDocumentsTool } from './listProductDocumentsTool';
-import { listProjectImagesTool } from './listProjectImagesTool';
-import { listProjectSectorsTool } from './listProjectSectorsTool';
-import { listTeamProjectsTool } from './listTeamProjectsTool';
-import { listTeamsTool } from './listTeamsTool';
-import { runDesignRuntimeTool } from './runDesignRuntimeTool';
+import { compareDesignImageTool } from './compareDesignImage/compareDesignImageTool';
+import { downloadDesignImageTool } from './downloadDesignImage/downloadDesignImageTool';
+import { downloadDesignSliceTool } from './downloadDesignSlice/downloadDesignSliceTool';
+import { downloadProductDocumentsTool } from './downloadProductDocuments/downloadProductDocumentsTool';
+import { getDesignNodeImageTool } from './getDesignNodeImage/getDesignNodeImageTool';
+import { getDesignVdomTool } from './getDesignVdom/getDesignVdomTool';
+import { getProductDocumentPageTool } from './getProductDocumentPage/getProductDocumentPageTool';
+import { getProductDocumentPagesTool } from './getProductDocumentPages/getProductDocumentPagesTool';
+import { getProjectBoardMapTool } from './getProjectBoardMap/getProjectBoardMapTool';
+import { listProductDocumentsTool } from './listProductDocuments/listProductDocumentsTool';
+import { listProjectImagesTool } from './listProjectImages/listProjectImagesTool';
+import { listProjectSectorsTool } from './listProjectSectors/listProjectSectorsTool';
+import { listTeamProjectsTool } from './listTeamProjects/listTeamProjectsTool';
+import { listTeamsTool } from './listTeams/listTeamsTool';
+import { runDesignRuntimeTool } from './runDesignRuntime/runDesignRuntimeTool';
 
 /** 汇总注册全部工具，新增工具时在此追加 */
 export function registerTools(server: McpServer): void {
