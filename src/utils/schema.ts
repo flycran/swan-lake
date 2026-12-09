@@ -68,9 +68,7 @@ export const board_scale = z
 export const output = z
   .enum(['image', 'path'])
   .default('image')
-  .describe(
-    '返回形式：image 直接返回图片（默认）；path 保存到系统临时目录的 swan-lake 命名空间并返回本地路径',
-  );
+  .describe('返回形式：image 直接返回图片（默认）；path 保存到系统临时目录并返回本地路径');
 
 export const limit = z
   .number()

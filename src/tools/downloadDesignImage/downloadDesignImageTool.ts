@@ -32,10 +32,10 @@ export function downloadDesignImageTool(server: McpServer) {
 
       const asset = await downloadDesignImage(version.url, { designWidth: tree.width }, scale);
       if (output === 'path') {
-        await ToolResult.file(`board-${target.imageId}-${scale}x.png`, asset);
+        await ToolResult.fileOld(`board-${target.imageId}-${scale}x.png`, asset);
         return;
       }
-      ToolResult.image(imageContent(asset));
+      ToolResult.imageOld(imageContent(asset));
     }),
   );
 }

@@ -90,13 +90,24 @@ Swan Lake 希望你在它这里看到的效果，和蓝湖网站上一模一样�
 
 Swan Lake 会检查蓝湖接口返回的数据结构有没有变。比对或检查发现不一致时，修复方案马上就能落地。
 
+## 👥多项目、多团队和多账户
+
+Swan Lake 内置项目和团队查询能力，需要的时候 Agent 可以自主定位到具体项目
+
+为了安全性考虑，Swan Lake 不支持工具层传入 Cookie，如果需要多账户支持，有两种方案：
+
+1. 项目级 MCP Config（推荐）：在项目根目录创建 `.mcp.json` 文件（具体支持查阅你所使用的Agent），配置独立的账户（注意[安全性](#安全提示)）。
+2. 多 MCP name：用多个 name 分别为不同的账户设置独立的mcp配置。
+
 ## 📋要求
 
 - 使用：Node.js 20+
-- 开发与发布：Bun 1.4.2（见 `packageManager`）
+- 开发与发布：Bun 1.4.2+
 - 浏览器：可选。产品文档的页面截图需要 Chromium，推荐 `npx playwright-core install chromium`；不安装也能使用其它功能
 
 ### 关于浏览器内核
+
+Swan Lake 可以在不依赖 Chromium 的情况下使用大部分功能，但建议配置 Chromium 强化能力。
 
 默认只用 Playwright 管理的 Chromium，不会自动探测或用你系统里的浏览器。不装内核时，除产品文档截图外的功能都正常。
 

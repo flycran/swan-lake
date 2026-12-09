@@ -343,14 +343,14 @@ async function handle(params: compareDesignImageParams): Promise<void> {
 
   const diffImage = await renderDiffImage(designRaw, result);
   if (params.output === 'path') {
-    await ToolResult.file(
+    await ToolResult.fileOld(
       `compare-${target.imageId}-diff.png`,
       { data: diffImage, mimeType: 'image/png' },
       '差异图',
     );
     return;
   }
-  ToolResult.image(imageContent({ data: diffImage, mimeType: 'image/png' }));
+  ToolResult.imageOld(imageContent({ data: diffImage, mimeType: 'image/png' }));
 }
 
 export function compareDesignImageTool(server: McpServer) {

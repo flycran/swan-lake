@@ -5,9 +5,11 @@ import path from 'node:path';
 
 export type AssetOutputMode = 'image' | 'path';
 
+export type AppMimeType = `${'image' | 'text' | 'application'}/${string}`;
+
 export interface BinaryAsset {
   data: ArrayBuffer | Uint8Array;
-  mimeType: string;
+  mimeType: AppMimeType;
 }
 
 /** 系统临时目录下的固定命名空间，避免与其他程序的临时文件混放 */
@@ -16,6 +18,16 @@ export const TEMP_NAMESPACE = 'swan-lake';
 export function toBuffer(data: ArrayBuffer | Uint8Array): Buffer {
   if (data instanceof ArrayBuffer) return Buffer.from(data);
   return Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+}
+
+/** 从mimeType提取后缀 */
+export function extractExt(mimeType: string) {
+  // 去掉参数（;charset=xxx），取 subtype，顺便去掉 x- 前缀和 +suffix
+  const m = /^[^\/]+\/(?:x-)?([^\/;+\s]+)/i.exec(mimeType.trim());
+  if (!m || m[1]) {
+    throw Error(`无法从 ${mimeType} 提取后缀名`);
+  }
+  return m[1]!.toLowerCase();
 }
 
 /** 把二进制资产转成 MCP image 内容块 */

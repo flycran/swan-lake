@@ -70,7 +70,7 @@ export function downloadDesignSliceTool(server: McpServer) {
         }
         const isSvg = result.asset.format === 'svg';
         if (output === 'path') {
-          await ToolResult.file(
+          await ToolResult.fileOld(
             `slice-${target.imageId}-${result.lid}-${scale}x.${isSvg ? 'svg' : 'png'}`,
             result.asset,
             result.lid,
@@ -79,7 +79,7 @@ export function downloadDesignSliceTool(server: McpServer) {
           const svg = Buffer.from(result.asset.data).toString('utf8');
           ToolResult.text(`${result.lid}\n\`\`\`svg\n${svg}\n\`\`\``);
         } else {
-          ToolResult.image(imageContent(result.asset));
+          ToolResult.imageOld(imageContent(result.asset));
         }
       }
     }),

@@ -74,13 +74,13 @@ export function getProductDocumentPageTool(server: McpServer) {
 
       if (output === 'path') {
         const index = project.pages.findIndex((item) => item.file === page) + 1;
-        await ToolResult.file(`doc-${doc_id}-p${index}.png`, {
+        await ToolResult.fileOld(`doc-${doc_id}-p${index}.png`, {
           data: screenshot,
           mimeType: 'image/png',
         });
         return;
       }
-      ToolResult.image(imageContent({ data: screenshot, mimeType: 'image/png' }));
+      ToolResult.imageOld(imageContent({ data: screenshot, mimeType: 'image/png' }));
     }),
   );
 }

@@ -46,13 +46,13 @@ export function getDesignNodeImageTool(server: McpServer) {
 
       for (const cropped of images) {
         if (output === 'path') {
-          await ToolResult.file(
+          await ToolResult.fileOld(
             `node-${target.imageId}-${cropped.lid}-${scale}x.png`,
             cropped,
             cropped.lid,
           );
         } else {
-          ToolResult.image(imageContent(cropped));
+          ToolResult.imageOld(imageContent(cropped));
         }
       }
       for (const { lid, reason } of failures) ToolResult.notice(`图层 ${lid} 处理失败：${reason}`);

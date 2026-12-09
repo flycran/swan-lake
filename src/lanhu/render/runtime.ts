@@ -45,7 +45,7 @@ export async function runScript(
         { x: info.left ?? 0, y: info.top ?? 0, width: info.width, height: info.height },
         info.id ?? 'console-crop',
       );
-      ToolResult.image({
+      ToolResult.imageOld({
         type: 'image' as const,
         data: Buffer.from(cropped.data).toString('base64'),
         mimeType: cropped.mimeType,
