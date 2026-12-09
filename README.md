@@ -19,7 +19,7 @@
 
 通过[MCP](https://modelcontextprotocol.io/)向Agent提供访问蓝湖设计设计图的能力。查询设计图、读取设计图底图与结构和样式、在虚拟JS运行时执行脚本查询布局和样式、导出整图 / 切图 / 任意图层截图。提升设计还原、设计走查和设计稿转代码的能力。
 
-> 蓝湖官方 MCP（[LanhuMCP](https://lanhumcp.com)）已发布，本项目仍将持续更新维护。欢迎[报告问题](https://github.com/flycran/swan-lake/issues/new?labels=bug)、[提交想法](https://github.com/flycran/swan-lake/issues/new?labels=enhancement)、[参与贡献](CONTRIBUTING.md)。
+> 本项目将持续更新维护。欢迎[报告问题](https://github.com/flycran/swan-lake/issues/new?labels=bug)、[提交想法](https://github.com/flycran/swan-lake/issues/new?labels=enhancement)、[参与贡献](CONTRIBUTING.md)。
 
 > 免责声明：本项目与蓝湖官方无关联；使用者需自行确认账号权限与蓝湖服务条款。
 
@@ -69,18 +69,18 @@ Swan Lake 读取蓝湖的源数据并自行归一化，从设计之初就兼容�
 
 ### 与主流方案的对比
 
-| 项目             | Swan Lake                                                   | [官方 MCP](https://lanhumcp.com) | [dsphper/lanhu-mcp](https://github.com/dsphper/lanhu-mcp) | [MrDgbot/lanhu-mcp](https://github.com/MrDgbot/lanhu-mcp) |
-| ---------------- | ----------------------------------------------------------- | -------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
-| 实现             | TypeScript                                                  | 官方闭源客户端（Node 24）        | Python + Playwright                                       | TypeScript                                                |
-| 设计数据形态     | 带计算样式的虚拟 DOM                                        | 原始设计 JSON + 素材             | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
-| 任意脚本查询     | ✅ `runDesignRuntime`                                       | —                                | —                                                         | —                                                         |
-| 依赖真实浏览器   | 否，linkedom 虚拟 DOM                                       | 登录用 Playwright                | 是，需要 Chromium                                         | 否                                                        |
-| 设计图与截图对比 | ✅ `compareDesignImage`（实验性）                           | —                                | —                                                         | —                                                         |
-| 产品文档         | ✅ Axure 页面 HTML / 截图；PDF、Office 源文件下载（实验性） | 未确认                           | Axure 页面文本与截图                                      | 未确认                                                    |
-| 费用/额度        | 免费开源                                                    | 免费 10 次（累计），Pro 不限次   | 免费开源                                                  | 免费开源                                                  |
-| 主要定位         | 设计数据读取、还原与走查                                    | 官方设计读取，按次计费           | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
+| 项目             | Swan Lake                                                   | [dsphper/lanhu-mcp](https://github.com/dsphper/lanhu-mcp) | [MrDgbot/lanhu-mcp](https://github.com/MrDgbot/lanhu-mcp) |
+| ---------------- | ----------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
+| 实现             | TypeScript                                                  | Python + Playwright                                       | TypeScript                                                |
+| 设计数据形态     | 带计算样式的虚拟 DOM                                        | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
+| 任意脚本查询     | ✅ `runDesignRuntime`                                       | —                                                         | —                                                         |
+| 依赖真实浏览器   | 否，linkedom 虚拟 DOM                                       | 是，需要 Chromium                                         | 否                                                        |
+| 设计图与截图对比 | ✅ `compareDesignImage`（实验性）                           | —                                                         | —                                                         |
+| 产品文档         | ✅ Axure 页面 HTML / 截图；PDF、Office 源文件下载（实验性） | Axure 页面文本与截图                                      | 未确认                                                    |
+| 费用/额度        | 免费开源                                                    | 免费开源                                                  | 免费开源                                                  |
+| 主要定位         | 设计数据读取、还原与走查                                    | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
 
-以上对比依据各项目公开文档整理，能力范围以其最新说明为准；官方免费额度为账户累计次数，以个人中心显示为准。
+以上对比依据各项目公开文档整理，能力范围以其最新说明为准。
 
 ## 🧪可靠性是怎么保证的
 
