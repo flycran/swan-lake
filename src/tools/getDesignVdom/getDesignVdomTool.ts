@@ -5,7 +5,6 @@ import { loadDesignTree } from '../../lanhu/design/load';
 import { formatHtml } from '../../lanhu/render/format';
 import { buildVirtualDOM } from '../../lanhu/render/vdom';
 import { ToolResult, toolWrap } from '../../tool-result';
-import { imageContent } from '../../utils/assetOutput';
 import { resolveImageTarget } from '../../utils/designTarget';
 import { css_vars, image_id, name, project_id } from '../../utils/schema';
 import getDesignVdomDescription from './getDesignVdom.md' with { type: 'text' };
@@ -36,20 +35,11 @@ export function getDesignVdomTool(server: McpServer) {
       const root = buildVirtualDOM(tree, {
         cssVars: css_vars,
       });
-      // body 内容即完整虚拟树，cssVars 模式下 body 首位还有 token 样式表
-      if (include_image && version.url)
-        ToolResult.imageOld(
-          imageContent(
-            await downloadDesignImage(
-              version.url,
-              {
-                designWidth: tree.width,
-              },
-              1,
-            ),
-          ),
-        );
-      return `\`\`\`html\n${formatHtml(root.ownerDocument.body)}\n\`\`\``;
+      if (include_image && version.url) {
+        const asset = await downloadDesignImage(version.url, { designWidth: tree.width }, 1);
+        ToolResult.image(asset.data, asset.mimeType);
+      }
+      ToolResult.code(formatHtml(root.ownerDocument.body), 'html');
     }),
   );
 }

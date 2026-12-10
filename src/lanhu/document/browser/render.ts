@@ -1,8 +1,9 @@
 /**
  * 渲染层：启动浏览器 → 挂文档路由 → 打开页面 → 可选截图。
  */
+
+import { launchBrowser } from '../../../utils/browser';
 import { docUrl, installDocRoutes } from '../axure/route';
-import { type LaunchOptions, launchDocumentBrowser } from './launch';
 
 export interface RenderPageOptions {
   docId: string;
@@ -32,10 +33,10 @@ export interface RenderPageResult {
 }
 
 export async function renderDocumentPage(options: RenderPageOptions): Promise<RenderPageResult> {
-  const browser = await launchDocumentBrowser({
+  const browser = await launchBrowser({
     headless: options.headless,
     env: options.env,
-  } satisfies LaunchOptions);
+  });
   const diagnostics: string[] = [];
 
   try {
@@ -95,7 +96,7 @@ export interface RenderedPage {
 
 /** 批量渲染：共用一个浏览器，逐页开新 context */
 export async function renderDocumentPages(options: RenderPagesOptions): Promise<RenderedPage[]> {
-  const browser = await launchDocumentBrowser({ env: options.env });
+  const browser = await launchBrowser({ env: options.env });
   const results: RenderedPage[] = [];
 
   try {

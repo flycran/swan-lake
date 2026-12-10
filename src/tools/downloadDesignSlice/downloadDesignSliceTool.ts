@@ -4,7 +4,6 @@ import { type DownloadedAsset, downloadDesignSlice } from '../../lanhu/asset/dow
 import { loadDesignTree } from '../../lanhu/design/load';
 import { duplicateLayerReason, indexLayerTree } from '../../lanhu/design/tree';
 import { ToolResult, toolWrap } from '../../tool-result';
-import { imageContent } from '../../utils/assetOutput';
 import { errorMessage, resolveImageTarget } from '../../utils/designTarget';
 import { image_id, lids, name, output, project_id, scale } from '../../utils/schema';
 import downloadDesignSliceDescription from './downloadDesignSlice.md' with { type: 'text' };
@@ -70,16 +69,14 @@ export function downloadDesignSliceTool(server: McpServer) {
         }
         const isSvg = result.asset.format === 'svg';
         if (output === 'path') {
-          await ToolResult.fileOld(
-            `slice-${target.imageId}-${result.lid}-${scale}x.${isSvg ? 'svg' : 'png'}`,
-            result.asset,
-            result.lid,
-          );
+          const filePath = await ToolResult.file(result.asset.data, result.asset.mimeType);
+          ToolResult.text(`${result.lid}: ${filePath}`);
         } else if (isSvg) {
           const svg = Buffer.from(result.asset.data).toString('utf8');
-          ToolResult.text(`${result.lid}\n\`\`\`svg\n${svg}\n\`\`\``);
+          ToolResult.text(result.lid);
+          ToolResult.code(svg, 'svg');
         } else {
-          ToolResult.imageOld(imageContent(result.asset));
+          ToolResult.image(result.asset.data, result.asset.mimeType);
         }
       }
     }),

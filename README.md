@@ -117,11 +117,11 @@ npx playwright-core install chromium
 
 已经装了 Chrome / Edge，也可以用环境变量指定，任选一个：
 
-| 变量                           | 说明                                                     |
-| ------------------------------ | -------------------------------------------------------- |
-| `SWAN_LAKE_BROWSER_EXECUTABLE` | 浏览器可执行文件路径                                     |
-| `SWAN_LAKE_BROWSER_CHANNEL`    | `chrome` / `msedge` / `chromium`，使用系统已安装的浏览器 |
-| `SWAN_LAKE_BROWSER_CDP`        | 已开启调试端口的浏览器地址，如 `http://127.0.0.1:9222`   |
+| 变量                           | 说明                                                   |
+| ------------------------------ | ------------------------------------------------------ |
+| `SWAN_LAKE_BROWSER_EXECUTABLE` | 浏览器可执行文件路径                                   |
+| `SWAN_LAKE_BROWSER_CHANNEL`    | Playwright `channel` 值，原样透传给 Playwright         |
+| `SWAN_LAKE_BROWSER_CDP`        | 已开启调试端口的浏览器地址，如 `http://127.0.0.1:9222` |
 
 同时设置多个会报配置冲突。详细说明见 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md#浏览器可选)。
 
@@ -198,7 +198,7 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 ## 📤输出说明
 
 - 图片类工具默认直接返回 MCP image 内容，适合 AI 直接查看。
-- 传 `output: "path"` 时，文件写入系统临时目录，并返回绝对路径。文件名会做安全清洗并附加哈希，避免撞名。
+- 传 `output: "path"` 时，文件写入系统临时目录的 `swan-lake/file/` 下，并返回绝对路径。文件名使用随机 UUID，避免撞名。
 - 图片输出默认 `1x`：像素与画板设计坐标 1:1，LLM 目测的像素坐标可以直接当作设计坐标。切图与节点截图默认 `2x`；`scale` 可显式改目标倍率。
 - 批量切图 / 截图时，单个图层失败不会影响其他图层，失败项以文本列出。
 

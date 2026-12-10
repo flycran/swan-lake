@@ -4,11 +4,10 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import { loadAxurePage, loadAxureProject } from '../../lanhu/document/axure/load';
 import { buildPageHtml, styleSources } from '../../lanhu/document/axure/vdom';
-import { BrowserMissingError } from '../../lanhu/document/browser/launch';
 import { renderDocumentPage } from '../../lanhu/document/browser/render';
 import { documentStoreDir } from '../../lanhu/document/store';
 import { ToolResult, toolWrap } from '../../tool-result';
-import { imageContent } from '../../utils/assetOutput';
+import { BrowserMissingError } from '../../utils/browser';
 import { doc_id, page_file, page_output, project_id } from '../../utils/schema';
 import getProductDocumentPageDescription from './getProductDocumentPage.md' with { type: 'text' };
 
@@ -51,7 +50,8 @@ export function getProductDocumentPageTool(server: McpServer) {
           if (!md5) continue;
           styles.push(await readFile(path.join(storeDir, md5), 'utf8'));
         }
-        return `\`\`\`html\n${buildPageHtml(html, { index: loaded.index, styles })}\n\`\`\``;
+        ToolResult.code(buildPageHtml(html, { index: loaded.index, styles }), 'html');
+        return;
       }
 
       const result = await renderDocumentPage({
@@ -73,14 +73,10 @@ export function getProductDocumentPageTool(server: McpServer) {
       if (!screenshot) throw new Error('截图失败');
 
       if (output === 'path') {
-        const index = project.pages.findIndex((item) => item.file === page) + 1;
-        await ToolResult.fileOld(`doc-${doc_id}-p${index}.png`, {
-          data: screenshot,
-          mimeType: 'image/png',
-        });
+        await ToolResult.file(screenshot, 'image/png', true);
         return;
       }
-      ToolResult.imageOld(imageContent({ data: screenshot, mimeType: 'image/png' }));
+      ToolResult.image(screenshot, 'image/png');
     }),
   );
 }

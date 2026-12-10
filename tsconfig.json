@@ -10,7 +10,7 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["bun"]
+    "types": ["bun", "node"]
   },
   "include": ["src", "scripts", "vitest.config.ts"]
 }

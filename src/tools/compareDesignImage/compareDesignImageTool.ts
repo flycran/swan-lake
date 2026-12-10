@@ -27,7 +27,6 @@ import {
 } from '../../lanhu/compare/raster';
 import { loadDesignTree } from '../../lanhu/design/load';
 import { ToolResult, toolWrap } from '../../tool-result';
-import { imageContent } from '../../utils/assetOutput';
 import { resolveImageTarget } from '../../utils/designTarget';
 import { image_id, name, output, project_id } from '../../utils/schema';
 import compareDesignImageDescription from './compareDesignImage.md' with { type: 'text' };
@@ -161,7 +160,13 @@ function regionToDesign(
   };
 }
 
-function formatReport(input: ReportInput): string {
+interface ReportParts {
+  header: string;
+  heatGrid: string;
+  tail: string;
+}
+
+function formatReport(input: ReportInput): ReportParts {
   const { result, size, designCropDesign } = input;
   const designDensity = input.design.width / input.rootWidth;
   const compareDensity = size.width / designCropDesign.width;
@@ -196,21 +201,21 @@ function formatReport(input: ReportInput): string {
   }
 
   lines.push('- 3×3 差异分布（%）：');
-  lines.push('```text');
-  for (const row of result.heatGrid.cells) {
-    lines.push(row.map((value) => (value * 100).toFixed(2).padStart(5)).join('  '));
-  }
-  lines.push('```');
+  const header = lines.join('\n');
+  const heatGrid = result.heatGrid.cells
+    .map((row) => row.map((value) => (value * 100).toFixed(2).padStart(5)).join('  '))
+    .join('\n');
 
-  lines.push('');
-  lines.push(`## 差异区域 Top ${result.regions.length}（共 ${result.regionCount} 个）`);
+  const tail: string[] = [];
+  tail.push('');
+  tail.push(`## 差异区域 Top ${result.regions.length}（共 ${result.regionCount} 个）`);
   if (input.attributed.length === 0) {
-    lines.push('未检测到差异区域。');
+    tail.push('未检测到差异区域。');
   } else {
-    lines.push('| # | 对比坐标 | 设计坐标 | 差异像素 | 占比 | 候选图层 |');
-    lines.push('|---:|---|---|---:|---:|---|');
+    tail.push('| # | 对比坐标 | 设计坐标 | 差异像素 | 占比 | 候选图层 |');
+    tail.push('|---:|---|---|---:|---:|---|');
     input.attributed.forEach(({ region, designRegion, hits }, index) => {
-      lines.push(
+      tail.push(
         `| ${index + 1} | ${formatRect({ x: region.x, y: region.y, width: region.width, height: region.height })} | ${formatRect(designRegion, 1)} | ${region.diffPixels.toLocaleString('en-US')} | ${(region.globalRatio * 100).toFixed(2)}% | ${formatHits(hits)} |`,
       );
     });
@@ -218,18 +223,16 @@ function formatReport(input: ReportInput): string {
     const unattributed = input.attributed.filter(({ hits }) => hits.length === 0);
     if (unattributed.length > 0) {
       const pixels = unattributed.reduce((sum, item) => sum + item.region.diffPixels, 0);
-      lines.push('');
-      lines.push(
-        `未归属：${unattributed.length} 个区域，共 ${pixels.toLocaleString('en-US')} 像素`,
-      );
+      tail.push('');
+      tail.push(`未归属：${unattributed.length} 个区域，共 ${pixels.toLocaleString('en-US')} 像素`);
     }
   }
 
-  lines.push('');
-  lines.push(
+  tail.push('');
+  tail.push(
     '> 实验性功能：这是像素级对比，无法直接区分颜色/布局/字体属性；文本抗锯齿和动态内容可能误报，可调整 threshold 或用 ignore_regions 排除。',
   );
-  return lines.join('\n');
+  return { header, heatGrid, tail: tail.join('\n') };
 }
 
 async function renderDiffImage(design: RawImage, result: PixelCompareResult): Promise<Buffer> {
@@ -339,18 +342,16 @@ async function handle(params: compareDesignImageParams): Promise<void> {
     result,
     attributed,
   });
-  ToolResult.text(report);
+  ToolResult.text(report.header);
+  ToolResult.code(report.heatGrid, 'text');
+  ToolResult.text(report.tail);
 
   const diffImage = await renderDiffImage(designRaw, result);
   if (params.output === 'path') {
-    await ToolResult.fileOld(
-      `compare-${target.imageId}-diff.png`,
-      { data: diffImage, mimeType: 'image/png' },
-      '差异图',
-    );
+    await ToolResult.file(diffImage, 'image/png', true);
     return;
   }
-  ToolResult.imageOld(imageContent({ data: diffImage, mimeType: 'image/png' }));
+  ToolResult.image(diffImage, 'image/png');
 }
 
 export function compareDesignImageTool(server: McpServer) {

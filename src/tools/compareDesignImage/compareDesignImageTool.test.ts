@@ -9,7 +9,6 @@ import { downloadDesignImage } from '../../lanhu/asset/download';
 import { loadDesignTree } from '../../lanhu/design/load';
 import type { SketchLayerNode } from '../../lanhu/design/tree';
 import { createServer } from '../../server';
-import { writeTempAsset } from '../../utils/assetOutput';
 
 vi.mock('../../lanhu/design/load', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lanhu/design/load')>();
@@ -19,17 +18,9 @@ vi.mock('../../lanhu/asset/download', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lanhu/asset/download')>();
   return { ...actual, downloadDesignImage: vi.fn() };
 });
-vi.mock('../../utils/assetOutput', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../utils/assetOutput')>();
-  return {
-    ...actual,
-    writeTempAsset: vi.fn(async (fileName: string) => `/tmp/swan-lake/${fileName}`),
-  };
-});
 
 const mockedLoad = vi.mocked(loadDesignTree);
 const mockedDownload = vi.mocked(downloadDesignImage);
-const mockedWrite = vi.mocked(writeTempAsset);
 
 const projectId = '00000000-0000-4000-8000-000000000001';
 const imageId = '00000000-0000-4000-8000-000000000002';
@@ -134,6 +125,17 @@ function callTool(args: Record<string, unknown>): Promise<any> {
   return client.callTool({ name: 'compareDesignImage', arguments: args });
 }
 
+function textOf(result: any): string {
+  return result.content
+    .filter((block: { type: string }) => block.type === 'text')
+    .map((block: { text: string }) => block.text)
+    .join('\n');
+}
+
+function imageOf(result: any): { type: 'image'; data: string } {
+  return result.content.find((block: { type: string }) => block.type === 'image');
+}
+
 describe('compareDesignImageTool', () => {
   it('返回摘要、区域归属和差异图', async () => {
     mockDesign(await png(200, 100, () => WHITE));
@@ -145,14 +147,18 @@ describe('compareDesignImageTool', () => {
       screenshot_base64: screenshot.toString('base64'),
     });
 
-    expect(result.content[0].type).toBe('text');
-    expect(result.content[0].text).toContain('## 对比摘要');
-    expect(result.content[0].text).toContain('差异区域 Top');
-    expect(result.content[0].text).toContain('按钮');
-    expect(result.content[0].text).toContain('lid=btn');
-    expect(result.content[1].type).toBe('image');
+    const text = textOf(result);
+    expect(text).toContain('## 对比摘要');
+    expect(text).toContain('差异区域 Top');
+    expect(text).toContain('按钮');
+    expect(text).toContain('lid=btn');
+    expect(
+      result.content.find((block: { text?: string }) => block.text?.startsWith('```text')),
+    ).toBeDefined();
 
-    const diff = Buffer.from(result.content[1].data, 'base64');
+    const image = imageOf(result);
+    expect(image.type).toBe('image');
+    const diff = Buffer.from(image.data, 'base64');
     const meta = await sharp(diff).metadata();
     expect(meta.format).toBe('png');
     expect(meta.width).toBe(100);
@@ -184,11 +190,11 @@ describe('compareDesignImageTool', () => {
       screenshot_path: filePath,
     });
 
-    expect(result.content[0].text).toContain('来源 path');
-    expect(result.content[1].type).toBe('image');
+    expect(textOf(result)).toContain('来源 path');
+    expect(imageOf(result).type).toBe('image');
   });
 
-  it('output=path 时写入临时命名空间并返回路径', async () => {
+  it('output=path 时写入临时文件并返回路径', async () => {
     mockDesign(await png(200, 100, () => WHITE));
 
     const result = await callTool({
@@ -198,12 +204,19 @@ describe('compareDesignImageTool', () => {
       output: 'path',
     });
 
-    expect(result.content).toHaveLength(2);
-    expect(result.content[1].text).toContain(`/tmp/swan-lake/compare-${imageId}-diff.png`);
-    expect(mockedWrite).toHaveBeenCalledWith(
-      `compare-${imageId}-diff.png`,
-      expect.objectContaining({ mimeType: 'image/png' }),
-    );
+    const text = result.content
+      .map((block: { text?: string }) => block.text ?? '')
+      .find((value: string) => value.startsWith('插入一个文件: '));
+    if (!text) throw new Error('未返回文件路径');
+    const filePath = text.slice('插入一个文件: '.length);
+    expect(filePath).toMatch(/[/\\]swan-lake[/\\]file[/\\][0-9a-f-]+\.png$/);
+
+    try {
+      const meta = await sharp(await readFile(filePath)).metadata();
+      expect(meta.format).toBe('png');
+    } finally {
+      await rm(filePath, { force: true });
+    }
   });
 
   it('同时传 path 和 base64 时报错', async () => {

@@ -2,7 +2,6 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import { downloadSourceFile } from '../../lanhu/document/file';
 import { loadProductDocument } from '../../lanhu/document/meta';
-import { documentStoreDir } from '../../lanhu/document/store';
 import { ToolResult, toolWrap } from '../../tool-result';
 import { doc_ids, project_id } from '../../utils/schema';
 import downloadProductDocumentsDescription from './downloadProductDocuments.md' with {
@@ -26,26 +25,19 @@ export function downloadProductDocumentsTool(server: McpServer) {
       _meta: { 'swan-lake/experimental': true },
     },
     toolWrap(async ({ project_id, doc_ids }) => {
-      const storeDir = documentStoreDir();
-
       for (const docId of doc_ids) {
         try {
           const meta = await loadProductDocument(project_id, docId);
           if (meta.type === 'axure') throw new Error('Axure 文档请使用 getProductDocumentPages');
           if (!meta.sourceUrl) throw new Error('文档缺少源文件地址');
 
-          const result = await downloadSourceFile(
-            {
-              docId,
-              name: meta.name,
-              type: meta.type,
-              version: meta.version,
-              url: meta.sourceUrl,
-            },
-            { storeDir },
-          );
+          const result = await downloadSourceFile({
+            type: meta.type,
+            url: meta.sourceUrl,
+          });
+          const filePath = await ToolResult.file(result.data, result.mimeType);
 
-          ToolResult.text(`${meta.name}（${meta.type}）\n${result.path}`);
+          ToolResult.text(`${meta.name}（${meta.type}）\n${filePath}`);
         } catch (error) {
           ToolResult.notice(
             `${docId} 下载失败：${error instanceof Error ? error.message : String(error)}`,

@@ -1,6 +1,6 @@
 import { parseHTML } from 'linkedom';
+import { AXURE_CDN } from '../../api/fetch';
 import { formatHtml } from '../../render/format';
-import { AXURE_CDN } from './fetch';
 import type { AxurePageMapping } from './model';
 
 export interface PageHtmlOptions {

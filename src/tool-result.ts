@@ -5,18 +5,11 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { CallToolResult, ContentBlock, ImageContent } from '@modelcontextprotocol/server';
+import type { CallToolResult, ContentBlock } from '@modelcontextprotocol/server';
 import { v4 } from 'uuid';
 import packageJson from '../package.json';
 import { getNewerVersion, kickUpdateCheck } from './update-check';
-import {
-  type AppMimeType,
-  type BinaryAsset,
-  extractExt,
-  TEMP_NAMESPACE,
-  toBuffer,
-  writeTempAsset,
-} from './utils/assetOutput';
+import { type AppMimeType, extractExt, TEMP_NAMESPACE, toBuffer } from './utils/assetOutput';
 
 /** 工具异常 */
 export class ToolError extends Error {
@@ -58,33 +51,6 @@ function json(value: unknown): void {
 }
 
 /**
- * 写入临时文件并注入路径；label 用于多文件场景，输出为 "label: 路径"
- *
- * @deprecated
- */
-async function fileOld(name: string, asset: BinaryAsset, label?: string): Promise<string> {
-  const filePath = await writeTempAsset(name, asset);
-  const store = toolStore.getStore()!;
-  pushText(label ? `${label}: ${filePath}` : filePath);
-  return filePath;
-}
-
-/**
- * 注入图片块
- *
- * @deprecated
- */
-function imageOld(block: ImageContent): void {
-  toolStore.getStore()?.blocks.push(block);
-}
-
-export interface ImageAsset {
-  data: ArrayBuffer;
-  /** MIME 类型，由字节内容推导 */
-  mimeType: AppMimeType;
-}
-
-/**
  * 添加图片
  */
 function image(data: ArrayBuffer | Uint8Array, mimeType: AppMimeType) {
@@ -120,7 +86,7 @@ function resource(data: ArrayBuffer | Uint8Array, mimeType: AppMimeType) {
  *
  * 默认不会自动插入上下文，返回文件路径
  */
-async function file(data: ArrayBuffer | Uint8Array, mimeType: AppMimeType, insert: boolean) {
+async function file(data: ArrayBuffer | Uint8Array, mimeType: AppMimeType, insert = false) {
   const dir = path.join(tmpdir(), TEMP_NAMESPACE, 'file');
   await mkdir(dir, { recursive: true });
   const filePath = path.join(dir, `${v4()}.${extractExt(mimeType)}`);
@@ -133,6 +99,18 @@ async function file(data: ArrayBuffer | Uint8Array, mimeType: AppMimeType, inser
   return filePath;
 }
 
+/** 生成 Markdown 代码块文本 */
+export function codeBlock(content: string, lang: string): string {
+  return '```' + lang + '\n' + content + '\n```';
+}
+
+/**
+ * 添加代码块
+ */
+function code(content: string, lang: string) {
+  pushText(codeBlock(content, lang));
+}
+
 /**
  * 添加提示
  */
@@ -142,14 +120,13 @@ function notice(content: string): void {
 
 /** 向工具结果添加内容 */
 export const ToolResult = {
-  fileOld: fileOld,
   file,
-  imageOld: imageOld,
   image,
   resource,
   json,
   text,
   notice,
+  code,
 };
 
 function noticeBlockIfAny(notices: string[]): ContentBlock[] {

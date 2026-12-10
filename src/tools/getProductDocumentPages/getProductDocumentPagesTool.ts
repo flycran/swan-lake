@@ -4,7 +4,6 @@ import { loadAxurePage, loadAxureProject } from '../../lanhu/document/axure/load
 import { renderDocumentPages } from '../../lanhu/document/browser/render';
 import { documentStoreDir } from '../../lanhu/document/store';
 import { ToolResult, toolWrap } from '../../tool-result';
-import { writeTempAsset } from '../../utils/assetOutput';
 import { doc_id, project_id, with_screenshots } from '../../utils/schema';
 import getProductDocumentPagesDescription from './getProductDocumentPages.md' with { type: 'text' };
 
@@ -61,14 +60,10 @@ export function getProductDocumentPagesTool(server: McpServer) {
       });
 
       const screenshotPaths = new Map<string, string>();
-      for (const [index, result] of rendered.entries()) {
+      for (const result of rendered) {
         const shot = result.screenshots[0];
         if (!shot) continue;
-        const name = `doc-${doc_id}-p${index + 1}.png`;
-        screenshotPaths.set(
-          result.entry,
-          await writeTempAsset(name, { data: shot, mimeType: 'image/png' }),
-        );
+        screenshotPaths.set(result.entry, await ToolResult.file(shot, 'image/png'));
       }
 
       return {

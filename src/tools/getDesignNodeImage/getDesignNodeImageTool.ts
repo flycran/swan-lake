@@ -6,7 +6,6 @@ import { DEFAULT_SCALE } from '../../lanhu/asset/resample';
 import { loadDesignTree } from '../../lanhu/design/load';
 import { ToolError, ToolResult, toolWrap } from '../../tool-result';
 import { formatLayerFailures } from '../../utils';
-import { imageContent } from '../../utils/assetOutput';
 import { resolveImageTarget } from '../../utils/designTarget';
 import { image_id, lids, name, output, project_id, scale } from '../../utils/schema';
 import getDesignNodeImageDescription from './getDesignNodeImage.md' with { type: 'text' };
@@ -46,13 +45,10 @@ export function getDesignNodeImageTool(server: McpServer) {
 
       for (const cropped of images) {
         if (output === 'path') {
-          await ToolResult.fileOld(
-            `node-${target.imageId}-${cropped.lid}-${scale}x.png`,
-            cropped,
-            cropped.lid,
-          );
+          const filePath = await ToolResult.file(cropped.data, cropped.mimeType);
+          ToolResult.text(`${cropped.lid}: ${filePath}`);
         } else {
-          ToolResult.imageOld(imageContent(cropped));
+          ToolResult.image(cropped.data, cropped.mimeType);
         }
       }
       for (const { lid, reason } of failures) ToolResult.notice(`图层 ${lid} 处理失败：${reason}`);

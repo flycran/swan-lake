@@ -1,24 +1,16 @@
+import { readFile, rm } from 'node:fs/promises';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadDesignSlice } from '../../lanhu/asset/download';
 import { loadDesignTree } from '../../lanhu/design/load';
 import { createServer } from '../../server';
-import { writeTempAsset } from '../../utils/assetOutput';
 
 vi.mock('../../lanhu/design/load', () => ({ loadDesignTree: vi.fn() }));
 vi.mock('../../lanhu/asset/download', () => ({ downloadDesignSlice: vi.fn() }));
-vi.mock('../../utils/assetOutput', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../utils/assetOutput')>();
-  return {
-    ...actual,
-    writeTempAsset: vi.fn(async (fileName: string) => `/tmp/swan-lake/${fileName}`),
-  };
-});
 
 const mockedLoad = vi.mocked(loadDesignTree);
 const mockedDownloadSlice = vi.mocked(downloadDesignSlice);
-const mockedWrite = vi.mocked(writeTempAsset);
 
 const projectId = '00000000-0000-4000-8000-000000000001';
 const imageId = '00000000-0000-4000-8000-000000000002';
@@ -26,13 +18,13 @@ const imageId = '00000000-0000-4000-8000-000000000002';
 const pngAsset = {
   data: new Uint8Array([1, 2, 3]).buffer,
   format: 'png' as const,
-  mimeType: 'image/png',
+  mimeType: 'image/png' as const,
   url: 'https://example.com/a.png',
 };
 const svgAsset = {
   data: new TextEncoder().encode('<svg/>').buffer as ArrayBuffer,
   format: 'svg' as const,
-  mimeType: 'image/svg+xml',
+  mimeType: 'image/svg+xml' as const,
   url: 'https://example.com/b.svg',
 };
 
@@ -101,7 +93,8 @@ describe('downloadDesignSliceTool', () => {
         data: Buffer.from([1, 2, 3]).toString('base64'),
         mimeType: 'image/png',
       },
-      { type: 'text', text: 'b\n```svg\n<svg/>\n```' },
+      { type: 'text', text: 'b' },
+      { type: 'text', text: '```svg\n<svg/>\n```' },
     ]);
     expect(mockedDownloadSlice).toHaveBeenCalledTimes(2);
     expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', { designWidth: 10 }, 2);
@@ -127,7 +120,8 @@ describe('downloadDesignSliceTool', () => {
         data: Buffer.from([1, 2, 3]).toString('base64'),
         mimeType: 'application/octet-stream',
       },
-      { type: 'text', text: 'b\n```svg\n<svg/>\n```' },
+      { type: 'text', text: 'b' },
+      { type: 'text', text: '```svg\n<svg/>\n```' },
     ]);
   });
 
@@ -194,7 +188,7 @@ describe('downloadDesignSliceTool', () => {
     expect(mockedDownloadSlice).toHaveBeenCalledWith(pngSlice.image, 'png', { designWidth: 10 }, 1);
   });
 
-  it('output=path 时写入临时命名空间并返回本地路径', async () => {
+  it('output=path 时写入临时文件并返回本地路径', async () => {
     const result = await callTool({
       project_id: projectId,
       image_id: imageId,
@@ -202,14 +196,21 @@ describe('downloadDesignSliceTool', () => {
       output: 'path',
     });
 
-    expect(result.content).toEqual([
-      { type: 'text', text: `a: /tmp/swan-lake/slice-${imageId}-a-2x.png` },
-      { type: 'text', text: `b: /tmp/swan-lake/slice-${imageId}-b-2x.svg` },
-    ]);
-    expect(mockedWrite).toHaveBeenCalledTimes(2);
-    expect(mockedWrite).toHaveBeenCalledWith(
-      `slice-${imageId}-a-2x.png`,
-      expect.objectContaining({ mimeType: 'image/png' }),
-    );
+    const files = result.content.map((block: { text: string }) => {
+      const [label, filePath] = block.text.split(': ');
+      return { label, filePath };
+    });
+    expect(files.map((file: { label: string }) => file.label)).toEqual(['a', 'b']);
+    expect(files[0].filePath).toMatch(/[/\\]swan-lake[/\\]file[/\\][0-9a-f-]+\.png$/);
+    expect(files[1].filePath).toMatch(/[/\\]swan-lake[/\\]file[/\\][0-9a-f-]+\.svg$/);
+
+    try {
+      expect(await readFile(files[0].filePath)).toEqual(Buffer.from([1, 2, 3]));
+      expect(await readFile(files[1].filePath, 'utf8')).toBe('<svg/>');
+    } finally {
+      await Promise.all(
+        files.map((file: { filePath: string }) => rm(file.filePath, { force: true })),
+      );
+    }
   });
 });

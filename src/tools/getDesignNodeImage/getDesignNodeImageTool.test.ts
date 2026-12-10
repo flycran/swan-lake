@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { readFile, rm } from 'node:fs/promises';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import sharp from 'sharp';
@@ -9,23 +10,14 @@ import { convertDesignSource } from '../../lanhu/design/convert';
 import { loadDesignTree } from '../../lanhu/design/load';
 import { buildLayerTree, flattenLayerTree } from '../../lanhu/design/tree';
 import { createServer } from '../../server';
-import { writeTempAsset } from '../../utils/assetOutput';
 
 vi.mock('../../lanhu/design/load', () => ({ loadDesignTree: vi.fn() }));
 vi.mock('../../lanhu/asset/download', () => ({ downloadDesignImage: vi.fn() }));
 vi.mock('../../lanhu/asset/crop', () => ({ cropLayersBatch: vi.fn() }));
-vi.mock('../../utils/assetOutput', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../utils/assetOutput')>();
-  return {
-    ...actual,
-    writeTempAsset: vi.fn(async (fileName: string) => `/tmp/swan-lake/${fileName}`),
-  };
-});
 
 const mockedLoad = vi.mocked(loadDesignTree);
 const mockedDownload = vi.mocked(downloadDesignImage);
 const mockedCrop = vi.mocked(cropLayersBatch);
-const mockedWrite = vi.mocked(writeTempAsset);
 
 const projectId = '00000000-0000-4000-8000-000000000001';
 const imageId = '00000000-0000-4000-8000-000000000002';
@@ -262,7 +254,7 @@ describe('getDesignNodeImageTool', () => {
     expect(mockedCrop).toHaveBeenCalledWith(expect.any(Buffer), tree, [nodeId], 1);
   });
 
-  it('output=path 时写入临时命名空间并返回本地路径', async () => {
+  it('output=path 时写入临时文件并返回本地路径', async () => {
     const result = await callTool({
       project_id: projectId,
       image_id: imageId,
@@ -270,12 +262,16 @@ describe('getDesignNodeImageTool', () => {
       output: 'path',
     });
 
-    expect(result.content).toEqual([
-      { type: 'text', text: `${nodeId}: /tmp/swan-lake/node-${imageId}-${nodeId}-2x.png` },
-    ]);
-    expect(mockedWrite).toHaveBeenCalledWith(
-      `node-${imageId}-${nodeId}-2x.png`,
-      expect.objectContaining({ mimeType: 'image/png' }),
-    );
+    const [block] = result.content;
+    expect(block.type).toBe('text');
+    const [label, filePath] = block.text.split(': ');
+    expect(label).toBe(nodeId);
+    expect(filePath).toMatch(/[/\\]swan-lake[/\\]file[/\\][0-9a-f-]+\.png$/);
+
+    try {
+      expect(await readFile(filePath)).toEqual(Buffer.from([1, 2, 3]));
+    } finally {
+      await rm(filePath, { force: true });
+    }
   });
 });

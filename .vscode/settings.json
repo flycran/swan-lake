@@ -8,5 +8,6 @@
   },
   "[typescriptreact]": {
     "editor.defaultFormatter": "biomejs.biome"
-  }
+  },
+  "commentTranslate.source": "Google"
 }
