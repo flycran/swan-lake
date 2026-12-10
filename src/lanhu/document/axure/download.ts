@@ -6,8 +6,8 @@
  */
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
+import { AXURE_CDN } from '../../api/fetch';
 import { fetchFileTo } from '../transfer';
-import { AXURE_CDN, fetchAxurePageMapping } from './fetch';
 import { type AxurePageMapping, parseAxurePageMapping } from './model';
 
 export type { AxurePageMapping } from './model';
@@ -138,22 +138,6 @@ export async function downloadPageAssets(
 
   stats.elapsedMs = Date.now() - started;
   return stats;
-}
-
-/**
- * 按 `mapping_md5` 下载整页：取 mapping → 解析 → 下载全部资源。
- *
- * 调用方已经持有 mapping（例如从工程 mapping 的 `pages[filename]` 拿到）时，
- * 直接用 `downloadPageAssets` 省掉一次请求。
- */
-export async function downloadAxurePage(
-  mappingMd5: string,
-  options: DownloadOptions,
-): Promise<{ mapping: AxurePageMapping; stats: DownloadStats }> {
-  const res = await fetchAxurePageMapping(mappingMd5);
-  if (res.error) throw new Error(`拉取 Axure 页面 mapping 失败：${String(res.error)}`);
-  const mapping = parseAxurePageMapping(res.data);
-  return { mapping, stats: await downloadPageAssets(mapping, options) };
 }
 
 /** 构建路由/输出共用的 `src → sign_md5` 索引 */

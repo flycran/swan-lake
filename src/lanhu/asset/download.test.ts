@@ -11,7 +11,6 @@ vi.mock('../../utils/cache', () => ({
   createCachedFetch: () => fetchMock,
 }));
 
-import { imageContent } from '../../utils/assetOutput';
 import {
   downloadAsset,
   downloadDesignImage,
@@ -145,11 +144,6 @@ describe('downloadDesignImage 默认 2x', () => {
     expect(Buffer.from(asset.data).equals(source)).toBe(true);
     expect(asset.format).toBe('png');
     expect(asset.mimeType).toBe('image/png');
-    expect(imageContent(asset)).toEqual({
-      type: 'image',
-      data: source.toString('base64'),
-      mimeType: 'image/png',
-    });
   });
 
   it('2x JPEG 源不重采样时 mimeType 按字节推导为 image/jpeg', async () => {

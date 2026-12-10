@@ -45,11 +45,7 @@ export async function runScript(
         { x: info.left ?? 0, y: info.top ?? 0, width: info.width, height: info.height },
         info.id ?? 'console-crop',
       );
-      ToolResult.image({
-        type: 'image' as const,
-        data: Buffer.from(cropped.data).toString('base64'),
-        mimeType: cropped.mimeType,
-      });
+      ToolResult.image(cropped.data, cropped.mimeType);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       ToolResult.notice(`截取失败：${reason}`);
@@ -59,7 +55,10 @@ export async function runScript(
   const emit =
     (method: ConsoleMethod) =>
     (...args: unknown[]) => {
-      ToolResult.text(formatConsoleCall({ method, args }));
+      for (const block of formatConsoleCall({ method, args })) {
+        if (block.type === 'code') ToolResult.code(block.text, block.lang);
+        else ToolResult.text(block.text);
+      }
     };
 
   const document = root.ownerDocument as LanhuDocument;

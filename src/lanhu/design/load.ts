@@ -5,6 +5,7 @@
  */
 import type { EnvelopeOfDesignInfo } from '../../api';
 import { getDesignImageInfo } from '../../api';
+import { isSuccessResult } from '../../utils/request-result-helpers';
 import { fetchDesignSource } from '../api/fetch';
 import { convertDesignSource, resolveSourceKind } from './convert';
 import type { SketchDocument } from './model';
@@ -39,14 +40,14 @@ export async function loadDesignTree(projectId: string, imageId: string): Promis
   }
 
   const sourceRes = await fetchDesignSource(version.json_url);
-  if (sourceRes.error) throw new Error(`拉取设计源失败：${String(sourceRes.error)}`);
 
-  // 设计源直链可能以 text/plain 返回，SDK 不会自动解析
-  const raw = typeof sourceRes.data === 'string' ? JSON.parse(sourceRes.data) : sourceRes.data;
+  if (!isSuccessResult(sourceRes)) throw new Error(`拉取设计源失败：${String(sourceRes.error)}`);
+
+  const raw = sourceRes.data;
   const kind = resolveSourceKind(version.json_url);
   const doc: SketchDocument = kind
-    ? convertDesignSource(raw as { meta: unknown }, kind)
-    : (raw as SketchDocument);
+    ? convertDesignSource(raw, kind)
+    : (raw as unknown as SketchDocument);
 
   return { info, version, tree: buildLayerTree(doc) };
 }

@@ -5,6 +5,7 @@
  * fetchDesignSource、convertDesignSource 得到目标 URL 后再传入。
  */
 import { client } from '../../api/client.gen';
+import type { AppMimeType } from '../../utils/assetOutput';
 import type { SketchImage } from '../design/model';
 import {
   DEFAULT_SCALE,
@@ -24,7 +25,7 @@ export interface AssetRef {
 export interface DownloadedAsset extends AssetRef {
   data: ArrayBuffer;
   /** MIME 类型，由字节内容推导 */
-  mimeType: string;
+  mimeType: AppMimeType;
 }
 
 /** 推断源倍率所需的上下文 */
@@ -34,7 +35,7 @@ export interface SourceScaleHint {
 }
 
 /** sharp 格式名到 MIME 的映射 */
-function mimeFromSharpFormat(format: string): string {
+function mimeFromSharpFormat(format: string): AppMimeType {
   return format === 'svg' ? 'image/svg+xml' : `image/${format}`;
 }
 

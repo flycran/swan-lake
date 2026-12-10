@@ -3,7 +3,7 @@
  * 纯格式差异（函数内空白、十六进制大小写、逗号后空白等）。
  *
  * 逐条格式化而不是整块：对比按声明为单位、忽略行序，整块格式化后还要再拆分，
- * 长值折行会让拆分变得不可靠。
+ * 长值折行会让拆分变得不可靠。解析失败直接抛错，不做降级比较。
  *
  * 版本约束：此处的 wasm formatter 与 `@biomejs/biome` 固定为同一版本，
  * 避免两套 formatter 行为不一致；升级时两者须同步。
@@ -16,10 +16,6 @@ const FORMAT_CONFIG = {
 } as const;
 
 const WRAPPER = '.design-compare';
-const WHITESPACE = /\s+/g;
-
-/** 解析失败时退回仅折叠空白，避免归一化本身掩盖差异 */
-const collapseWhitespace = (text: string): string => text.replace(WHITESPACE, ' ').trim();
 
 /**
  * 创建声明归一化函数：输入一条声明（可带分号），输出格式化后的同一条声明。
@@ -35,11 +31,16 @@ export function createCssDeclarationFormatter(): (declaration: string) => string
       `${WRAPPER} {\n${declaration}\n}`,
       { filePath: 'design-compare.css' },
     );
+    if (diagnostics.length > 0) {
+      const detail = diagnostics.map((diagnostic) => diagnostic.description).join('; ');
+      throw new Error(`CSS 声明格式化失败：${detail}；declaration=${JSON.stringify(declaration)}`);
+    }
     const open = content.indexOf('{');
     const close = content.lastIndexOf('}');
-    if (diagnostics.length > 0 || open < 0 || close <= open) {
-      return collapseWhitespace(declaration);
+    if (open < 0 || close <= open) {
+      throw new Error(`CSS 声明格式化输出异常；declaration=${JSON.stringify(declaration)}`);
     }
-    return collapseWhitespace(content.slice(open + 1, close));
+    // 只移除 formatter 包裹规则留下的边界空白；值内空白保留给语义比较
+    return content.slice(open + 1, close).trim();
   };
 }

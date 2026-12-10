@@ -90,13 +90,24 @@ Swan Lake 希望你在它这里看到的效果，和蓝湖网站上一模一样�
 
 Swan Lake 会检查蓝湖接口返回的数据结构有没有变。比对或检查发现不一致时，修复方案马上就能落地。
 
+## 👥多项目、多团队和多账户
+
+Swan Lake 内置项目和团队查询能力，需要的时候 Agent 可以自主定位到具体项目
+
+为了安全性考虑，Swan Lake 不支持工具层传入 Cookie，如果需要多账户支持，有两种方案：
+
+1. 项目级 MCP Config（推荐）：在项目根目录创建 `.mcp.json` 文件（具体支持查阅你所使用的Agent），配置独立的账户（注意[安全性](#安全提示)）。
+2. 多 MCP name：用多个 name 分别为不同的账户设置独立的mcp配置。
+
 ## 📋要求
 
 - 使用：Node.js 20+
-- 开发与发布：Bun 1.4.2（见 `packageManager`）
+- 开发与发布：Bun 1.4.2+
 - 浏览器：可选。产品文档的页面截图需要 Chromium，推荐 `npx playwright-core install chromium`；不安装也能使用其它功能
 
 ### 关于浏览器内核
+
+Swan Lake 可以在不依赖 Chromium 的情况下使用大部分功能，但建议配置 Chromium 强化能力。
 
 默认只用 Playwright 管理的 Chromium，不会自动探测或用你系统里的浏览器。不装内核时，除产品文档截图外的功能都正常。
 
@@ -106,11 +117,11 @@ npx playwright-core install chromium
 
 已经装了 Chrome / Edge，也可以用环境变量指定，任选一个：
 
-| 变量                           | 说明                                                     |
-| ------------------------------ | -------------------------------------------------------- |
-| `SWAN_LAKE_BROWSER_EXECUTABLE` | 浏览器可执行文件路径                                     |
-| `SWAN_LAKE_BROWSER_CHANNEL`    | `chrome` / `msedge` / `chromium`，使用系统已安装的浏览器 |
-| `SWAN_LAKE_BROWSER_CDP`        | 已开启调试端口的浏览器地址，如 `http://127.0.0.1:9222`   |
+| 变量                           | 说明                                                   |
+| ------------------------------ | ------------------------------------------------------ |
+| `SWAN_LAKE_BROWSER_EXECUTABLE` | 浏览器可执行文件路径                                   |
+| `SWAN_LAKE_BROWSER_CHANNEL`    | Playwright `channel` 值，原样透传给 Playwright         |
+| `SWAN_LAKE_BROWSER_CDP`        | 已开启调试端口的浏览器地址，如 `http://127.0.0.1:9222` |
 
 同时设置多个会报配置冲突。详细说明见 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md#浏览器可选)。
 
@@ -187,7 +198,7 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 ## 📤输出说明
 
 - 图片类工具默认直接返回 MCP image 内容，适合 AI 直接查看。
-- 传 `output: "path"` 时，文件写入系统临时目录，并返回绝对路径。文件名会做安全清洗并附加哈希，避免撞名。
+- 传 `output: "path"` 时，文件写入系统临时目录的 `swan-lake/file/` 下，并返回绝对路径。文件名使用随机 UUID，避免撞名。
 - 图片输出默认 `1x`：像素与画板设计坐标 1:1，LLM 目测的像素坐标可以直接当作设计坐标。切图与节点截图默认 `2x`；`scale` 可显式改目标倍率。
 - 批量切图 / 截图时，单个图层失败不会影响其他图层，失败项以文本列出。
 

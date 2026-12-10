@@ -59,20 +59,20 @@ bun run test -- src/lanhu/render/runtime.test.ts
 
 ### 项目结构
 
-| 路径                 | 内容                                                        |
-| -------------------- | ----------------------------------------------------------- |
-| `src/index.ts`       | stdio 入口                                                  |
-| `src/server.ts`      | 创建 MCP server 并注册工具                                  |
-| `src/tools/`         | 工具定义、输入 schema、实现和同目录测试；`.md` 是模型侧说明 |
-| `src/lanhu/api/`     | 蓝湖接口请求与认证                                          |
-| `src/lanhu/design/`  | 设计源转换、图层模型与图层树构建                            |
-| `src/lanhu/render/`  | 虚拟 DOM、样式计算、CSS 变量、脚本运行时和本地预览          |
-| `src/lanhu/asset/`   | 设计图下载、切图、裁剪与缩放                                |
-| `src/lanhu/compare/` | 标注属性对比与像素级对比                                    |
-| `src/api/`           | 由 OpenAPI 生成的 SDK，不要手改                             |
-| `src/utils/`         | 跨工具共享的 schema、目标解析、结果与资产输出辅助           |
-| `mocks/`             | 入库测试样本                                                |
-| `scripts/`           | 工程化、对拍、契约检测和发布相关脚本                        |
+| 路径                 | 内容                                                                |
+| -------------------- | ------------------------------------------------------------------- |
+| `src/index.ts`       | stdio 入口                                                          |
+| `src/server.ts`      | 创建 MCP server 并注册工具                                          |
+| `src/tools/`         | 每个工具一个目录，含定义、输入 schema、实现、测试和模型侧说明 `.md` |
+| `src/lanhu/api/`     | 蓝湖接口请求与认证                                                  |
+| `src/lanhu/design/`  | 设计源转换、图层模型与图层树构建                                    |
+| `src/lanhu/render/`  | 虚拟 DOM、样式计算、CSS 变量、脚本运行时和本地预览                  |
+| `src/lanhu/asset/`   | 设计图下载、切图、裁剪与缩放                                        |
+| `src/lanhu/compare/` | 标注属性对比与像素级对比                                            |
+| `src/api/`           | 由 OpenAPI 生成的 SDK，不要手改                                     |
+| `src/utils/`         | 跨工具共享的 schema、目标解析、结果与资产输出辅助                   |
+| `mocks/`             | 入库测试样本                                                        |
+| `scripts/`           | 工程化、对拍、契约检测和发布相关脚本                                |
 
 ## 开发约定
 
@@ -103,10 +103,10 @@ bun run test -- src/lanhu/render/runtime.test.ts
 
 ### 新增或修改 MCP 工具
 
-- [ ] 在 `src/tools/<name>Tool.ts` 定义输入 schema、模型侧描述和实现，公共参数优先复用 `src/utils/schema.ts`。
+- [ ] 在 `src/tools/<name>/<name>Tool.ts` 定义输入 schema 和实现，模型侧描述放在同目录 `<name>.md`，公共参数优先复用 `src/utils/schema.ts`。
 - [ ] 在 `src/tools/index.ts` 注册新工具。
 - [ ] 用同目录 `*.test.ts` 覆盖正常、边界和错误路径，mock 蓝湖接口与资产处理。
-- [ ] 更新 `docs/tools.md`；如果工具的公开行为或返回结构变化，同步更新 README 的工具表和必要时 `src/tools/<name>.md`。
+- [ ] 更新 `docs/tools.md`；如果工具的公开行为或返回结构变化，同步更新 README 的工具表和必要时 `src/tools/<name>/<name>.md`。
 - [ ] 运行 `bun run check:dist`，确认发布产物仍能完成 MCP 握手。
 
 工具的参数、返回值和典型用法统一维护在 [工具参考](docs/tools.md)，不要在多个文档里重复展开。

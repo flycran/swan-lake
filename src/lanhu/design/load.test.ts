@@ -74,7 +74,7 @@ describe('loadDesignTree', () => {
   it('json_url 存在时行为不变：按该地址拉取设计源并建树', async () => {
     const jsonUrl = 'https://example.com/DesignJSON.json?Expires=1&Signature=x';
     mockDesignInfo({ id: 'v1', json_url: jsonUrl, url: 'https://example.com/board.png' });
-    fetchDesignSourceMock.mockResolvedValue({ data: JSON.stringify(sourceDoc) });
+    fetchDesignSourceMock.mockResolvedValue({ data: sourceDoc });
 
     const loaded = await loadDesignTree(projectId, imageId);
 

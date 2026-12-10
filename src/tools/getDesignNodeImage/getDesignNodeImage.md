@@ -1,0 +1,1 @@
+按图层 lid 从设计图底图截取节点图片，一次可传多个 lid，按输入顺序返回 PNG；默认 2x，scale=1 重采样为一半尺寸。output=path 时保存到系统临时目录并返回本地路径。个别图层失败不影响其他图层，失败项以提示列出。与 downloadDesignSlice 不同，不要求图层是切图，任意有尺寸的图层都可以截取；lid 直接使用 getDesignVdom 返回 HTML 中元素的 lid 属性值。

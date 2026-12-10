@@ -373,7 +373,7 @@ await console.crop(el);
 
 ## 临时文件
 
-`output=path` 时文件写入 `<系统临时目录>/swan-lake/`，返回绝对路径。文件名经过跨平台安全字符清洗并附加原文件名的哈希。
+`output=path` 时文件写入 `<系统临时目录>/swan-lake/file/`，返回绝对路径。文件名使用随机 UUID，避免撞名。
 
 ## 产品文档（实验性）
 
@@ -398,11 +398,11 @@ await console.crop(el);
 
 2. **其次**：指定已有浏览器，任选一个环境变量
 
-   | 变量                           | 说明                                                     |
-   | ------------------------------ | -------------------------------------------------------- |
-   | `SWAN_LAKE_BROWSER_EXECUTABLE` | 浏览器可执行文件路径                                     |
-   | `SWAN_LAKE_BROWSER_CHANNEL`    | `chrome` / `msedge` / `chromium`，使用系统已安装的浏览器 |
-   | `SWAN_LAKE_BROWSER_CDP`        | 已开启调试端口的浏览器地址，如 `http://127.0.0.1:9222`   |
+   | 变量                           | 说明                                                   |
+   | ------------------------------ | ------------------------------------------------------ |
+   | `SWAN_LAKE_BROWSER_EXECUTABLE` | 浏览器可执行文件路径                                   |
+   | `SWAN_LAKE_BROWSER_CHANNEL`    | Playwright `channel` 值，原样透传给 Playwright         |
+   | `SWAN_LAKE_BROWSER_CDP`        | 已开启调试端口的浏览器地址，如 `http://127.0.0.1:9222` |
 
    三个变量同时设置会报配置冲突。工具不会自动探测系统浏览器，不配置就只用第 1 种安装的内核。
 

@@ -2,10 +2,14 @@
  * 工具返回的统一装配管线。
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { CallToolResult, ContentBlock, ImageContent } from '@modelcontextprotocol/server';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { CallToolResult, ContentBlock } from '@modelcontextprotocol/server';
+import { v4 } from 'uuid';
 import packageJson from '../package.json';
 import { getNewerVersion, kickUpdateCheck } from './update-check';
-import { type BinaryAsset, writeTempAsset } from './utils/assetOutput';
+import { type AppMimeType, extractExt, TEMP_NAMESPACE, toBuffer } from './utils/assetOutput';
 
 /** 工具异常 */
 export class ToolError extends Error {
@@ -18,14 +22,16 @@ export class ToolError extends Error {
 interface ToolStore {
   blocks: ContentBlock[];
   notices: string[];
-  offset: number;
+  resources: ContentBlock[];
+  offset?: number;
 }
 
 const toolStore = new AsyncLocalStorage<ToolStore>();
 
 /** 文本注入 */
-function pushText(store: ToolStore, content: string): void {
-  const sliced = store.offset > 0 ? content.slice(store.offset) : content;
+function pushText(content: string, store?: ToolStore): void {
+  if (!store) store = toolStore.getStore()!;
+  const sliced = store.offset ? content.slice(store.offset) : content;
   if (sliced.length !== content.length) {
     store.notices.push(`正文已截断：共 ${content.length} 字符，本次返回末尾 ${sliced.length} 字符`);
   }
@@ -35,28 +41,74 @@ function pushText(store: ToolStore, content: string): void {
 /** 注入文本块 */
 function text(content: string): void {
   const store = toolStore.getStore();
-  if (store) pushText(store, content);
+  if (store) pushText(content);
 }
 
 /** 注入 JSON 块 */
 function json(value: unknown): void {
   const store = toolStore.getStore();
-  if (store) pushText(store, JSON.stringify(value));
+  if (store) pushText(JSON.stringify(value));
 }
 
 /**
- * 写入临时文件并注入路径；label 用于多文件场景，输出为 "label: 路径"
+ * 添加图片
  */
-async function file(name: string, asset: BinaryAsset, label?: string): Promise<string> {
-  const filePath = await writeTempAsset(name, asset);
+function image(data: ArrayBuffer | Uint8Array, mimeType: AppMimeType) {
   const store = toolStore.getStore();
-  if (store) pushText(store, label ? `${label}: ${filePath}` : filePath);
+  store?.blocks.push({
+    type: 'image',
+    data: toBuffer(data).toString('base64'),
+    mimeType: mimeType,
+  });
+}
+
+/**
+ * 添加资源
+ *
+ * 返回 URI
+ */
+function resource(data: ArrayBuffer | Uint8Array, mimeType: AppMimeType) {
+  const store = toolStore.getStore()!;
+  const uri = `swan-lake://resource/${v4()}`;
+  store.resources.push({
+    type: 'resource',
+    resource: {
+      mimeType,
+      uri,
+      blob: toBuffer(data).toString('base64'),
+    },
+  });
+  return uri;
+}
+
+/**
+ * 本地缓存文件
+ *
+ * 默认不会自动插入上下文，返回文件路径
+ */
+async function file(data: ArrayBuffer | Uint8Array, mimeType: AppMimeType, insert = false) {
+  const dir = path.join(tmpdir(), TEMP_NAMESPACE, 'file');
+  await mkdir(dir, { recursive: true });
+  const filePath = path.join(dir, `${v4()}.${extractExt(mimeType)}`);
+  await writeFile(filePath, toBuffer(data));
+
+  if (insert) {
+    pushText(`插入一个文件: ${filePath}`);
+  }
+
   return filePath;
 }
 
-/** 注入图片块 */
-function image(block: ImageContent): void {
-  toolStore.getStore()?.blocks.push(block);
+/** 生成 Markdown 代码块文本 */
+export function codeBlock(content: string, lang: string): string {
+  return '```' + lang + '\n' + content + '\n```';
+}
+
+/**
+ * 添加代码块
+ */
+function code(content: string, lang: string) {
+  pushText(codeBlock(content, lang));
 }
 
 /**
@@ -70,9 +122,11 @@ function notice(content: string): void {
 export const ToolResult = {
   file,
   image,
+  resource,
   json,
   text,
   notice,
+  code,
 };
 
 function noticeBlockIfAny(notices: string[]): ContentBlock[] {
@@ -95,13 +149,14 @@ export function toolWrap<Args, Ctx>(
   return async (args, ctx) => {
     kickUpdateCheck();
     // text_offset 是管线约定的通用入参，工具入参类型不感知它
-    const offset = (args as { text_offset?: number } | undefined)?.text_offset ?? 0;
-    const store: ToolStore = { blocks: [], notices: [], offset };
+    const offset = (args as { text_offset?: number } | undefined)?.text_offset;
+    const store: ToolStore = { blocks: [], notices: [], resources: [], offset };
     try {
       const returned = await toolStore.run(store, () => handler(args, ctx));
       // 返回值注入与普通注入同规则（含 offset 截断），故先注入再取 notices
-      if (typeof returned === 'string') pushText(store, returned);
-      else if (returned !== undefined) pushText(store, JSON.stringify(returned));
+      if (typeof returned === 'string') pushText(returned, store);
+      else if (returned !== undefined) pushText(JSON.stringify(returned), store);
+
       const notices = [...store.notices];
       const newer = getNewerVersion();
       if (newer) {
@@ -109,6 +164,7 @@ export function toolWrap<Args, Ctx>(
           `发现新版本 [${newer}](https://github.com/flycran/swan-lake/releases/tag/v${newer})（当前 ${packageJson.version}），建议及时更新获得修复和最新功能。`,
         );
       }
+      store.blocks.push(...store.resources);
       store.blocks.push(...noticeBlockIfAny(notices));
       if (store.blocks.length === 0) store.blocks.push({ type: 'text', text: '(无内容)' });
       return { content: store.blocks };

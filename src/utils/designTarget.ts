@@ -2,7 +2,7 @@
  * 画板定位：image_id 优先；缺失时按名称在项目画板列表中唯一匹配。
  */
 import { listProjectImages } from '../api';
-import { ToolError } from '../tool-result';
+import { codeBlock, ToolError } from '../tool-result';
 import { unwrap } from './request-result-helpers';
 
 export interface ImageTarget {
@@ -22,9 +22,7 @@ export class DuplicateImageNameError extends ToolError {
   constructor(candidates: ImageCandidate[]) {
     super(
       `**画板名称不唯一**，请从以下画板中选择：
-\`\`\`json
-${JSON.stringify(candidates)}
-\`\`\``,
+${codeBlock(JSON.stringify(candidates), 'json')}`,
     );
     this.name = 'DuplicateImageNameError';
     this.candidates = candidates;

@@ -1,6 +1,7 @@
+import { isSuccessResult } from '../../../utils/request-result-helpers';
+import { fetchAxureMapping, fetchAxurePageMapping } from '../../api/fetch';
 import { loadProductDocument, type ProductDocumentMeta } from '../meta';
 import { buildAssetIndex, downloadPageAssets } from './download';
-import { fetchAxureAsset, fetchAxurePageMapping } from './fetch';
 import { type AxurePageMapping, parseAxurePageMapping } from './model';
 import {
   type AxurePageRef,
@@ -24,8 +25,8 @@ export async function loadAxureProject(
   if (meta.type !== 'axure') throw new Error(`文档类型为 ${meta.type || '未知'}，不是 Axure`);
   if (!meta.mappingUrl) throw new Error('文档缺少工程 mapping 地址');
 
-  const res = await fetchAxureAsset(new URL(meta.mappingUrl).pathname.replace(/^\//, ''));
-  if (res.error) throw new Error(`拉取工程 mapping 失败：${String(res.error)}`);
+  const res = await fetchAxureMapping(meta.mappingUrl);
+  if (!isSuccessResult(res)) throw new Error(`拉取工程 mapping 失败：${String(res.error)}`);
 
   const { mapping, rootNodes } = parseProjectMapping(res.data);
   return { meta, mapping, pages: listPages(rootNodes) };
@@ -47,7 +48,7 @@ export async function loadAxurePage(
   if (!entry) throw new Error(`页面不存在：${file}`);
 
   const res = await fetchAxurePageMapping(entry.mapping_md5);
-  if (res.error) throw new Error(`拉取页面 mapping 失败：${String(res.error)}`);
+  if (!isSuccessResult(res)) throw new Error(`拉取页面 mapping 失败：${String(res.error)}`);
 
   const page = parseAxurePageMapping(res.data);
   await downloadPageAssets(page, { destDir: storeDir });

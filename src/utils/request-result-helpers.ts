@@ -15,28 +15,13 @@ export type SuccessFieldsResult<TData, TError = unknown> = Extract<
   { error: undefined }
 >;
 
-/** fields 模式非抛错 - 失败分支：data 为 undefined */
-export type FailureFieldsResult<TData, TError = unknown> = Extract<
-  AwaitedFieldsNoThrow<TData, TError>,
-  { data: undefined }
->;
-
 /**
  * 类型守卫：判断是否为 成功结果
  */
 export function isSuccessResult<TData, TError>(
   res: unknown,
 ): res is SuccessFieldsResult<TData, TError> {
-  return typeof res === 'object' && res !== null && 'error' in res && res.error === undefined;
-}
-
-/**
- * 类型守卫：判断是否为 失败结果
- */
-export function isFailureResult<TData, TError>(
-  res: unknown,
-): res is FailureFieldsResult<TData, TError> {
-  return typeof res === 'object' && res !== null && 'error' in res && res.error !== undefined;
+  return typeof res === 'object' && res !== null && !('error' in res);
 }
 
 /**
@@ -72,7 +57,7 @@ export function unwrap<T extends { code: string | number; msg: string } = Envelo
     response?: Response;
   },
 ) {
-  if (isFailureResult(res)) {
+  if (!isSuccessResult(res)) {
     throw new ToolError(`接口请求失败：${String(res.error)}`);
   }
   if (!isBusinessSuccess(res.data)) {
