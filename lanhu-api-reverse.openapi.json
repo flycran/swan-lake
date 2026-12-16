@@ -400,7 +400,7 @@
       "get": {
         "summary": "批量画板信息；用于 image_id → 最新版本 id 的映射",
         "deprecated": false,
-        "description": "观察到的查询：`project_id`、`img_limit=500`、`detach=1`、可选 `links=1` 和 `team_id`。\npayload 在 `result` 下，字段 `images[]`；传入 `links=1` 时额外返回 `links[]`。\n已消费字段：\n`images[].id`、`images[].latest_version`（版本 id 字符串）和\n`links[].parent`/`links[].son`（画板间的有向连线）。\n其余字段存在但 UNVERIFIED——依赖前请先抓包确认。\n契约未提供翻页参数；`img_limit` 固定为 500，超过 500 个画板时无法保证全量。\n",
+        "description": "观察到的查询：`project_id`、`img_limit=500`、`detach=1`、可选 `links=1` 和 `team_id`。\npayload 在 `result` 下，字段 `images[]`；传入 `links=1` 时额外返回 `links[]`。\n已消费字段：\n`images[].id`、`images[].latest_version`（版本 id 字符串）和\n`links[].parent`/`links[].son`（画板间的有向连线）。\n其余字段存在但 UNVERIFIED——依赖前请先抓包确认。\n实测 `img_limit` 可省略，也可传 1/500/1000；322 张画板样本均返回 322 张，未观察到数量限制。`detach=1` 后才返回 `images[]` 和 `has_next`。\n",
         "operationId": "getProjectMultiInfo",
         "tags": [
           "project"
@@ -419,17 +419,17 @@
           {
             "name": "img_limit",
             "in": "query",
-            "description": "",
+            "description": "可选；实测可省略。样本 322 张时传 1/500/1000 均未改变返回数量。",
             "required": false,
             "example": "",
             "schema": {
-              "const": "500"
+              "type": "string"
             }
           },
           {
             "name": "detach",
             "in": "query",
-            "description": "",
+            "description": "设为 1 时返回 `images[]` 和 `has_next`；省略时 result 没有 images 数组。",
             "required": false,
             "example": "",
             "schema": {
@@ -1112,21 +1112,20 @@
                   },
                   "per_page": {
                     "type": "integer",
-                    "description": "每页数量；样本为 500。"
+                    "description": "必填；实测省略返回参数错误。样本为 500，Number.MAX_SAFE_INTEGER 可成功提交。"
                   },
                   "op_status": {
                     "type": "integer",
-                    "description": "锚点状态过滤值；样本为 1，语义 UNVERIFIED。"
+                    "description": "可选；样本为 1，语义 UNVERIFIED。实测省略可成功。"
                   },
                   "page_num": {
                     "type": "integer",
-                    "description": "页码，从 1 开始；样本为 1。"
+                    "description": "必填，从 1 开始；实测省略返回参数错误。样本为 1。"
                   }
                 },
                 "required": [
                   "resources",
                   "per_page",
-                  "op_status",
                   "page_num"
                 ],
                 "x-apifox-orders": [

@@ -860,7 +860,13 @@ export type GetProjectMultiInfoData = {
     path?: never;
     query: {
         project_id: string;
-        img_limit?: '500';
+        /**
+         * 可选；实测可省略。样本 322 张时传 1/500/1000 均未改变返回数量。
+         */
+        img_limit?: string;
+        /**
+         * 设为 1 时返回 `images[]` 和 `has_next`；省略时 result 没有 images 数组。
+         */
         detach?: '1';
         /**
          * 设为 1 时额外返回 `result.links`。
@@ -1020,17 +1026,17 @@ export type ListCommentAnchorsData = {
             group_type: number;
         }>;
         /**
-         * 每页数量；样本为 500。
+         * 必填；实测省略返回参数错误。样本为 500，Number.MAX_SAFE_INTEGER 可成功提交。
          */
         per_page: number;
         /**
-         * 锚点状态过滤值；样本为 1，语义 UNVERIFIED。
+         * 可选；样本为 1，语义 UNVERIFIED。实测省略可成功。
          *
          * @deprecated
          */
-        op_status: number;
+        op_status?: number;
         /**
-         * 页码，从 1 开始；样本为 1。
+         * 必填，从 1 开始；实测省略返回参数错误。样本为 1。
          */
         page_num: number;
     };

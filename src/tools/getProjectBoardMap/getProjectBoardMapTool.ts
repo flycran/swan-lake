@@ -74,7 +74,6 @@ export function getProjectBoardMapTool(server: McpServer) {
                     },
                   ],
                   per_page: COMMENT_PER_PAGE,
-                  op_status: 1,
                   page_num: 1,
                 },
               })

@@ -230,7 +230,6 @@ describe('getProjectBoardMapTool', () => {
           },
         ],
         per_page: Number.MAX_SAFE_INTEGER,
-        op_status: 1,
         page_num: 1,
       },
     });
