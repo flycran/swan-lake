@@ -1,29 +1,45 @@
-# 蓝湖(lanhu)设计图和产品文档 Read MCP
+# 蓝湖设计与产品文档 MCP
 
-用户要求访问蓝湖设计图(https://lanhuapp.com/web/*)，或提供了参数(`project_id`或`image_id`)时，调用此工具
+用于读取蓝湖项目、总看板分组、设计图结构、图层资产和产品文档。不要凭空猜测 ID；优先从用户提供的 URL、已确认的项目数据或工具返回结果中获取。
 
-## URL 拆解规则
+## 从 URL 识别参数
 
-url的查询参数可能包括：
+URL 查询参数可能包含：
 
-- `image_id`: 画板id，格式是一串uuid
-- `project_id` | `pid`: 项目id，格式是一串uuid
-- `team_id` | `tid`: 项目id，格式是一串uuid
+- `project_id` / `pid`：项目 ID
+- `image_id`：画板 ID
+- `team_id` / `tid`：团队 ID
 
-## 查找项目
+拿到这些 ID 后，根据任务选择对应工具。
 
-没有 `project_id` 并且有项目名字或特征时可以用 `listTeams` 和 `listTeamProjects` 寻找。如果无法判断所属项目，建议询问。
+## 先确定目标
 
-## 没有目录分组时
+1. 已有 `project_id` 时直接操作该项目。
+2. 只有团队信息时，用 `listTeams` 获取团队，再用 `listTeamProjects` 查找项目。
+3. 没有项目 ID 但能通过项目名称或特征判断时，先用列表工具确认；无法确定时向用户询问。
 
-项目靠画板位置表达分组时，调用 `getProjectBoardMap`（实验性）获取「区域 → 邻近组 → 行」大纲；自动分组依赖画板摆放是否规范。
+## 理解总看板
 
-## 还原UI
+需要了解页面分区、功能模块、画板关联或评论位置时，使用 `getProjectBoardMap`。
 
-使用 `getDesignVdom` 一次性获取画板的结构，位置和样式+底图。如果只需要部分 VDOM，也可以使用 `runDesignRuntime` 锁定元素后返回 `el.innerHTML`，结果和 `getDesignVdom` 是一样的。
+可以配合 `listProjectImages` 和 `listProjectSectors` 查看画板与目录分组列表。
 
-`runDesignRuntime` 的能力非常强大，除了常用 DOM API 之外，还支持获取指定坐标的命中元素；获取元素的边框，按照文本内容查查询等。
+## 查看和还原设计
 
-如果需要导出切图请使用 `downloadDesignSlice`，将返回原始的切图数据，可能包含透明层。而 `getDesignNodeImage` 是普通的裁剪功能，不推荐用于裁剪图标等需求。
+选定画板后：
 
-如果你马上需要读取这个图片，推荐使用 `output=image`（或者不指定），`path` 模式推荐在你不需要马上知道图片内容的情况。
+1. 用 `getDesignVdom` 获取画板底图、结构和样式。
+2. 需要精确查询、筛选或执行脚本时使用 `runDesignRuntime`。
+3. 需要整张画板图片时使用 `downloadDesignImage`。
+4. 需要真实切图时使用 `downloadDesignSlice`。
+5. 只需要按图层截取参考图时使用 `getDesignNodeImage`。
+
+## 对比实现效果
+
+还原 UI 后需要视觉走查时，使用 `compareDesignImage` 比较蓝湖设计图与实现截图，定位差异区域和候选图层。
+
+## 读取产品文档
+
+1. 用 `listProductDocuments` 列出项目文档。
+2. Axure 文档用 `getProductDocumentPages` 查看页面目录，用 `getProductDocumentPage` 读取页面。
+3. PDF / Word / PPT / Excel 等其他文档用 `downloadProductDocuments` 下载。

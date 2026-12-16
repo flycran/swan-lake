@@ -21,7 +21,7 @@ export type EnvelopeOfProjectImages = Envelope & {
         /**
          * 项目名称。
          */
-        name?: string;
+        name: string;
         /**
          * 排序方式；观察样本为空字符串。
          */
@@ -31,7 +31,7 @@ export type EnvelopeOfProjectImages = Envelope & {
          */
         is_locked?: boolean;
         /**
-         * 项目全部画板。每项的 position_x/position_y 是其在总看板中的坐标。
+         * 项目全部画板与卡片。每项的 position_x/position_y 是其在总看板中的坐标。
          */
         images: Array<ImageSummary>;
         /**
@@ -47,20 +47,22 @@ export type ImageSummary = {
     /**
      * 逻辑画布宽度（如 187.5、375）。
      */
-    width?: number;
-    height?: number;
+    width: number;
+    height: number;
     /**
-     * alipic.lanhuapp.com 上的封面/缩略 PNG（形如 https://alipic.lanhuapp.com/FigmaCover<hash>.png）。这不是全分辨率引用光栅；后者需用 /api/project/image 的 versions[].url。
+     * 资源展示 URL。设计画板为 alipic.lanhuapp.com 上的封面/缩略 PNG（形如 https://alipic.lanhuapp.com/FigmaCover<hash>.png）；这不是全分辨率引用光栅，后者需用 /api/project/image 的 versions[].url。文字卡片为空字符串。链接卡片观察到平台静态图片（如 https://lanhuapp.com/img/card_link_bg2.png），应是接口返回的展示 URL/占位资源，不是目标链接页面截图；具体渲染用途 UNVERIFIED，不要当作目标链接。
+     *
+     * @deprecated
      */
-    url?: string;
+    url: string;
     /**
      * 画板在项目总看板上的 x 坐标（逻辑像素）。所有画板共享同一坐标系，可据此重建拖动查看时的相对摆放；设计师通常把相关画板放在相邻位置。
      */
-    position_x?: number;
+    position_x: number;
     /**
      * 画板在项目总看板上的 y 坐标（逻辑像素）。
      */
-    position_y?: number;
+    position_y: number;
     /**
      * 列表内排序序号；完整样本中均为 0。
      */
@@ -74,27 +76,31 @@ export type ImageSummary = {
      */
     positions?: Array<unknown>;
     /**
-     * 画板类型；完整样本中均为 "image"。
+     * 资源类型；`image` 为设计画板或链接卡片，`card` 为文字卡片，`set` / `setChild` 也观察到作为设计画板返回，其他取值 UNVERIFIED。链接卡片用 `sub_type=card_link` 标识。
+     *
+     * @deprecated
      */
-    type?: string;
+    type: string;
     /**
-     * 画板子类型；完整样本中均为空字符串。
+     * 资源子类型；设计画板（含 `set` / `setChild`）和文字卡片观察到空字符串，链接卡片为 `card_link`，其他取值 UNVERIFIED。
+     *
+     * @deprecated
      */
-    sub_type?: string;
+    sub_type: string;
     /**
-     * 批次标识；完整样本中均为字符串 "0"。
+     * 批次标识；观察到字符串 "0" 和空字符串。
      */
     batch?: string;
     /**
      * 最新版本 id。
      */
-    latest_version?: string;
+    latest_version: string;
     /**
      * 最新版本序号。
      */
     last_version_num?: number;
     /**
-     * DDS 跳转状态；完整样本中观察到 1 和 4，具体语义未记录。
+     * DDS 跳转状态；观察到 0、1、3 和 4，具体语义未记录。
      */
     dds_jump_status?: number;
     /**
@@ -145,17 +151,23 @@ export type ImageSummary = {
      */
     share_id?: string;
     /**
-     * 源文档 id。
+     * 源文档 id；文字卡片和链接卡片样本为 null。
      */
-    sketch_id?: string;
+    sketch_id?: string | null;
     /**
      * 画板所属用户 id；完整样本中为同一账号。
      */
     user_id?: string;
     /**
-     * 通常为 JSON 编码字符串（含 file_info.format、exportScale、uid 等），也可能为空字符串；使用前需判空并 JSON.parse。
+     * JSON 编码字符串；使用前需判空并 JSON.parse。按资源类型观察到的额外字段：
+     * - 设计画板：可含 `file_info.format`、`exportScale`、`uid` 等。
+     * - 文字卡片（`type=card`）：`bgcolor` 为背景色。
+     * - 链接卡片（`type=image` 且 `sub_type=card_link`）：`url` 为目标链接，`title` 为标题，`desc` 为描述，`icon` 为图标；`suffix` 和 `file_info.format` 是关联资源/文件信息。
+     * 字段是否存在可能随资源状态变化，未列出的字段 UNVERIFIED。
+     *
+     * @deprecated
      */
-    layout_data?: string;
+    layout_data: string;
 };
 
 export type EnvelopeOfSectors = Envelope & {
@@ -202,13 +214,13 @@ export type EnvelopeOfDesignInfo = Envelope & {
              */
             url?: string;
             /**
-             * 不透明展示信息；结构 UNVERIFIED。
-             *
-             * @deprecated
+             * 版本展示名；样本为 `版本1`。
              */
-            version_info?: {
-                [key: string]: unknown;
-            };
+            version_info?: string;
+            /**
+             * 该版本的评论树；根评论和 replies 中的回复均使用同一结构。
+             */
+            comments?: Array<DesignComment>;
         }>;
     };
 };
@@ -221,6 +233,27 @@ export type EnvelopeOfMultiInfo = Envelope & {
              * 版本 id；流量中唯一被消费的字段。
              */
             latest_version?: string;
+        }>;
+        /**
+         * 画板间的有向连线；`links=1` 时额外返回。
+         */
+        links?: Array<{
+            /**
+             * 连线 id。
+             */
+            id: string;
+            /**
+             * 起点画板 id。
+             */
+            parent: string;
+            /**
+             * 终点画板 id。
+             */
+            son: string;
+            /**
+             * 连线说明；样本为空字符串。
+             */
+            explain: string;
         }>;
     };
 };
@@ -481,6 +514,262 @@ export type EnvelopeOfUserTeams = Envelope & {
     result?: Array<TeamSummary>;
 };
 
+export type CommentAnchor = {
+    /**
+     * 锚点 id。
+     */
+    anchor_id: string;
+    /**
+     * 锚点 UUID。
+     */
+    anchor_uuid: string;
+    /**
+     * 操作状态；样本为 1，语义 UNVERIFIED。
+     *
+     * @deprecated
+     */
+    op_status: number;
+    /**
+     * 最近操作时间，Unix 秒。
+     */
+    op_time: number;
+    /**
+     * 最近操作用户 id。
+     */
+    op_by: string;
+    /**
+     * 创建用户 id。
+     */
+    create_by: string;
+    /**
+     * 创建时间，Unix 秒。
+     */
+    create_time: number;
+    /**
+     * 更新时间，Unix 秒。
+     */
+    update_time: number;
+    /**
+     * JSON 字符串，不是嵌套对象。已观察到位置、image_id、version_id、用户、content_text 和 comment_id 字段；完整结构 UNVERIFIED。
+     *
+     * @deprecated
+     */
+    ext_data: string;
+    /**
+     * 锚点所属分组 id。
+     */
+    group_id: string;
+    /**
+     * 锚点所属分组类型；样本为 7，完整取值语义 UNVERIFIED。
+     *
+     * @deprecated
+     */
+    group_type: number;
+    /**
+     * 锚点挂载的资源 id；样本中可为版本 id 或分组 id。
+     */
+    resource_id: string;
+    /**
+     * 锚点挂载的资源类型；样本观察到 3（版本）和 7（分组），完整取值语义 UNVERIFIED。
+     *
+     * @deprecated
+     */
+    resource_type: number;
+};
+
+export type EnvelopeOfCommentAnchorMulti = {
+    /**
+     * 成功为数字 0（与 /api/project* 的字符串 "00000" 不同）。
+     */
+    code: number;
+    msg: string;
+    result: {
+        anchors: Array<CommentAnchor>;
+        /**
+         * 返回或命中的锚点数量；分页语义 UNVERIFIED。
+         *
+         * @deprecated
+         */
+        count: number;
+    };
+};
+
+export type DesignCommentUser = {
+    active?: boolean;
+    /**
+     * 头像 URL；样本为空字符串。
+     */
+    avatar?: string;
+    /**
+     * 是否绑定手机号；样本为 1。
+     */
+    bind_mobile?: number;
+    /**
+     * 是否绑定微信；样本为 1。
+     */
+    bind_wechat?: number;
+    /**
+     * 头像颜色；样本为 `purple`。
+     */
+    color?: string;
+    /**
+     * 用户创建时间，Unix 秒。
+     */
+    create_time?: number;
+    /**
+     * 用户邮箱；接口返回完整资料，注意不要透出敏感信息。
+     */
+    email?: string;
+    /**
+     * 飞书通知类型；样本为 `all`。
+     */
+    fs_notify_type?: string;
+    /**
+     * 用户 id。
+     */
+    id: string;
+    is_redirect?: boolean;
+    mid_url?: string;
+    /**
+     * 用户手机号；接口返回完整资料，注意不要透出敏感信息。
+     */
+    mobile?: string;
+    mobpush_reg_id?: string;
+    /**
+     * 用户完整名称。
+     */
+    name: string;
+    /**
+     * 用户昵称。
+     */
+    nickname: string;
+    /**
+     * 通知类型；样本为 `at_self`。
+     */
+    notify_type?: string;
+    open_id?: string;
+    /**
+     * 角色名；样本为空字符串。
+     */
+    role_name?: string;
+    /**
+     * 席位信息；样本为 null，非空结构 UNVERIFIED。
+     *
+     * @deprecated
+     */
+    seats?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * 设置内容；样本为空字符串，结构 UNVERIFIED。
+     *
+     * @deprecated
+     */
+    settings?: string;
+    /**
+     * 加入团队时间；样本为空字符串。
+     */
+    user_in_team_time?: string;
+    /**
+     * 微信昵称。
+     */
+    wechat_nickname?: string;
+};
+
+export type DesignCommentVersion = {
+    /**
+     * 评论关联的版本 id；未关联时为 null。
+     */
+    version_id: string | null;
+    /**
+     * 评论关联的版本展示名；未关联时为 null。
+     */
+    version_info: string | null;
+};
+
+export type DesignComment = {
+    /**
+     * 纯文本评论内容。
+     */
+    content: string;
+    /**
+     * 富文本评论内容。
+     */
+    content_rich_text?: string;
+    /**
+     * 创建时间，Unix 秒。
+     */
+    create_time?: number;
+    /**
+     * 锚点 id；样本为空字符串。
+     */
+    dot_id?: string;
+    /**
+     * 锚点 x 坐标；接口以字符串返回。
+     */
+    dot_x?: string;
+    /**
+     * 锚点 y 坐标；接口以字符串返回。
+     */
+    dot_y?: string;
+    /**
+     * 锚点区域高度。
+     */
+    height?: number;
+    /**
+     * 评论 id。
+     */
+    id: string;
+    /**
+     * 页面 id；样本为空字符串。
+     */
+    page_id?: string;
+    /**
+     * 画布上的相对 x 坐标。
+     */
+    position_x?: number;
+    /**
+     * 画布上的相对 y 坐标。
+     */
+    position_y?: number;
+    /**
+     * 当前用户是否已读。
+     */
+    read?: boolean;
+    /**
+     * 嵌套回复；回复对象与评论对象结构相同。
+     */
+    replies: Array<DesignComment>;
+    /**
+     * 锚点 x 方向缩放；样本为 0。
+     */
+    scale_x?: number;
+    /**
+     * 锚点 y 方向缩放；样本为 0。
+     */
+    scale_y?: number;
+    /**
+     * 锚点上的序号/角标文本。
+     */
+    text?: string;
+    /**
+     * 更新时间，Unix 秒。
+     */
+    update_time?: number;
+    /**
+     * 评论作者；接口返回完整用户资料。
+     */
+    user: DesignCommentUser;
+    /**
+     * 评论关联的版本信息。
+     */
+    version: DesignCommentVersion;
+    /**
+     * 锚点区域宽度。
+     */
+    width?: number;
+};
+
 export type ListProjectImagesData = {
     body?: never;
     headers?: {
@@ -571,8 +860,18 @@ export type GetProjectMultiInfoData = {
     path?: never;
     query: {
         project_id: string;
-        img_limit?: '500';
+        /**
+         * 可选；实测可省略。样本 322 张时传 1/500/1000 均未改变返回数量。
+         */
+        img_limit?: string;
+        /**
+         * 设为 1 时返回 `images[]` 和 `has_next`；省略时 result 没有 images 数组。
+         */
         detach?: '1';
+        /**
+         * 设为 1 时额外返回 `result.links`。
+         */
+        links?: '1';
         team_id?: string;
     };
     url: '/api/project/multi_info';
@@ -698,3 +997,63 @@ export type ListUserTeamsResponses = {
 };
 
 export type ListUserTeamsResponse = ListUserTeamsResponses[keyof ListUserTeamsResponses];
+
+export type ListCommentAnchorsData = {
+    body: {
+        /**
+         * 要批量查询的资源定位列表。
+         */
+        resources: Array<{
+            /**
+             * 目标资源 id。
+             */
+            resource_id: string;
+            /**
+             * 目标资源类型；样本为 7，完整取值语义 UNVERIFIED。
+             *
+             * @deprecated
+             */
+            resource_type: number;
+            /**
+             * 资源所属分组 id；样本与 resource_id 相同。
+             */
+            group_id: string;
+            /**
+             * 分组类型；样本为 7，完整取值语义 UNVERIFIED。
+             *
+             * @deprecated
+             */
+            group_type: number;
+        }>;
+        /**
+         * 必填；实测省略返回参数错误。样本为 500，Number.MAX_SAFE_INTEGER 可成功提交。
+         */
+        per_page: number;
+        /**
+         * 可选；样本为 1，语义 UNVERIFIED。实测省略可成功。
+         *
+         * @deprecated
+         */
+        op_status?: number;
+        /**
+         * 必填，从 1 开始；实测省略返回参数错误。样本为 1。
+         */
+        page_num: number;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/comment/v1/anchor/multi';
+};
+
+export type ListCommentAnchorsResponses = {
+    /**
+     * 封套，payload 在 `result` 下
+     */
+    200: EnvelopeOfCommentAnchorMulti;
+};
+
+export type ListCommentAnchorsResponse = ListCommentAnchorsResponses[keyof ListCommentAnchorsResponses];

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { FetchDesignJsonData, FetchDesignJsonResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, ListTeamProjectsData, ListTeamProjectsResponses, ListUserTeamsData, ListUserTeamsResponses, StoreSchemaReviseData, StoreSchemaReviseResponses } from './types.gen';
+import type { FetchDesignJsonData, FetchDesignJsonResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, ListCommentAnchorsData, ListCommentAnchorsResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, ListTeamProjectsData, ListTeamProjectsResponses, ListUserTeamsData, ListUserTeamsResponses, StoreSchemaReviseData, StoreSchemaReviseResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -19,13 +19,13 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 /**
- * 项目总看板：全部画板及画布坐标（全量返回，无分页）
+ * 项目总看板：全部画板/卡片及画布坐标（全量返回，无分页）
  *
- * 获取项目总看板：项目的全部画板放在同一个可拖动、缩放的画布上，每项的 `position_x`/`position_y` 是画板在该总看板中的坐标（逻辑像素）。设计师通常把相关画板摆放在相邻区域，因此可用坐标还原页面分组、流程和页面之间的空间关系。
+ * 获取项目总看板：项目的设计画板、文字卡片和链接卡片都放在同一个可拖动、缩放的画布上，每项的 `position_x`/`position_y` 是画板在该总看板中的坐标（逻辑像素）。设计师通常把相关画板摆放在相邻区域，因此可用坐标还原页面分组、流程和页面之间的空间关系。
  * lanhu-mcp 构造的查询：`project_id`（必填）、`team_id`（可选）、
  * `dds_status=1&position=1&show_cb_src=1&comment=1`（固定标志位，
  * 含义无文档；实测仅以这组值调用且能工作）。
- * payload 在 `data` 下（注意不是 `result`）。`data.images` 为画板数组，重建总看板时以 `position_x`/`position_y` 为准；`order` 是列表内排序序号。
+ * payload 在 `data` 下（注意不是 `result`）。`data.images` 为画板/卡片数组，重建总看板时以 `position_x`/`position_y` 为准；`order` 是列表内排序序号。
  * `images` 为空数组的情况从未观察到；空项目的行为 UNVERIFIED。
  *
  */
@@ -77,10 +77,13 @@ export const getDesignImageInfo = <ThrowOnError extends boolean = false>(options
 /**
  * 批量画板信息；用于 image_id → 最新版本 id 的映射
  *
- * 观察到的查询：`project_id`、`img_limit=500`、`detach=1`、可选 `team_id`。
- * payload 在 `result` 下，字段 `images[]`。已消费字段：
- * `id`、`latest_version`（版本 id 字符串）。其余字段存在但 UNVERIFIED
- * ——依赖前请先抓包确认。
+ * 观察到的查询：`project_id`、`img_limit=500`、`detach=1`、可选 `links=1` 和 `team_id`。
+ * payload 在 `result` 下，字段 `images[]`；传入 `links=1` 时额外返回 `links[]`。
+ * 已消费字段：
+ * `images[].id`、`images[].latest_version`（版本 id 字符串）和
+ * `links[].parent`/`links[].son`（画板间的有向连线）。
+ * 其余字段存在但 UNVERIFIED——依赖前请先抓包确认。
+ * 实测 `img_limit` 可省略，也可传 1/500/1000；322 张画板样本均返回 322 张，未观察到数量限制。`detach=1` 后才返回 `images[]` 和 `has_next`。
  *
  */
 export const getProjectMultiInfo = <ThrowOnError extends boolean = false>(options: Options<GetProjectMultiInfoData, ThrowOnError>): RequestResult<GetProjectMultiInfoResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetProjectMultiInfoResponses, unknown, ThrowOnError>({
@@ -169,4 +172,22 @@ export const listUserTeams = <ThrowOnError extends boolean = false>(options?: Op
     security: [{ name: 'Cookie', type: 'apiKey' }],
     url: '/api/account/user_teams',
     ...options
+});
+
+/**
+ * 批量查询评论锚点
+ *
+ * 读取型 POST；分页参数在请求体中，payload 在 `result` 下。
+ * 观察到的请求以同一个资源 id 同时作为 `resource_id` 与 `group_id`，`resource_type`/`group_type` 均为 7。
+ * 响应中的锚点可能挂在版本资源（观察到 `resource_type=3`）或分组资源（观察到 `resource_type=7`）上。
+ *
+ */
+export const listCommentAnchors = <ThrowOnError extends boolean = false>(options: Options<ListCommentAnchorsData, ThrowOnError>): RequestResult<ListCommentAnchorsResponses, unknown, ThrowOnError> => (options.client ?? client).post<ListCommentAnchorsResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/comment/v1/anchor/multi',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
