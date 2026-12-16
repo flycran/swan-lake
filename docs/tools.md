@@ -143,79 +143,72 @@ Swan Lake 通过 stdio 暴露以下 MCP 工具。所有工具访问蓝湖 API �
 }
 ```
 
-## getProjectBoardMap（实验性）
+## getProjectBoardMap
 
-> 实验性功能：视觉自动分组依赖设计师按视觉关系规范摆放画板；位置随意时，分组不一定完全准确。
+> 实验性功能：分组完全由画板坐标推导，不依赖 `project_sectors` 分组接口。
 
-生成项目总看板的 Mermaid flowchart。默认 `grouping=sector` 使用 `project_sectors` 分组；`grouping=visual` 按画板位置直接聚成具体分组。`project_sectors` 未覆盖的画板/卡片，用「全部 images 减去已引用 id」推导为「未分组」分组；它和其它分组一样参与行划分、搜索和输出。
+生成项目总看板的 Markdown 分组报告。
 
-分组先统一产出 `BoardGrouping`，再经过独立的行划分步骤得到 `BoardLayout`：行内按 x 排序，行间按 y 排序。文字卡片（`type=card`）、链接卡片（`sub_type=card_link`）与设计画板都来自 `images`；卡片额外信息从 `layout_data` 解析。默认还会读取 `multi_info` 连线和评论锚点。
+流程：
 
-| 参数                     | 类型                   | 默认     | 说明                                                    |
-| ------------------------ | ---------------------- | -------- | ------------------------------------------------------- |
-| `project_id`             | string (UUID)          | 必填     | 项目 ID                                                 |
-| `grouping`               | `'sector' \| 'visual'` | `sector` | 分组接口分支；`visual` 使用视觉自动分组                 |
-| `gap`                    | number > 0             | 自动     | 仅视觉分支：具体分组聚类阈值（逻辑像素）                |
-| `search` / `text_offset` | —                      | —        | 见通用约定；`search` 会匹配名称、id、卡片标题/描述/链接 |
-| `include_links`          | boolean                | `true`   | 是否读取 `multi_info` 连线                              |
-| `include_annotations`    | boolean                | `true`   | 是否读取评论锚点                                        |
+1. 用全量 images 运行分组算法，得到稳定的 `G1 / G2 / ...` 组编号。
+2. 再按筛选条件筛选组；命中的组保留组内全部画板。
+3. Links 保留 `from/to` 至少一端属于筛选后 images 的连线。
+4. `search` 额外匹配 `project_sectors.sector.name`；sector 名称命中时，该 sector 的全部 images 都算搜索命中。
+5. 画板评论只保留挂载 image 属于筛选后 images 的评论。
+6. 对每个返回组计算附近组，并复用筛选后的组集合。
+
+| 参数                  | 类型          | 默认   | 说明                                                            |
+| --------------------- | ------------- | ------ | --------------------------------------------------------------- |
+| `project_id`          | string (UUID) | 必填   | 项目 ID                                                         |
+| `search`              | string        | —      | 模糊匹配 image 名称、文字卡片内容和链接卡片的 URL / 标题 / 描述 |
+| `image_id`            | string        | —      | 精确匹配画板 ID                                                 |
+| `group`               | string        | —      | 精确匹配全量组编号，如 `G1`                                     |
+| `include_links`       | boolean       | `true` | 是否读取 `multi_info` 连线                                      |
+| `include_annotations` | boolean       | `true` | 是否读取画板评论锚点                                            |
+| `text_offset`         | number        | —      | 见通用约定                                                      |
 
 输出示例：
 
-```mermaid
-%%{init: {'theme': 'neutral'}}%%
-flowchart LR
+```markdown
+# 分组
 
-  subgraph G0["登录流程"]
-    direction TB
-    subgraph G0R0["第1行"]
-      direction LR
-      %% board: uuid-a | type: design | x=0 y=0 | 375x812
-      G0I0["01 · 登录页"]:::design
-      %% board: uuid-b | type: design | x=395 y=0 | 375x812
-      G0I1["02 · 验证码页"]:::design
-    end
-    subgraph G0R1["第2行"]
-      direction LR
-      %% board: uuid-c | type: design | x=0 y=872 | 375x812
-      G0I2["03 · 首页"]:::design
-    end
-  end
+## G1
 
-  subgraph G1["未分组"]
-    direction LR
-    %% card: uuid-d | type: text-card | x=-210 y=430 | 168x53
-    G1I0[/"📝 临时说明"/]:::card
-  end
+### 行
 
-  G0I0 --> G0I1
-  G0I1 --> G0I2
+Row 0:
 
-  classDef design fill:#F0F7FF,stroke:#A5C8E4,color:#334155
-  classDef link fill:#F0FDF4,stroke:#86EFAC,color:#166534
-  classDef card fill:#FAF5FF,stroke:#D8B4FE,color:#6B21A8
-  classDef comment fill:#FFFBEB,stroke:#FCD34D,color:#92400E
-  classDef loose-comment fill:#FEF2F2,stroke:#FCA5A5,stroke-dasharray:4,color:#991B1B
-  classDef section fill:#FAFAFA,stroke:#E5E7EB
-  classDef row fill:#F5F5F5,stroke:#E5E7EB
-  class G0 section
-  class G0R0,G0R1 row
-  linkStyle default stroke:#D1D5DB,stroke-width:1.5px
+1. {"name":"登录页","id":"uuid-a","x":0,"y":0,"width":375,"height":812}
+2. {"name":"验证码页","id":"uuid-b","x":395,"y":0,"width":375,"height":812}
+
+### 附近
+
+1. {"name":"G2","direction":"right","distance":123,"images":["首页"]}
+
+## Links
+
+- from: uuid-a to: uuid-b
+
+## Comment:
+
+image: uuid-a
+
+- {"id":"comment-1","x":12,"y":34,"name":"张三","content":"间距不对"}
 ```
 
 说明：
 
-- 输出只有一层分组；`G0` 是具体分组，不再有外层区域/Section。
-- 分组内部按行生成 row subgraph；节点按行内 x 顺序编号。
-- 同一个 image 可以属于多个分组；Mermaid 会为每个分组生成独立节点。
-- 连线优先连接两端共同存在的分组；没有共同分组时，会为每个分组节点分别连线。
-- 画板注释跟随其 attached image 的每个节点；游离注释按坐标就近放入分组和行。
-- `layout_data` 中的 URL、描述、背景色等额外信息写在 Mermaid 注释里，节点只显示必要信息。
-- `project_sectors` 只列已分组 id；未分组由 `images` 集合差集推导，消费时和其它分组没有区别。
-- 连线来自 `multi_info.links` 的 `parent → son`，只表示存在关联，不预设为“下一步”。
-- 注释按锚点 `resource_type` 分类：`3` 为画板注释，`7` 为游离注释。
-- `search` 命中时保留原始分组编号；连线只输出两端都命中的情况，注释只输出关联到命中画板的情况。
-- 不提供分页，始终返回完整图表；内容过长时用 `search` 缩小范围。
+- `GroupedImages.grid` 是显式的行 -> 列 -> 节点结构；工具输出里空格子写作 `empty`。
+- 筛选命中的组会保留组内全部画板；组内未直接命中搜索的画板也会返回。
+- `Links` 只要 `from/to` 至少一端在筛选后的 images 里就保留。
+- 附近每项包含 `distance`；邻组如果本身也已被筛选返回，则不输出 `images`，避免重复展开。
+- 组编号始终来自全量分组；筛选后不会重编号。
+- 附近距离使用组包围盒 Manhattan 距离；包围盒重叠时对应分量为负数。
+- 附近阈值是当前组内最大画板对角线长度的 2 倍。
+- 画板评论 `x/y` 是相对挂载画板的坐标。
+- 游离评论（总看板评论）不输出。
+- 内容过长时用 `search`、`image_id` 或 `group` 缩小范围。
 
 ## getDesignVdom
 

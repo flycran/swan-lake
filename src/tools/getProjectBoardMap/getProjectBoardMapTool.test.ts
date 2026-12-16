@@ -19,16 +19,16 @@ import { createServer } from '../../server';
 
 vi.mock('../../api', () => ({
   listProjectImages: vi.fn(),
-  listProjectSectors: vi.fn(),
   getProjectMultiInfo: vi.fn(),
   listCommentAnchors: vi.fn(),
+  listProjectSectors: vi.fn(),
 }));
 
 const mockedApi = vi.mocked({
   listProjectImages,
-  listProjectSectors,
   getProjectMultiInfo,
   listCommentAnchors,
+  listProjectSectors,
 });
 
 const project_id = 'a86a31db-bea8-4b51-a83e-17fec430679f';
@@ -40,6 +40,7 @@ function image(
   width = 100,
   height = 100,
   id = name,
+  layout_data = '',
 ): ImageSummary {
   return {
     id,
@@ -48,12 +49,21 @@ function image(
     sub_type: '',
     url: `https://example.com/${id}.png`,
     latest_version: `version-${id}`,
-    layout_data: '',
+    layout_data,
     position_x: x,
     position_y: y,
     width,
     height,
   };
+}
+
+function imagesWithTwoGroups(): ImageSummary[] {
+  return [
+    image('登录页', 0, 0, 100, 100, 'login'),
+    image('首页', 110, 0, 100, 100, 'home'),
+    image('详情', 5000, 0, 5000, 100, 'detail'),
+    image('辅助', 10110, 0, 100, 100, 'aux'),
+  ];
 }
 
 const imagesEnvelope: EnvelopeOfProjectImages = {
@@ -62,11 +72,7 @@ const imagesEnvelope: EnvelopeOfProjectImages = {
   data: {
     id: project_id,
     name: '测试项目',
-    images: [
-      image('登录页', 0, 0, 100, 100, 'image-a'),
-      image('首页', 110, 0, 100, 100, 'image-b'),
-      image('详情页', 0, 120, 100, 100, 'image-c'),
-    ],
+    images: imagesWithTwoGroups(),
   },
 };
 
@@ -74,7 +80,13 @@ const sectorsEnvelope: EnvelopeOfSectors = {
   code: '00000',
   msg: 'success',
   data: {
-    sectors: [{ id: 'sector', name: '核心流程', images: ['image-a', 'image-b', 'image-c'] }],
+    sectors: [
+      {
+        id: 'sector-permission',
+        name: '权限管理',
+        images: ['home'],
+      },
+    ],
   },
 };
 
@@ -82,37 +94,62 @@ const linksEnvelope: EnvelopeOfMultiInfo = {
   code: '00000',
   msg: 'success',
   result: {
-    images: [{ id: 'image-a', latest_version: 'version-a' }],
-    links: [{ id: 'link-1', parent: 'image-a', son: 'image-b', explain: '' }],
+    images: [],
+    links: [
+      { id: 'link-internal', parent: 'login', son: 'home', explain: '' },
+      { id: 'link-cross', parent: 'login', son: 'detail', explain: '' },
+    ],
   },
 };
 
-function commentAnchor(id: string, resourceType: 3 | 7): CommentAnchor {
+function commentAnchor(input: {
+  id: string;
+  commentId: string;
+  imageId: string;
+  content: string;
+}): CommentAnchor {
   return {
-    anchor_id: id,
-    anchor_uuid: id,
+    anchor_id: input.id,
+    anchor_uuid: input.id,
     op_status: 1,
     op_time: 1,
-    op_by: 'user',
-    create_by: 'user',
+    op_by: 'user-id',
+    create_by: 'user-id',
     create_time: 1,
     update_time: 1,
-    ext_data:
-      resourceType === 3
-        ? JSON.stringify({
-            position: { x: 1, y: 2 },
-            image_id: 'image-a',
-            version_id: 'version-image-a',
-            content_text: '间距不对',
-          })
-        : JSON.stringify({
-            position: { x: 300, y: 200 },
-            content_text: '补充流程',
-          }),
+    ext_data: JSON.stringify({
+      position: { x: 12, y: 34 },
+      image_id: input.imageId,
+      version_id: 'version-image',
+      comment_id: input.commentId,
+      user: '张三',
+      content_text: input.content,
+    }),
     group_id: project_id,
     group_type: 7,
-    resource_id: resourceType === 3 ? 'version-image-a' : project_id,
-    resource_type: resourceType,
+    resource_id: 'version-image',
+    resource_type: 3,
+  };
+}
+
+function looseAnchor(): CommentAnchor {
+  return {
+    anchor_id: 'anchor-loose',
+    anchor_uuid: 'anchor-loose',
+    op_status: 1,
+    op_time: 1,
+    op_by: 'user-id',
+    create_by: 'user-id',
+    create_time: 1,
+    update_time: 1,
+    ext_data: JSON.stringify({
+      position: { x: 1, y: 2 },
+      content_text: '游离评论',
+    }),
+    group_id: project_id,
+    group_type: 7,
+    resource_id: project_id,
+    resource_type: 7,
   };
 }
 
@@ -120,16 +157,30 @@ const anchorsEnvelope: EnvelopeOfCommentAnchorMulti = {
   code: 0,
   msg: 'success',
   result: {
-    anchors: [commentAnchor('anchor-image', 3), commentAnchor('anchor-loose', 7)],
-    count: 2,
+    anchors: [
+      commentAnchor({
+        id: 'anchor-login',
+        commentId: 'comment-login',
+        imageId: 'login',
+        content: '间距不对',
+      }),
+      commentAnchor({
+        id: 'anchor-detail',
+        commentId: 'comment-detail',
+        imageId: 'detail',
+        content: '详情评论',
+      }),
+      looseAnchor(),
+    ],
+    count: 3,
   },
 };
 
 function mockSuccess(): void {
   mockedApi.listProjectImages.mockResolvedValue({ data: imagesEnvelope } as never);
-  mockedApi.listProjectSectors.mockResolvedValue({ data: sectorsEnvelope } as never);
   mockedApi.getProjectMultiInfo.mockResolvedValue({ data: linksEnvelope } as never);
   mockedApi.listCommentAnchors.mockResolvedValue({ data: anchorsEnvelope } as never);
+  mockedApi.listProjectSectors.mockResolvedValue({ data: sectorsEnvelope } as never);
 }
 
 async function connectClient(): Promise<Client> {
@@ -160,18 +211,23 @@ function callTool(args: Record<string, unknown>): Promise<any> {
 }
 
 describe('getProjectBoardMapTool', () => {
-  it('默认输出分组接口分组、行顺序、连线与注释', async () => {
+  it('输出分组、行、Links 和画板评论', async () => {
     const text = textOf(await callTool({ project_id }));
 
-    expect(text).toContain('flowchart LR');
-    expect(text).toContain('subgraph G0["核心流程"]');
-    expect(text).toContain('subgraph G0["核心流程"]');
-    expect(text).toContain('"01 · 登录页"');
-    expect(text).toContain('"02 · 首页"');
-    expect(text).toContain('"03 · 详情页"');
-    expect(text).toContain('G0I0 --> G0I1');
-    expect(text).toContain('💬 间距不对');
-    expect(text).toContain('💬 补充流程');
+    expect(text).toContain('# 分组');
+    expect(text).toContain('## G1');
+    expect(text).toContain('## G2');
+    expect(text).toContain('Row 0:');
+    expect(text).toContain('{"name":"登录页","id":"login","x":0,"y":0,"width":100,"height":100}');
+    expect(text).toContain('## Links');
+    expect(text).toContain('- from: login to: home');
+    expect(text).toContain('- from: login to: detail');
+    expect(text).toContain('## Comment:');
+    expect(text).toContain('image: login');
+    expect(text).toContain(
+      '{"id":"comment-login","x":12,"y":34,"name":"张三","content":"间距不对"}',
+    );
+    expect(text).not.toContain('游离评论');
     expect(mockedApi.listProjectImages).toHaveBeenCalledWith({
       query: {
         project_id,
@@ -181,64 +237,82 @@ describe('getProjectBoardMapTool', () => {
         comment: '1',
       },
     });
-    expect(mockedApi.listProjectSectors).toHaveBeenCalledWith({ query: { project_id } });
-    expect(mockedApi.getProjectMultiInfo).toHaveBeenCalledWith({
-      query: { project_id, img_limit: '500', detach: '1', links: '1' },
-    });
-    expect(mockedApi.listCommentAnchors).toHaveBeenCalledWith({
-      body: {
-        resources: [
-          {
-            resource_id: project_id,
-            resource_type: 7,
-            group_id: project_id,
-            group_type: 7,
-          },
-        ],
-        per_page: 500,
-        op_status: 1,
-        page_num: 1,
-      },
+  });
+
+  it('可以关闭连线和评论', async () => {
+    const text = textOf(
+      await callTool({ project_id, include_links: false, include_annotations: false }),
+    );
+
+    expect(text).toContain('## G1');
+    expect(text).not.toContain('## Links');
+    expect(text).not.toContain('## Comment:');
+    expect(mockedApi.getProjectMultiInfo).not.toHaveBeenCalled();
+    expect(mockedApi.listCommentAnchors).not.toHaveBeenCalled();
+  });
+
+  it('搜索命中的一个 image 时保留整个组，并在附近列出未命中组', async () => {
+    const text = textOf(await callTool({ project_id, search: '详情' }));
+
+    expect(text).toContain('## G2');
+    expect(text).not.toContain('## G1');
+    expect(text).toContain('{"name":"辅助","id":"aux","x":10110,"y":0,"width":100,"height":100}');
+    expect(text).toContain('### 附近');
+    expect(text).toContain('"name":"G1"');
+    expect(text).toContain('"distance":');
+    expect(text).toContain('"images":["登录页","首页"]');
+    expect(text).toContain('- from: login to: detail');
+    expect(text).not.toContain('- from: login to: home');
+  });
+
+  it('sector 名称命中时保留 sector 内全部 images 所在的组', async () => {
+    const text = textOf(await callTool({ project_id, search: '权限' }));
+
+    expect(text).toContain('## G1');
+    expect(text).not.toContain('## G2');
+    expect(text).toContain('{"name":"首页","id":"home","x":110,"y":0,"width":100,"height":100}');
+    expect(mockedApi.listProjectSectors).toHaveBeenCalledWith({
+      query: { project_id },
     });
   });
 
-  it('sectors 未覆盖的 images 会输出为未分组', async () => {
-    mockedApi.listProjectSectors.mockResolvedValue({
+  it('image_id 和组编号精确筛选', async () => {
+    const byImage = textOf(await callTool({ project_id, image_id: 'detail' }));
+    expect(byImage).toContain('## G2');
+    expect(byImage).not.toContain('## G1');
+
+    const byGroup = textOf(await callTool({ project_id, group: 'G1' }));
+    expect(byGroup).toContain('## G1');
+    expect(byGroup).not.toContain('## G2');
+  });
+
+  it('显式网格里的空格子输出 empty', async () => {
+    mockedApi.listProjectImages.mockResolvedValue({
       data: {
-        code: '00000',
-        msg: 'success',
+        ...imagesEnvelope,
         data: {
-          sectors: [{ id: 'sector', name: '核心流程', images: ['image-a'] }],
+          ...imagesEnvelope.data,
+          images: [
+            image('左上', 0, 0, 100, 100, 'top-left'),
+            image('右上', 150, 0, 100, 100, 'top-right'),
+            image('左下', 0, 150, 100, 100, 'bottom-left'),
+          ],
         },
       },
     } as never);
 
     const text = textOf(await callTool({ project_id }));
-    expect(text).toContain('subgraph G1["未分组"]');
-    expect(text).toContain('"01 · 首页"');
-    expect(text).toContain('"02 · 详情页"');
+    expect(text).toContain('2. empty');
   });
 
-  it('visual 分支不读取分组接口，并可关闭附加信息', async () => {
-    const text = textOf(
-      await callTool({
-        project_id,
-        grouping: 'visual',
-        gap: 5,
-        include_links: false,
-        include_annotations: false,
-      }),
-    );
-
-    expect(text).toContain('subgraph G2["详情页"]');
-    expect(mockedApi.listProjectSectors).not.toHaveBeenCalled();
-    expect(mockedApi.getProjectMultiInfo).not.toHaveBeenCalled();
-    expect(mockedApi.listCommentAnchors).not.toHaveBeenCalled();
+  it('组编号不存在时返回错误', async () => {
+    const result = await callTool({ project_id, group: 'G999' });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('组不存在：G999');
   });
 
   it('附加接口失败时直接抛出异常', async () => {
     mockedApi.listCommentAnchors.mockRejectedValue(new Error('comment failed'));
-
     const result = await callTool({ project_id });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('comment failed');
@@ -252,13 +326,5 @@ describe('getProjectBoardMapTool', () => {
     const result = await callTool({ project_id });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toBe('# 工具执行异常\n\n画板不存在');
-  });
-
-  it('请求错误时返回错误文本', async () => {
-    mockedApi.listProjectImages.mockResolvedValue({ error: new Error('boom') } as never);
-
-    const result = await callTool({ project_id });
-    expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('boom');
   });
 });
