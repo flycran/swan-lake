@@ -128,22 +128,24 @@ describe('CSS 变量模式', () => {
       '--effect-blur': 'blur(6px)',
     });
 
-    const root = buildVirtualDOM(blurTree, { cssVars: true });
-    expect(root.ownerDocument.body.innerHTML).toContain('--effect-blur: blur(6px);');
+    const document = buildVirtualDOM(blurTree, { cssVars: true });
+    const root = document.artboardElement;
+    expect(document.body.innerHTML).toContain('--effect-blur: blur(6px);');
     expect(root.getAttribute('style')).toContain('backdrop-filter: var(--effect-blur);');
   });
 
   it('样式值改写为 var(--token)，变量声明只出现在开头的 style 标签', () => {
-    const root = buildVirtualDOM(tree, { cssVars: true });
-    const html = root.ownerDocument.body.innerHTML;
+    const document = buildVirtualDOM(tree, { cssVars: true });
+    const root = document.artboardElement;
+    const html = document.body.innerHTML;
 
     expect(html.startsWith('<style>\n:root {')).toBe(true);
     expect(html).toContain('  --size-w: 100px;');
     expect(html).toContain('</style><view');
 
     // style 是文档里的真实节点，和画板根元素并列
-    expect(root.ownerDocument.querySelectorAll('style')).toHaveLength(1);
-    expect(root.ownerDocument.querySelector('style')?.textContent).toContain('--size-w: 100px;');
+    expect(document.querySelectorAll('style')).toHaveLength(1);
+    expect(document.querySelector('style')?.textContent).toContain('--size-w: 100px;');
 
     const child = root.querySelector('[lid="child"]') as LanhuElement;
     if (!child) throw new Error('child 未映射到虚拟元素');
@@ -191,8 +193,8 @@ describe('CSS 变量模式', () => {
       },
     };
     const variables = collectTokenVariables(textTree, tokenFormatters());
-    const root = buildVirtualDOM(textTree, { cssVars: true });
-    const html = root.ownerDocument.body.innerHTML;
+    const document = buildVirtualDOM(textTree, { cssVars: true });
+    const html = document.body.innerHTML;
 
     expect(variables).toMatchObject({
       '--text-color': '#182337',
@@ -208,8 +210,8 @@ describe('CSS 变量模式', () => {
   });
 
   it('构建时把 token 样式挂到文档 body 首位，并暴露为 document.styleElement', () => {
-    const root = buildVirtualDOM(tree, { cssVars: true });
-    const doc = root.ownerDocument as LanhuDocument;
+    const doc = buildVirtualDOM(tree, { cssVars: true });
+    const root = doc.artboardElement;
     expect(doc.body.firstElementChild?.tagName).toBe('STYLE');
     expect(doc.body.lastElementChild).toBe(root);
     expect(doc.styleElement).toBe(doc.querySelector('style'));
@@ -217,10 +219,10 @@ describe('CSS 变量模式', () => {
   });
 
   it('运行时可从 document.styleElement 读取 token 样式', async () => {
-    const root = buildVirtualDOM(tree, { cssVars: true });
+    const document = buildVirtualDOM(tree, { cssVars: true });
     const wrapped = toolWrap(async () => {
       await runScript(
-        root,
+        document,
         `
         const style = document.styleElement;
         const token = style?.sheet?.cssRules[0].style.getPropertyValue('--size-w');
@@ -241,11 +243,11 @@ describe('CSS 变量模式', () => {
   });
 
   it('默认模式保持原有内联 token 声明', () => {
-    const root = buildVirtualDOM(tree);
-    const html = root.ownerDocument.body.innerHTML;
+    const document = buildVirtualDOM(tree);
+    const html = document.body.innerHTML;
     expect(html).toContain('--size-w: 100px;');
     expect(html).not.toContain('var(--size-w)');
     expect(html).not.toContain('<style>');
-    expect((root.ownerDocument as LanhuDocument).styleElement).toBeUndefined();
+    expect(document.styleElement).toBeUndefined();
   });
 });

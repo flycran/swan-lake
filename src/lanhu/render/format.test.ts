@@ -89,8 +89,8 @@ function elements(root: ParentNode): Element[] {
 
 describe('formatHtml', () => {
   it('块级元素按 2 空格缩进换行', () => {
-    const root = buildVirtualDOM(tree);
-    const formatted = formatHtml(root.ownerDocument.body);
+    const document = buildVirtualDOM(tree);
+    const formatted = formatHtml(document.body);
 
     expect(formatted).toContain('<view');
     expect(formatted).toContain('\n  <view');
@@ -100,14 +100,14 @@ describe('formatHtml', () => {
   });
 
   it('text 元素整体内联，富文本段之间不插入空白', () => {
-    const root = buildVirtualDOM(tree);
-    const formatted = formatHtml(root.ownerDocument.body);
+    const document = buildVirtualDOM(tree);
+    const formatted = formatHtml(document.body);
 
     // 两个文本段紧挨着输出在同一行，格式化不改变 textContent
     expect(formatted).toMatch(/<text[^>]*>红<\/text><text[^>]*>蓝<\/text><\/view>/);
     expect(formatted).not.toContain('红\n');
 
-    const original = root.querySelector('[lid="rich"]');
+    const original = document.artboardElement.querySelector('[lid="rich"]');
     const reparsed = parseHTML(`<!DOCTYPE html><html><body>${formatted}</body></html>`).document;
     expect(reparsed.querySelector('[lid="rich"]')?.textContent).toBe(original?.textContent);
   });

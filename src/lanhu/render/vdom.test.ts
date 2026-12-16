@@ -16,22 +16,21 @@ function hitLayerId(element: LanhuElementView | null): string | undefined {
 }
 
 function elementFromPoint(
-  root: LanhuElementView,
+  document: LanhuDocument,
   x: number,
   y: number,
   level?: number,
 ): LanhuElementView | null {
-  const document = root.ownerDocument as LanhuDocument;
   return document.elementFromPoint(x, y, level);
 }
 
-function elementsFromPoint(root: LanhuElementView, x: number, y: number): LanhuElementView[] {
-  const document = root.ownerDocument as LanhuDocument;
+function elementsFromPoint(document: LanhuDocument, x: number, y: number): LanhuElementView[] {
   return document.elementsFromPoint(x, y);
 }
 
 describe('虚拟 DOM 层', () => {
-  const root = buildVirtualDOM(sourceTree);
+  const document = buildVirtualDOM(sourceTree);
+  const root = document.artboardElement;
 
   it('画板根映射为 view 且携带 lid', () => {
     expect(root.tagName).toBe('VIEW');
@@ -63,7 +62,9 @@ describe('虚拟 DOM 层', () => {
   });
 
   it('标准入口：属性名大小写不敏感，样式保持构建时快照只读', () => {
-    const children = Array.from(buildVirtualDOM(sourceTree).children) as LanhuElementView[];
+    const children = Array.from(
+      buildVirtualDOM(sourceTree).artboardElement.children,
+    ) as LanhuElementView[];
     const preset = children[0]!;
     expect(preset.hasAttribute('style')).toBe(true);
     const sibling = children[1]!;
@@ -126,7 +127,8 @@ describe('虚拟 DOM 层', () => {
       },
     };
 
-    const el = buildVirtualDOM(rich);
+    const document = buildVirtualDOM(rich);
+    const el = document.artboardElement;
     expect(el.tagName).toBe('VIEW');
     expect(el.getAttribute('lid')).toBe('rich');
     expect(el.textContent).toBe('红蓝');
@@ -154,7 +156,7 @@ describe('虚拟 DOM 层', () => {
       expect(segment.style.transform).toBe('');
     }
 
-    const html = el.ownerDocument.body.innerHTML;
+    const html = document.body.innerHTML;
     expect(html).toContain('>红</text>');
     expect(html).toContain('>蓝</text>');
   });
@@ -197,7 +199,7 @@ describe('虚拟 DOM 层', () => {
       },
     };
 
-    const el = buildVirtualDOM(rich);
+    const el = buildVirtualDOM(rich).artboardElement;
     const segments = Array.from(el.children) as LanhuElementView[];
     expect(segments[0]?.style.letterSpacing).toBe('20px');
     expect(segments[1]?.style.letterSpacing).toBe('0px');
@@ -255,7 +257,7 @@ describe('虚拟 DOM 层', () => {
       },
     };
 
-    const el = buildVirtualDOM(rich);
+    const el = buildVirtualDOM(rich).artboardElement;
     expect(el.textContent).toBe('红蓝');
     const segments = Array.from(el.children) as LanhuElementView[];
     expect(segments.map((segment) => segment.textContent)).toEqual(['红', '蓝']);
@@ -301,7 +303,7 @@ describe('虚拟 DOM 层', () => {
       },
     };
 
-    const el = buildVirtualDOM(rich);
+    const el = buildVirtualDOM(rich).artboardElement;
     expect(el.textContent).toBe('红蓝');
     const segments = Array.from(el.children) as LanhuElementView[];
     expect(segments.map((segment) => segment.textContent)).toEqual(['红', '蓝']);
@@ -344,7 +346,7 @@ describe('虚拟 DOM 层', () => {
       },
     };
 
-    const el = buildVirtualDOM(rich);
+    const el = buildVirtualDOM(rich).artboardElement;
     expect(el.children.length).toBe(1);
     expect(el.children[0]?.tagName).toBe('TEXT');
     expect(el.textContent).toBe('红蓝');
@@ -449,7 +451,9 @@ describe('虚拟 DOM 层', () => {
         transform: 0,
       },
     };
-    const segment = Array.from(buildVirtualDOM(rich).children)[0] as LanhuElementView;
+    const segment = Array.from(
+      buildVirtualDOM(rich).artboardElement.children,
+    )[0] as LanhuElementView;
     expect(segment.info).toBeUndefined();
     expect(segment.layout).toBeUndefined();
   });
@@ -523,27 +527,27 @@ describe('虚拟 DOM 层', () => {
         },
       ],
     };
-    const root = buildVirtualDOM(tree);
+    const document = buildVirtualDOM(tree);
 
-    expect(hitLayerId(elementFromPoint(root, 10, 10))).toBe('behind');
-    expect(hitLayerId(elementFromPoint(root, 10, 10, 2))).toBe('hit-root');
-    expect(elementFromPoint(root, 10, 10, 3)).toBeNull();
+    expect(hitLayerId(elementFromPoint(document, 10, 10))).toBe('behind');
+    expect(hitLayerId(elementFromPoint(document, 10, 10, 2))).toBe('hit-root');
+    expect(elementFromPoint(document, 10, 10, 3)).toBeNull();
 
-    expect(hitLayerId(elementFromPoint(root, 32, 32))).toBe('target');
-    expect(hitLayerId(elementFromPoint(root, 32, 32, 2))).toBe('group');
-    expect(hitLayerId(elementFromPoint(root, 32, 32, 3))).toBe('behind');
+    expect(hitLayerId(elementFromPoint(document, 32, 32))).toBe('target');
+    expect(hitLayerId(elementFromPoint(document, 32, 32, 2))).toBe('group');
+    expect(hitLayerId(elementFromPoint(document, 32, 32, 3))).toBe('behind');
 
-    expect(hitLayerId(elementFromPoint(root, 26, 26))).toBe('overlay');
-    expect(hitLayerId(elementFromPoint(root, 26, 26, 2))).toBe('target');
+    expect(hitLayerId(elementFromPoint(document, 26, 26))).toBe('overlay');
+    expect(hitLayerId(elementFromPoint(document, 26, 26, 2))).toBe('target');
 
     // 命中越界子元素时，父级矩形不包含该点，因此不能因祖先关系被返回
-    expect(hitLayerId(elementFromPoint(root, 50, 50))).toBe('overflow');
-    expect(hitLayerId(elementFromPoint(root, 50, 50, 2))).toBe('behind');
-    expect(hitLayerId(elementFromPoint(root, 50, 50, 3))).toBe('hit-root');
+    expect(hitLayerId(elementFromPoint(document, 50, 50))).toBe('overflow');
+    expect(hitLayerId(elementFromPoint(document, 50, 50, 2))).toBe('behind');
+    expect(hitLayerId(elementFromPoint(document, 50, 50, 3))).toBe('hit-root');
 
-    expect(elementFromPoint(root, Number.NaN, 0)).toBeNull();
-    expect(elementFromPoint(root, 0, 0, 0)).toBeNull();
-    expect(elementFromPoint(root, 200, 200)).toBeNull();
+    expect(elementFromPoint(document, Number.NaN, 0)).toBeNull();
+    expect(elementFromPoint(document, 0, 0, 0)).toBeNull();
+    expect(elementFromPoint(document, 200, 200)).toBeNull();
   });
 
   it('elementFromPoint 不命中文本内容，返回外层文本图层', () => {
@@ -579,12 +583,12 @@ describe('虚拟 DOM 层', () => {
         },
       ],
     };
-    const root = buildVirtualDOM(tree);
+    const document = buildVirtualDOM(tree);
 
-    expect(elementFromPoint(root, 30, 30)).toBeInstanceOf(LanhuElementView);
-    expect(hitLayerId(elementFromPoint(root, 30, 30))).toBe('text-layer');
-    expect(hitLayerId(elementFromPoint(root, 30, 30, 2))).toBe('text-hit-root');
-    expect(elementFromPoint(root, 30, 30, 3)).toBeNull();
+    expect(elementFromPoint(document, 30, 30)).toBeInstanceOf(LanhuElementView);
+    expect(hitLayerId(elementFromPoint(document, 30, 30))).toBe('text-layer');
+    expect(hitLayerId(elementFromPoint(document, 30, 30, 2))).toBe('text-hit-root');
+    expect(elementFromPoint(document, 30, 30, 3)).toBeNull();
   });
 
   it('elementsFromPoint 一次返回完整命中栈，从最上层到最下层', () => {
@@ -634,17 +638,17 @@ describe('虚拟 DOM 层', () => {
         },
       ],
     };
-    const root = buildVirtualDOM(tree);
+    const document = buildVirtualDOM(tree);
 
-    expect(elementsFromPoint(root, 32, 32).map((el) => el.info.id)).toEqual([
+    expect(elementsFromPoint(document, 32, 32).map((el) => el.info.id)).toEqual([
       'target',
       'group',
       'behind',
       'hit-root',
     ]);
     // 坐标非法或画板外没有命中时返回空数组，而不是 null
-    expect(elementsFromPoint(root, Number.NaN, 0)).toEqual([]);
-    expect(elementsFromPoint(root, 200, 200)).toEqual([]);
+    expect(elementsFromPoint(document, Number.NaN, 0)).toEqual([]);
+    expect(elementsFromPoint(document, 200, 200)).toEqual([]);
   });
 
   it('view 的 lid/name/type/slice/rect getter 与 toJSON 输出统一结构', () => {
@@ -691,7 +695,7 @@ describe('虚拟 DOM 层', () => {
         },
       ],
     };
-    const root = buildVirtualDOM(tree);
+    const root = buildVirtualDOM(tree).artboardElement;
     const gear = root.querySelector('[lid="gear"]') as LanhuElementView;
 
     expect(gear.lid).toBe('gear');
@@ -736,11 +740,11 @@ describe('虚拟 DOM 层', () => {
       children: [],
     };
 
-    const namedRoot = buildVirtualDOM(named);
+    const namedRoot = buildVirtualDOM(named).artboardElement;
     expect(namedRoot.getAttribute('name')).toBe('A "quoted" name');
     expect(namedRoot.outerHTML).toContain('name="A &quot;quoted&quot; name"');
 
-    const unnamedRoot = buildVirtualDOM(unnamed);
+    const unnamedRoot = buildVirtualDOM(unnamed).artboardElement;
     expect(unnamedRoot.hasAttribute('name')).toBe(false);
   });
 
@@ -800,8 +804,8 @@ describe('虚拟 DOM 层', () => {
         },
       ],
     };
-    const root = buildVirtualDOM(tree);
-    const document = root.ownerDocument as LanhuDocument;
+    const document = buildVirtualDOM(tree);
+    const root = document.artboardElement;
 
     expect(document.findByText('设置').map((el) => el.info.id)).toEqual(['title', 'exact']);
     expect(document.findByText('设置', { exact: true }).map((el) => el.info.id)).toEqual(['exact']);
@@ -818,14 +822,16 @@ describe('虚拟 DOM 层', () => {
   });
 
   it('构建结果直接输出完整 HTML（含构建时的内联样式）', () => {
-    const html = buildVirtualDOM(sourceTree).ownerDocument.body.innerHTML;
+    const html = buildVirtualDOM(sourceTree).body.innerHTML;
     expect(html).toMatch(/^<view[^>]*style="width: \d+px/);
     expect(html).toContain(`lid="${sourceTree.id}"`);
     expect(html).toContain('style=');
     // 同一输入两次构建输出一致，且所有层元素都带 style
-    expect(html).toBe(buildVirtualDOM(sourceTree).ownerDocument.body.innerHTML);
+    expect(html).toBe(buildVirtualDOM(sourceTree).body.innerHTML);
     const elements = [
-      ...(Array.from(buildVirtualDOM(sourceTree).querySelectorAll('view')) as LanhuElementView[]),
+      ...(Array.from(
+        buildVirtualDOM(sourceTree).artboardElement.querySelectorAll('view'),
+      ) as LanhuElementView[]),
     ];
     expect(elements.length).toBeGreaterThan(0);
     for (const el of elements) expect(el.hasAttribute('style')).toBe(true);

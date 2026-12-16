@@ -213,19 +213,21 @@ image: uuid-a
 
 ## getDesignVdom
 
-获取画板底图和虚拟 DOM（HTML）。
+获取画板底图、虚拟 DOM（HTML）和画板评论。
 
-| 参数                | 类型          | 默认   | 说明                                         |
-| ------------------- | ------------- | ------ | -------------------------------------------- |
-| `project_id`        | string (UUID) | 必填   | 项目 ID                                      |
-| `image_id` / `name` | —             | 二选一 | 画板定位                                     |
-| `include_image`     | boolean       | `true` | 是否同时返回底图；关闭后只返回 vdom          |
-| `css_vars`          | boolean       | `true` | 把设计 token 输出为 CSS 变量并挂载 `<style>` |
+| 参数                | 类型                  | 默认     | 说明                                          |
+| ------------------- | --------------------- | -------- | --------------------------------------------- |
+| `project_id`        | string (UUID)         | 必填     | 项目 ID                                       |
+| `image_id` / `name` | —                     | 二选一   | 画板定位                                      |
+| `include_image`     | boolean               | `true`   | 是否同时返回底图；关闭后只返回 vdom           |
+| `comments`          | `false` / string enum | `unread` | 评论筛选：`false` / `unread` / `read` / `all` |
+| `css_vars`          | boolean               | `true`   | 把设计 token 输出为 CSS 变量并挂载 `<style>`  |
 
 返回内容：
 
 1. `image` 内容块（`include_image=true` 且有原图时）。
 2. 文本内容块，内含 `html` 代码块。
+3. 文本内容块，内含 `json` 代码块，承载画板评论。
 
 HTML 中的元素带 `lid` 属性（图层 ID）和 `name` 属性（图层名，没有名称时不写），切图元素额外带 `slice` 属性，值为 `png`、`svg` 或 `png svg`。这些属性是后续查询和导出工具的入口。
 
@@ -236,6 +238,12 @@ HTML 中的元素带 `lid` 属性（图层 ID）和 `name` 属性（图层名，
 - token 绑定值写成 `var(--token)`。
 - token 声明以 `<style>:root{...}</style>` 挂在文档上，与画板根元素并列。
 - 在 `runDesignRuntime` 中可通过 `document.styleElement` 访问该样式表。
+
+### 评论
+
+`comments` 默认返回未读评论；传 `false` 不返回评论块；`read` 只返回已读评论；`all` 返回全部评论，并在每条评论上额外返回 `read`。
+
+每条评论包含评论人 `name`、`content`、创建时间 `date`、画板坐标 `x`/`y`、该坐标命中的最近节点 `lid` 和 `replies`。接口返回的 `position_x`/`position_y` 是画板相对百分比，工具会乘以画板尺寸后保留整数部分。有回复时 `replies` 使用同一结构。
 
 ## runDesignRuntime
 

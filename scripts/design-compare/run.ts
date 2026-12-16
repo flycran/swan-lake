@@ -324,7 +324,7 @@ async function main(): Promise<void> {
   const { projectId, imageId, headed } = parseTarget();
 
   const loaded = await loadDesignTree(projectId, imageId);
-  const root = buildVirtualDOM(loaded.tree);
+  const root = buildVirtualDOM(loaded.tree).artboardElement;
   const els = [root, ...(Array.from(root.querySelectorAll('view')) as LanhuElement[])].filter(
     (el) => el.info !== null,
   );

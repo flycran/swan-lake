@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DesignComment } from '../../api';
 import { downloadDesignImage } from '../../lanhu/asset/download';
 import { loadDesignTree } from '../../lanhu/design/load';
 import type { SketchColor, SketchTextStyle } from '../../lanhu/design/model';
@@ -54,6 +55,28 @@ const textNode = (styles: SketchTextStyle[]): SketchLayerNode => ({
     transform: 0,
   },
 });
+
+const designComment = (props: Partial<DesignComment> & { id: string }): DesignComment => ({
+  content: '间距不对',
+  create_time: 1797441741,
+  position_x: 0.6188852015316502,
+  position_y: 0.6526312399980496,
+  read: false,
+  replies: [],
+  user: { id: 'user', name: '张三', nickname: '张三' },
+  version: { version_id: 'version', version_info: '版本1' },
+  ...props,
+});
+
+function jsonBlock(result: { content?: Array<{ type: string; text?: string }> }): string {
+  const block = result.content?.find(
+    (item: { type: string; text?: string }) =>
+      item.type === 'text' && item.text?.startsWith('```json'),
+  );
+  const text = block?.text;
+  if (!text) throw new TypeError('工具结果缺少 JSON 评论块');
+  return text.slice('```json\n'.length, -'\n```'.length);
+}
 
 async function connectClient(): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -160,5 +183,86 @@ describe('getDesignVdomTool', () => {
 
     expect(mockedDownload).toHaveBeenCalledWith(boardUrl, { designWidth: 200 }, 1);
     expect(result.content.some((block: { type: string }) => block.type === 'image')).toBe(true);
+  });
+
+  it('默认返回未读评论，坐标换算为画板整数坐标并命中最近节点', async () => {
+    const tree: SketchLayerNode = {
+      id: 'root',
+      parentID: null,
+      type: 'frame',
+      width: 200,
+      height: 100,
+      level: 0,
+      children: [
+        {
+          id: 'comment-target',
+          parentID: 'root',
+          type: 'shape',
+          left: 120,
+          top: 60,
+          width: 50,
+          height: 20,
+          level: 1,
+          children: [],
+        },
+      ],
+    };
+    mockedLoad.mockResolvedValue({
+      info: {},
+      version: {
+        comments: [
+          designComment({ id: 'unread' }),
+          designComment({ id: 'read', content: '已读', read: true }),
+        ],
+      },
+      tree,
+    } as never);
+
+    const result = await callGetDesignVdom(client);
+    const comments = JSON.parse(jsonBlock(result));
+
+    expect(comments).toHaveLength(1);
+    expect(comments[0]).toEqual({
+      id: 'unread',
+      name: '张三',
+      content: '间距不对',
+      x: 123,
+      y: 65,
+      date: '2026-12-16T17:22:21.000Z',
+      lid: 'comment-target',
+    });
+  });
+
+  it('read 和 all 按已读状态筛选评论，all 额外输出 read', async () => {
+    const comments = [
+      designComment({ id: 'unread' }),
+      designComment({ id: 'read', content: '已读', read: true }),
+    ];
+    mockedLoad.mockResolvedValue({ info: {}, version: { comments }, tree: textNode([]) } as never);
+
+    const readResult = await callGetDesignVdom(client, { comments: 'read' });
+    expect(JSON.parse(jsonBlock(readResult))).toEqual([
+      expect.objectContaining({ id: 'read', content: '已读' }),
+    ]);
+
+    const allResult = await callGetDesignVdom(client, { comments: 'all' });
+    expect(JSON.parse(jsonBlock(allResult))).toEqual([
+      expect.objectContaining({ id: 'unread', read: false }),
+      expect.objectContaining({ id: 'read', read: true }),
+    ]);
+  });
+
+  it('comments=false 不输出评论块', async () => {
+    mockedLoad.mockResolvedValue({
+      info: {},
+      version: { comments: [designComment({ id: 'unread' })] },
+      tree: textNode([]),
+    } as never);
+
+    const result = await callGetDesignVdom(client, { comments: false });
+    const blocks = result.content.filter((block: { type: string }) => block.type === 'text');
+
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].text).not.toContain('```json');
   });
 });

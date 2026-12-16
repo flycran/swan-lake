@@ -226,7 +226,7 @@ function findTextMatches(
 export type LanhuElement = LanhuElementView;
 
 /** 画板文档：除标准 Document 外，挂载画板与 token 样式表入口 */
-export type LanhuDocument = Omit<Document, 'elementsFromPoint'> & {
+export type LanhuDocument = Omit<Document, 'elementFromPoint' | 'elementsFromPoint'> & {
   /** 画板根元素；构建画板文档时挂载 */
   artboardElement: LanhuElementView;
   /** token 样式表节点；cssVars 且存在 token 时挂载在 document 上 */
@@ -407,11 +407,8 @@ function attachTokenStyle(doc: Document, variables: Record<string, string>): voi
   });
 }
 
-/** 层树 → 虚拟 DOM 树，返回画板根元素（其 ownerDocument 即本画板文档） */
-export function buildVirtualDOM(
-  root: SketchLayerNode,
-  options: BuildOptions = {},
-): LanhuElementView {
+/** 层树 → 画板虚拟文档；根元素与画板级查询 API 都挂载在 document 上 */
+export function buildVirtualDOM(root: SketchLayerNode, options: BuildOptions = {}): LanhuDocument {
   const cssVars = options.cssVars === true;
   const engine = createEngine(cssVars);
   const el = buildElement(engine, root, null);
@@ -425,5 +422,5 @@ export function buildVirtualDOM(
   if (cssVars) attachTokenStyle(engine.document, collectTokenVariables(root, tokenFormatters()));
   // @ts-expect-error 第三方类型缺陷
   lanhuDocument.body.appendChild(el);
-  return el;
+  return lanhuDocument;
 }
