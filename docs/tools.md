@@ -145,7 +145,7 @@ Swan Lake 通过 stdio 暴露以下 MCP 工具。所有工具访问蓝湖 API �
 
 ## getProjectBoardMap
 
-> 实验性功能：分组完全由画板坐标推导，不依赖 `project_sectors` 分组接口。
+分组完全由画板坐标推导，不依赖 `project_sectors` 分组接口。
 
 生成项目总看板的 Markdown 分组报告。
 

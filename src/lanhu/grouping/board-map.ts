@@ -94,9 +94,11 @@ const DIRECTIONS: readonly Direction[] = [
 ];
 
 export function buildBoardMap(
-  images: readonly ImageSummary[],
+  rawImages: readonly ImageSummary[],
   options: BoardMapOptions = {},
 ): BoardMapResult {
+  // 总看板依赖几何计算；非法坐标会让网格、距离和 Markdown 输出全部失效。
+  const images = validateImages(rawImages);
   const allGroups = groupItemsByGrid(images, { eps: 5 });
   const labels = allGroups.map((_, index) => `G${index + 1}`);
   const selected = selectGroups(allGroups, labels, options);
@@ -126,6 +128,34 @@ export function buildBoardMap(
     links,
     comments,
   };
+}
+
+function validateImages(images: readonly ImageSummary[]): ImageSummary[] {
+  const seenIds = new Set<string>();
+  return images.map((item, index) => {
+    const id = item.id?.trim() || `#${index + 1}`;
+    for (const [field, value] of [
+      ['position_x', item.position_x],
+      ['position_y', item.position_y],
+      ['width', item.width],
+      ['height', item.height],
+    ] as const) {
+      if (!Number.isFinite(value)) {
+        throw new RangeError(`${id}.${field} 必须是有限数字`);
+      }
+    }
+    if (item.width <= 0 || item.height <= 0) {
+      throw new RangeError(`${id}.width 和 ${id}.height 必须大于 0`);
+    }
+    if (!item.id?.trim()) {
+      throw new RangeError(`第 ${index + 1} 个 image 缺少 id`);
+    }
+    if (seenIds.has(item.id)) {
+      throw new RangeError(`image id 重复：${item.id}`);
+    }
+    seenIds.add(item.id);
+    return item;
+  });
 }
 
 interface SelectedGroup {
@@ -167,7 +197,7 @@ function selectGroups(
     const keyword = search.toLowerCase();
     const sectorImageIds = new Set(
       (filter.sectors ?? [])
-        .filter((sector) => sector.name.toLowerCase().includes(keyword))
+        .filter((sector) => decodeText(sector.name).toLowerCase().includes(keyword))
         .flatMap((sector) => sector.images),
     );
     return entries.filter((entry) =>
@@ -182,7 +212,7 @@ function selectGroups(
 
 /** 文本搜索覆盖 image 名称、卡片内容，以及命中的 project_sector 包含的全部 images。 */
 function searchableText(item: ImageSummary): string {
-  const texts = [item.name];
+  const texts = [decodeText(item.name)];
 
   if (item.layout_data.trim()) {
     try {
@@ -196,7 +226,7 @@ function searchableText(item: ImageSummary): string {
             : (['url', 'title', 'desc'] as const);
         for (const key of keys) {
           const value = data[key];
-          if (typeof value === 'string') texts.push(value);
+          if (typeof value === 'string') texts.push(decodeText(value));
         }
       }
     } catch {
@@ -354,7 +384,9 @@ function nearbyGroups(
       direction: direction(currentBounds, bounds),
       distance,
       // 已被筛选返回的邻组不再重复展开 images。
-      images: selectedIndexes.has(index) ? [] : group.items.map((item) => decodeText(item.name)),
+      ...(selectedIndexes.has(index)
+        ? {}
+        : { images: group.items.map((item) => decodeText(item.name)) }),
     });
   }
 
