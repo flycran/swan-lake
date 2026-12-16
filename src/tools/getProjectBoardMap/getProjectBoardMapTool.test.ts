@@ -211,6 +211,33 @@ function callTool(args: Record<string, unknown>): Promise<any> {
 }
 
 describe('getProjectBoardMapTool', () => {
+  it('连线和评论各自单次请求，并移除固定 500 上限', async () => {
+    const text = textOf(await callTool({ project_id }));
+
+    expect(mockedApi.getProjectMultiInfo).toHaveBeenCalledTimes(1);
+    expect(mockedApi.getProjectMultiInfo).toHaveBeenCalledWith({
+      query: { project_id, detach: '1', links: '1' },
+    });
+    expect(mockedApi.listCommentAnchors).toHaveBeenCalledTimes(1);
+    expect(mockedApi.listCommentAnchors).toHaveBeenCalledWith({
+      body: {
+        resources: [
+          {
+            resource_id: project_id,
+            resource_type: 7,
+            group_id: project_id,
+            group_type: 7,
+          },
+        ],
+        per_page: Number.MAX_SAFE_INTEGER,
+        op_status: 1,
+        page_num: 1,
+      },
+    });
+    expect(text).toContain('- from: login to: detail');
+    expect(text).toContain('间距不对');
+  });
+
   it('输出分组、行、Links 和画板评论', async () => {
     const text = textOf(await callTool({ project_id }));
 

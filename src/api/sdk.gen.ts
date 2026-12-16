@@ -83,6 +83,7 @@ export const getDesignImageInfo = <ThrowOnError extends boolean = false>(options
  * `images[].id`、`images[].latest_version`（版本 id 字符串）和
  * `links[].parent`/`links[].son`（画板间的有向连线）。
  * 其余字段存在但 UNVERIFIED——依赖前请先抓包确认。
+ * 契约未提供翻页参数；`img_limit` 固定为 500，超过 500 个画板时无法保证全量。
  *
  */
 export const getProjectMultiInfo = <ThrowOnError extends boolean = false>(options: Options<GetProjectMultiInfoData, ThrowOnError>): RequestResult<GetProjectMultiInfoResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetProjectMultiInfoResponses, unknown, ThrowOnError>({

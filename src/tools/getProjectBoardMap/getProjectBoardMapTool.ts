@@ -14,6 +14,9 @@ import { unwrap } from '../../utils/request-result-helpers';
 import { project_id, search, text_offset } from '../../utils/schema';
 import getProjectBoardMapDescription from './getProjectBoardMap.md' with { type: 'text' };
 
+// 契约没有 all/no-limit 参数；评论用单次无实际上限的 per_page 请求。
+const COMMENT_PER_PAGE = Number.MAX_SAFE_INTEGER;
+
 const inputSchema = z.object({
   project_id,
   search,
@@ -56,7 +59,7 @@ export function getProjectBoardMapTool(server: McpServer) {
           }),
           include_links
             ? getProjectMultiInfo({
-                query: { project_id, img_limit: '500', detach: '1', links: '1' },
+                query: { project_id, detach: '1', links: '1' },
               })
             : Promise.resolve(undefined),
           include_annotations
@@ -70,7 +73,7 @@ export function getProjectBoardMapTool(server: McpServer) {
                       group_type: 7,
                     },
                   ],
-                  per_page: 500,
+                  per_page: COMMENT_PER_PAGE,
                   op_status: 1,
                   page_num: 1,
                 },
@@ -106,5 +109,8 @@ function requireLinks(envelope: EnvelopeOfMultiInfo) {
 }
 
 function requireAnchors(envelope: EnvelopeOfCommentAnchorMulti) {
+  if (!Array.isArray(envelope.result.anchors)) {
+    throw new TypeError('comment_anchor_multi.result.anchors 缺失');
+  }
   return envelope.result.anchors;
 }

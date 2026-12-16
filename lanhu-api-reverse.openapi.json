@@ -400,7 +400,7 @@
       "get": {
         "summary": "批量画板信息；用于 image_id → 最新版本 id 的映射",
         "deprecated": false,
-        "description": "观察到的查询：`project_id`、`img_limit=500`、`detach=1`、可选 `links=1` 和 `team_id`。\npayload 在 `result` 下，字段 `images[]`；传入 `links=1` 时额外返回 `links[]`。\n已消费字段：\n`images[].id`、`images[].latest_version`（版本 id 字符串）和\n`links[].parent`/`links[].son`（画板间的有向连线）。\n其余字段存在但 UNVERIFIED——依赖前请先抓包确认。\n",
+        "description": "观察到的查询：`project_id`、`img_limit=500`、`detach=1`、可选 `links=1` 和 `team_id`。\npayload 在 `result` 下，字段 `images[]`；传入 `links=1` 时额外返回 `links[]`。\n已消费字段：\n`images[].id`、`images[].latest_version`（版本 id 字符串）和\n`links[].parent`/`links[].son`（画板间的有向连线）。\n其余字段存在但 UNVERIFIED——依赖前请先抓包确认。\n契约未提供翻页参数；`img_limit` 固定为 500，超过 500 个画板时无法保证全量。\n",
         "operationId": "getProjectMultiInfo",
         "tags": [
           "project"
