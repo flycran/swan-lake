@@ -1,12 +1,13 @@
 /**
- * Codegen 开发预览服务：
- * - 浏览器只输入 image id，project id 从 CONTRACT_CHECK_PROJECT_ID 读取；
- * - 服务端拉取最新 metadata 并生成结构/CSS；
- * - 图片统一走同源代理，避免直连 OSS；
- * - 画板 HTML 在固定尺寸 iframe 中渲染。
+ * Codegen 开发预览服务。
+ *
+ * - `/` 由 Bun dev server 托管 React 预览页；
+ * - `/api/image` 复用项目内已有图片代理；
+ * - `/artboard` 返回 codegen 生成的固定尺寸 HTML。
  */
 import { getDesignImageInfo, storeSchemaRevise } from '../../../api';
 import { fetchCodeMetadata } from '../../api/fetch';
+import { handleImage } from '../../preview/image-proxy';
 import { generateDesignCode } from '../engine';
 import index from './index.html';
 
@@ -24,7 +25,6 @@ function errorResponse(message: string, status = 400): Response {
   return json({ message }, status);
 }
 
-/** 重写生成 HTML 里的图片 URL，让 iframe 只请求同源代理 */
 function proxyArtboardImages(html: string): string {
   return html.replace(
     /src="(https:\/\/[^"]+)"/g,
@@ -79,20 +79,6 @@ ${html}
 `;
 }
 
-function isProxyableUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === 'https:' &&
-      (url.hostname === 'lanhuapp.com' ||
-        url.hostname.endsWith('.lanhuapp.com') ||
-        url.hostname.endsWith('.lanhu.com'))
-    );
-  } catch {
-    return false;
-  }
-}
-
 const server = Bun.serve({
   port,
   development: true,
@@ -135,29 +121,7 @@ const server = Bun.serve({
         });
       }
     },
-    async '/api/image'(request) {
-      const value = new URL(request.url).searchParams.get('url');
-      if (!value || !isProxyableUrl(value)) return errorResponse('不支持的图片地址');
-
-      try {
-        const upstream = await fetch(value, {
-          headers: {
-            Referer: 'https://lanhuapp.com/web/',
-            'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
-          },
-        });
-        if (!upstream.ok) return errorResponse(`图片加载失败：${upstream.status}`, upstream.status);
-
-        return new Response(upstream.body, {
-          headers: {
-            'Content-Type': upstream.headers.get('Content-Type') ?? 'application/octet-stream',
-            'Cache-Control': 'public, max-age=86400',
-          },
-        });
-      } catch (error) {
-        return errorResponse(error instanceof Error ? error.message : String(error), 502);
-      }
-    },
+    '/api/image': handleImage,
   },
 });
 

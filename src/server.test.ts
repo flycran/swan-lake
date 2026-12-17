@@ -34,4 +34,27 @@ describe('server 服务端', () => {
       'getProductDocumentPage',
     ]);
   });
+
+  it('保持实验标记与工具元数据一致', async () => {
+    const client = await connectClient();
+    const { tools } = await client.listTools();
+    const experimentalTools = new Set([
+      'compareDesignImage',
+      'listProductDocuments',
+      'downloadProductDocuments',
+      'getProductDocumentPages',
+      'getProductDocumentPage',
+    ]);
+
+    for (const tool of tools) {
+      const hasMetadata = tool._meta?.['swan-lake/experimental'] === true;
+      const hasTitle = tool.title?.includes('（实验性）') ?? false;
+      const hasDescription = tool.description?.startsWith('【实验性】') ?? false;
+      expect(hasMetadata, `${tool.name} 的 experimental meta`).toBe(hasTitle);
+      expect(hasMetadata, `${tool.name} 的 description experimental 标记`).toBe(hasDescription);
+      expect(hasMetadata, `${tool.name} 的 experimental 状态`).toBe(
+        experimentalTools.has(tool.name),
+      );
+    }
+  });
 });

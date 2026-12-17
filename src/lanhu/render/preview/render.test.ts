@@ -5,7 +5,9 @@ import { buildLayerTree } from '../../design/tree';
 import { buildVirtualDOM, type LanhuElement } from '../vdom';
 import { renderPreviewContainer } from './render';
 
-const root = buildVirtualDOM(buildLayerTree(convertDesignSource(figmaJson, 'd2c-figma')));
+const root = buildVirtualDOM(
+  buildLayerTree(convertDesignSource(figmaJson, 'd2c-figma')),
+).artboardElement;
 
 describe('预览占位渲染', () => {
   it('画板容器为 relative 包含块并铺底图', () => {

@@ -6,14 +6,14 @@ import { downloadDesignImage } from '../asset/download';
 import { convertDesignSource } from '../design/convert';
 import { buildLayerTree, type SketchLayerNode } from '../design/tree';
 import { runScript } from './runtime';
-import { buildVirtualDOM, type LanhuElement } from './vdom';
+import { buildVirtualDOM, type LanhuDocument, type LanhuElement } from './vdom';
 
 vi.mock('../asset/download', () => ({ downloadDesignImage: vi.fn() }));
 
 const mockedDownload = vi.mocked(downloadDesignImage);
 const boardUrl = 'https://example.test/board.png';
 
-const build = (): LanhuElement =>
+const build = (): LanhuDocument =>
   buildVirtualDOM(buildLayerTree(convertDesignSource(figmaJson, 'd2c-figma')));
 
 interface ToolResultLike {
@@ -22,17 +22,17 @@ interface ToolResultLike {
 
 async function runAndCollect(
   code: string,
-  root: LanhuElement = build(),
+  document: LanhuDocument = build(),
   imageUrl?: string,
   sourceScaleHint: { designWidth?: number } = {},
 ): Promise<{ result: ToolResultLike; root: LanhuElement; error: boolean; text: string }> {
   const wrapped = toolWrap(async () => {
-    await runScript(root, code, imageUrl, sourceScaleHint);
+    await runScript(document, code, imageUrl, sourceScaleHint);
   });
   const result = (await wrapped(undefined, undefined)) as ToolResultLike;
   return {
     result,
-    root,
+    root: document.artboardElement,
     error: result.content.some(
       (block) => block.text?.startsWith('## 提示') && block.text.includes('执行错误'),
     ),
@@ -199,7 +199,7 @@ describe('执行层', () => {
         },
       ],
     };
-    const root = buildVirtualDOM(tree);
+    const document = buildVirtualDOM(tree);
     const png = await sharp({
       create: { width: 100, height: 100, channels: 3, background: '#ffffff' },
     })
@@ -214,7 +214,7 @@ describe('执行层', () => {
 
     const { result } = await runAndCollect(
       `await console.crop(document.querySelector('[lid="child"]'));`,
-      root,
+      document,
       boardUrl,
       { designWidth: 100 },
     );

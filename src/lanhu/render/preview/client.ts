@@ -15,7 +15,7 @@ import { renderPreviewContainer } from './render';
 import { mountViewer } from './viewer';
 
 const tree = buildLayerTree(convertDesignSource(figmaJson, 'd2c-figma'));
-const root = buildVirtualDOM(tree);
+const root = buildVirtualDOM(tree).artboardElement;
 
 /** 层节点索引：选中标注按 lid 取设计稿尺寸 */
 const nodes = new Map<string, SketchLayerNode>();
