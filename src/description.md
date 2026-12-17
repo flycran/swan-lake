@@ -28,7 +28,7 @@ URL 查询参数可能包含：
 
 选定画板后：
 
-1. 用 `getDesignVdom` 获取画板底图、结构和样式。
+1. 用 `getDesignVdom` 获取设计图详细信息，包括底图、样式、评论等。
 2. 需要精确查询、筛选或执行脚本时使用 `runDesignRuntime`。
 3. 需要整张画板图片时使用 `downloadDesignImage`。
 4. 需要真实切图时使用 `downloadDesignSlice`。

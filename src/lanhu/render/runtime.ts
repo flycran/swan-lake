@@ -12,14 +12,15 @@ import { formatConsoleCall } from '../../utils/formatConsole';
 import { cropDesignRect } from '../asset/crop';
 import type { DownloadedAsset, SourceScaleHint } from '../asset/download';
 import { downloadDesignImage } from '../asset/download';
-import { type LanhuDocument, type LanhuElement, LanhuElementView } from './vdom';
+import { type LanhuDocument, LanhuElementView } from './vdom';
 
 export async function runScript(
-  root: LanhuElement,
+  document: LanhuDocument,
   code: string,
   imageUrl?: string,
   sourceScaleHint: SourceScaleHint = {},
 ): Promise<void> {
+  const root = document.artboardElement;
   const rootInfo = root.info;
   let basePromise: Promise<DownloadedAsset> | null = null;
 
@@ -61,7 +62,6 @@ export async function runScript(
       }
     };
 
-  const document = root.ownerDocument as LanhuDocument;
   const sandbox = {
     document,
     root,
