@@ -94,7 +94,7 @@ export type ImageSummary = {
      */
     last_version_num?: number;
     /**
-     * DDS 跳转状态；完整样本中观察到 1 和 4，具体语义未记录。
+     * 设计图转代码（DDS）可用状态；仅当请求携带 dds_status=1 时返回。当前样本中 1 表示已开启/可用，4 表示未开启/不可用。0 和 3 也观察到过，语义未确认。
      */
     dds_jump_status?: number;
     /**
@@ -258,9 +258,58 @@ export type EnvelopeOfProductDocuments = Envelope & {
 export type EnvelopeOfSchemaRevise = Envelope & {
     data?: {
         /**
-         * DDS schema JSON 在受批准 OSS 主机上的签名 URL。
+         * schema 修订作者。
+         */
+        author?: string;
+        /**
+         * 设计图转代码 schema JSON 的 URL，位于受批准 OSS 主机。
          */
         data_resource_url?: string;
+        /**
+         * 修订时间；观察到 "YYYY-MM-DD HH:mm:ss"。
+         */
+        datetime?: string;
+        /**
+         * 修订描述。
+         */
+        desc?: string;
+        /**
+         * 画板 id。
+         */
+        image_id?: string;
+        /**
+         * 画板封面或引用光栅 URL。
+         */
+        image_url?: string;
+        /**
+         * 项目 id。
+         */
+        project_id?: string;
+        /**
+         * D2C schema 修订 id。
+         */
+        schema_version_id?: string;
+        /**
+         * 修订来源；观察到 "user_change"。
+         */
+        source?: string;
+        /**
+         * D2C 支持的框架；观察到 HTML、Vue.js、React、微信小程序和 uni-app。
+         */
+        support_frameworks?: Array<{
+            /**
+             * 框架展示名。
+             */
+            desc: string;
+            /**
+             * 框架标识；观察到 "h5"、"vue2"、"react"、"wxmp"、"uniapp"。
+             */
+            value: string;
+        }>;
+        /**
+         * 画板版本 id。
+         */
+        version_id?: string;
     };
 };
 
@@ -491,6 +540,9 @@ export type ListProjectImagesData = {
     query: {
         project_id: string;
         team_id?: string;
+        /**
+         * 设为 1 时返回 dds_jump_status；省略或设为 0 时不返回该字段。
+         */
         dds_status?: '1';
         position?: '1';
         show_cb_src?: '1';
@@ -540,6 +592,9 @@ export type GetDesignImageInfoData = {
     query: {
         project_id: string;
         image_id: string;
+        /**
+         * 设为 1 时返回 dds_jump_status；省略或设为 0 时不返回该字段。
+         */
         dds_status?: '1';
         team_id?: string;
     };
@@ -618,6 +673,9 @@ export type StoreSchemaReviseData = {
     };
     path?: never;
     query: {
+        /**
+         * 画板版本 id。
+         */
         version_id: string;
     };
     url: '/api/dds/image/store_schema_revise';

@@ -53,7 +53,8 @@
     "compare:design": "bun run scripts/design-compare/run.ts",
     "reverse:prepare": "bun run scripts/reverse/prepare.ts",
     "reverse:diff": "bun run scripts/reverse/diff.ts",
-    "preview": "bun run --watch src/lanhu/render/preview/index.ts"
+    "preview": "bun run --watch src/lanhu/render/preview/index.ts",
+    "codegen:preview": "bun run --watch src/lanhu/codegen/preview/index.ts"
   },
   "dependencies": {
     "playwright-core": "^1.65.1",
@@ -67,12 +68,16 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@modelcontextprotocol/server": "^2.4.0",
     "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "ajv": "^8.20.0",
     "cac": "^7.1.1",
     "linkedom": "^0.18.15",
     "pixelmatch": "^8.0.0",
     "playwright": "^1.65.1",
     "quick-lru": "^8.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "6",
     "uuid": "^14.0.3",
     "vitest": "^5.1.1",

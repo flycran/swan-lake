@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Codegen Preview</title>
+    <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      background: #f3f5f9;
+      font:
+        14px / 1.5 system-ui,
+        sans-serif;
+      color: #182337;
+    }
+
+    header {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 16px;
+      border-bottom: 1px solid rgb(0 0 0 / 8%);
+      background: rgb(255 255 255 / 94%);
+    }
+
+    input {
+      width: min(360px, 38vw);
+      padding: 7px 10px;
+      border: 1px solid #c9d1d9;
+      border-radius: 6px;
+      font: inherit;
+    }
+
+    button {
+      padding: 7px 12px;
+      border: 0;
+      border-radius: 6px;
+      background: #313dffd9;
+      color: #fff;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #fff;
+      color: #182337;
+      border: 1px solid #c9d1d9;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    #status {
+      min-width: 0;
+      margin-left: auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #66707f;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #status.error {
+      color: #b3261e;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      height: calc(100vh - 49px);
+      padding: 12px;
+    }
+
+    .pane {
+      position: relative;
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid rgb(0 0 0 / 8%);
+      border-radius: 8px;
+      background:
+        linear-gradient(45deg, #e8e8e8 25%, transparent 25%, transparent 75%, #e8e8e8 75%),
+        linear-gradient(45deg, #e8e8e8 25%, transparent 25%, transparent 75%, #e8e8e8 75%);
+      background-size: 16px 16px;
+      background-position:
+        0 0,
+        8px 8px;
+      cursor: grab;
+    }
+
+    .pane.dragging {
+      cursor: grabbing;
+    }
+
+    .pane-label {
+      position: absolute;
+      z-index: 3;
+      top: 8px;
+      left: 8px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: rgb(255 255 255 / 92%);
+      color: #52606d;
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    .viewport {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .stage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    #design-image {
+      display: block;
+      user-select: none;
+    }
+
+    iframe {
+      display: block;
+      border: 0;
+      background: #fff;
+    }
+
+    .drag-cover {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+    }
+
+    .empty {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      color: #80868b;
+      text-align: center;
+    }
+
+    .controls {
+      position: absolute;
+      z-index: 3;
+      right: 8px;
+      bottom: 8px;
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      padding: 4px;
+      border-radius: 6px;
+      background: rgb(255 255 255 / 92%);
+      box-shadow: 0 2px 10px rgb(0 0 0 / 10%);
+    }
+
+    .controls button {
+      padding: 4px 8px;
+      background: #fff;
+      color: #182337;
+      border: 1px solid #c9d1d9;
+      font-size: 12px;
+    }
+
+    #zoom {
+      min-width: 46px;
+      text-align: center;
+      color: #52606d;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    </style>
+  </head>
+  <body>
+    <header>
+      <form id="form">
+        <input id="image-id" placeholder="image id" autocomplete="off" spellcheck="false" required>
+      </form>
+      <button id="load">生成</button>
+      <button id="fit" class="secondary" type="button">适配</button>
+      <span id="zoom">100%</span>
+      <span id="status">输入 image id 后加载</span>
+    </header>
+
+    <main>
+      <section class="pane" id="design-pane">
+        <span class="pane-label">设计图</span>
+        <div class="viewport" id="design-viewport">
+          <div class="stage" id="design-stage">
+            <img id="design-image" hidden alt="" draggable="false">
+          </div>
+        </div>
+      </section>
+
+      <section class="pane" id="code-pane">
+        <span class="pane-label">Code 渲染</span>
+        <div class="viewport" id="code-viewport">
+          <div class="stage" id="code-stage">
+            <iframe
+              id="frame"
+              title="codegen preview"
+              scrolling="no"
+              hidden
+              sandbox="allow-same-origin"
+            ></iframe>
+          </div>
+          <div class="drag-cover" id="code-drag-cover"></div>
+        </div>
+      </section>
+    </main>
+
+    <script src="./client.ts"></script>
+  </body>
+</html>

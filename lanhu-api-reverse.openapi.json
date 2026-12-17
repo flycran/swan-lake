@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "lanhu-api-reverse",
-    "description": "Authentication is session-cookie based. There is no official public API,\ntoken issuance, or documented contract. Two cookie domains exist:\n\n- `lanhuapp.com` cookie: consumed by all /api/project/* endpoints.\n- `dds.lanhuapp.com` cookie (\"DDS cookie\"): consumed by /api/dds/*.\n  In lanhu-mcp the DDS cookie defaults to the main cookie when unset.\n  DDS requests additionally send `Authorization: Basic dW5kZWZpbmVkOg==`\n  (literally base64 of \"undefined:\"), reproduced verbatim from traffic.\n\nObserved failure modes:\n- Missing/expired cookie on /api/project/image returned HTTP 418 once\n  (non-standard status, treat any 4xx as \"check credentials\").\n- Envelope codes are strings, success is \"00000\" (some endpoints also\n  accept numeric 0). Known error codes: 10009 = image not exist\n  (stale docId), observed via /api/project/image.\n- Responses are full-list; no pagination parameters were observed on any\n  list endpoint. A 291-design project returned ~206 KB per call.\n\nAll JSON envelopes use {code, msg, data|result}. Which of data/result\ncarries the payload varies per endpoint (documented per endpoint).\n",
+    "description": "Authentication is session-cookie based. There is no official public API,\ntoken issuance, or documented contract. Two cookie domains exist:\n\n- `lanhuapp.com` cookie: consumed by all /api/project/* endpoints.\n- `dds.lanhuapp.com` cookie (\"DDS cookie\"): consumed by /api/dds/*.\n  In lanhu-mcp the DDS cookie defaults to the main cookie when unset.\n  DDS requests work with the main session cookie alone; the observed\n  `Authorization: Basic dW5kZWZpbmVkOg==` header is unnecessary.\n\nObserved failure modes:\n- Missing/expired cookie on /api/project/image returned HTTP 418 once\n  (non-standard status, treat any 4xx as \"check credentials\").\n- Envelope codes are strings, success is \"00000\" (some endpoints also\n  accept numeric 0). Known error codes: 10009 = image not exist\n  (stale docId), observed via /api/project/image.\n- Responses are full-list; no pagination parameters were observed on any\n  list endpoint. A 291-design project returned ~206 KB per call.\n\nAll JSON envelopes use {code, msg, data|result}. Which of data/result\ncarries the payload varies per endpoint (documented per endpoint).\n",
     "version": "1.0.0"
   },
   "tags": [
@@ -27,7 +27,7 @@
       "get": {
         "summary": "项目总看板：全部画板及画布坐标（全量返回，无分页）",
         "deprecated": false,
-        "description": "获取项目总看板：项目的全部画板放在同一个可拖动、缩放的画布上，每项的 `position_x`/`position_y` 是画板在该总看板中的坐标（逻辑像素）。设计师通常把相关画板摆放在相邻区域，因此可用坐标还原页面分组、流程和页面之间的空间关系。\nlanhu-mcp 构造的查询：`project_id`（必填）、`team_id`（可选）、\n`dds_status=1&position=1&show_cb_src=1&comment=1`（固定标志位，\n含义无文档；实测仅以这组值调用且能工作）。\npayload 在 `data` 下（注意不是 `result`）。`data.images` 为画板数组，重建总看板时以 `position_x`/`position_y` 为准；`order` 是列表内排序序号。\n`images` 为空数组的情况从未观察到；空项目的行为 UNVERIFIED。\n",
+        "description": "获取项目总看板：项目的全部画板放在同一个可拖动、缩放的画布上，每项的 `position_x`/`position_y` 是画板在该总看板中的坐标（逻辑像素）。设计师通常把相关画板摆放在相邻区域，因此可用坐标还原页面分组、流程和页面之间的空间关系。\nlanhu-mcp 构造的查询：`project_id`（必填）、`team_id`（可选）、\n`dds_status=1&position=1&show_cb_src=1&comment=1`。`dds_status=1` 用于返回 `dds_jump_status`；其余固定标志位含义无文档，实测仅以这组值调用且能工作。\npayload 在 `data` 下（注意不是 `result`）。`data.images` 为画板数组，重建总看板时以 `position_x`/`position_y` 为准；`order` 是列表内排序序号。\n`images` 为空数组的情况从未观察到；空项目的行为 UNVERIFIED。\n",
         "operationId": "listProjectImages",
         "tags": [
           "project"
@@ -56,7 +56,7 @@
           {
             "name": "dds_status",
             "in": "query",
-            "description": "",
+            "description": "设为 1 时返回 dds_jump_status；省略或设为 0 时不返回该字段。",
             "required": false,
             "example": "",
             "schema": {
@@ -296,7 +296,7 @@
           {
             "name": "dds_status",
             "in": "query",
-            "description": "",
+            "description": "设为 1 时返回 dds_jump_status；省略或设为 0 时不返回该字段。",
             "required": false,
             "example": "",
             "schema": {
@@ -625,9 +625,9 @@
     },
     "/api/dds/image/store_schema_revise": {
       "get": {
-        "summary": "将版本 id 解析为 DDS schema JSON 的 URL",
+        "summary": "解析设计图转代码 schema 版本与资源 URL",
         "deprecated": false,
-        "description": "位于 dds.lanhuapp.com 域，需要 DDS cookie 加上字面量\n`Authorization: Basic dW5kZWZpbmVkOg==` 请求头。\n成功 payload 在 `data` 下：`data_resource_url` —— 指向受批准 OSS 主机上\nschema JSON 的签名 URL，按主机范围凭证规则直接 GET 即可\n（流量中带 Referer 即可访问）。\n观察到的失败：对样本项目中两个画板的当前有效版本 id，\n返回 code != \"00000\"，msg 为 `版本数据不存在`\n——即该端点并非对每个设计都可靠可用。\n",
+        "description": "位于 dds.lanhuapp.com 域，鉴权依赖已登录会话 Cookie；\n`Authorization: Basic dW5kZWZpbmVkOg==` 仅出现在浏览器流量中，实测可省略。\n成功 payload 在 `data` 下，描述一次设计图转代码（D2C）schema 修订：\n`data_resource_url` 指向 schema JSON，`support_frameworks` 列出支持的框架。\nschema URL 位于受批准 OSS 主机上，按主机范围凭证规则直接 GET 即可\n（流量中带 Referer 即可访问）。\n观察到的失败：对部分画板的当前有效版本 id，返回 code != \"00000\"，\nmsg 为 `版本数据不存在`——即该端点并非对每个设计都可靠可用。",
         "operationId": "storeSchemaRevise",
         "tags": [
           "dds"
@@ -636,7 +636,7 @@
           {
             "name": "version_id",
             "in": "query",
-            "description": "",
+            "description": "画板版本 id。",
             "required": true,
             "example": "d34fb0be-76da-498a-b416-49c7e033cbb1",
             "schema": {
@@ -1175,7 +1175,7 @@
           },
           "dds_jump_status": {
             "type": "integer",
-            "description": "DDS 跳转状态；完整样本中观察到 1 和 4，具体语义未记录。"
+            "description": "设计图转代码（DDS）可用状态；仅当请求携带 dds_status=1 时返回。当前样本中 1 表示已开启/可用，4 表示未开启/不可用。0 和 3 也观察到过，语义未确认。"
           },
           "create_time": {
             "type": "string",
@@ -1595,13 +1595,85 @@
               "data": {
                 "type": "object",
                 "properties": {
+                  "author": {
+                    "type": "string",
+                    "description": "schema 修订作者。"
+                  },
                   "data_resource_url": {
                     "type": "string",
-                    "description": "DDS schema JSON 在受批准 OSS 主机上的签名 URL。"
+                    "description": "设计图转代码 schema JSON 的 URL，位于受批准 OSS 主机。"
+                  },
+                  "datetime": {
+                    "type": "string",
+                    "description": "修订时间；观察到 \"YYYY-MM-DD HH:mm:ss\"。"
+                  },
+                  "desc": {
+                    "type": "string",
+                    "description": "修订描述。"
+                  },
+                  "image_id": {
+                    "type": "string",
+                    "description": "画板 id。"
+                  },
+                  "image_url": {
+                    "type": "string",
+                    "description": "画板封面或引用光栅 URL。"
+                  },
+                  "project_id": {
+                    "type": "string",
+                    "description": "项目 id。"
+                  },
+                  "schema_version_id": {
+                    "type": "string",
+                    "description": "D2C schema 修订 id。"
+                  },
+                  "source": {
+                    "type": "string",
+                    "description": "修订来源；观察到 \"user_change\"。"
+                  },
+                  "support_frameworks": {
+                    "type": "array",
+                    "description": "D2C 支持的框架；观察到 HTML、Vue.js、React、微信小程序和 uni-app。",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "desc",
+                        "value"
+                      ],
+                      "properties": {
+                        "desc": {
+                          "type": "string",
+                          "description": "框架展示名。"
+                        },
+                        "value": {
+                          "type": "string",
+                          "description": "框架标识；观察到 \"h5\"、\"vue2\"、\"react\"、\"wxmp\"、\"uniapp\"。"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "desc",
+                        "value"
+                      ],
+                      "x-apifox-ignore-properties": []
+                    }
+                  },
+                  "version_id": {
+                    "type": "string",
+                    "description": "画板版本 id。"
                   }
                 },
                 "x-apifox-orders": [
-                  "data_resource_url"
+                  "author",
+                  "data_resource_url",
+                  "datetime",
+                  "desc",
+                  "image_id",
+                  "image_url",
+                  "project_id",
+                  "schema_version_id",
+                  "source",
+                  "support_frameworks",
+                  "version_id"
                 ],
                 "x-apifox-ignore-properties": []
               }
@@ -1990,8 +2062,7 @@
           "sec-ch-ua-platform": "\"macOS\""
         },
         "x-dds-headers": {
-          "Referer": "https://dds.lanhuapp.com/",
-          "Authorization": "Basic dW5kZWZpbmVkOg=="
+          "Referer": "https://dds.lanhuapp.com/"
         }
       }
     }

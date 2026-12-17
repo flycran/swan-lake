@@ -66,6 +66,7 @@ bun run test -- src/lanhu/render/runtime.test.ts
 | `src/tools/`         | 每个工具一个目录，含定义、输入 schema、实现、测试和模型侧说明 `.md` |
 | `src/lanhu/api/`     | 蓝湖接口请求与认证                                                  |
 | `src/lanhu/design/`  | 设计源转换、图层模型与图层树构建                                    |
+| `src/lanhu/codegen/` | 设计图转代码元数据模型、结构与样式分离引擎                          |
 | `src/lanhu/render/`  | 虚拟 DOM、样式计算、CSS 变量、脚本运行时和本地预览                  |
 | `src/lanhu/asset/`   | 设计图下载、切图、裁剪与缩放                                        |
 | `src/lanhu/compare/` | 标注属性对比与像素级对比                                            |
