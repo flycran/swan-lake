@@ -65,21 +65,16 @@ describe('mountUpdateStatus', () => {
     );
   });
 
-  it('支持 disabled 与后端返回的 backend-error 状态', async () => {
+  it('渲染后端返回的 backend-error 状态', async () => {
     vi.stubGlobal(
       'fetch',
       vi
         .fn()
-        .mockResolvedValueOnce(jsonResponse({ status: 'disabled' }))
-        .mockResolvedValueOnce(
+        .mockResolvedValue(
           jsonResponse({ status: 'backend-error', message: 'registry unavailable' }),
         ),
     );
     const container = makeContainer();
-
-    await mountUpdateStatus(container);
-    expect(container.dataset.status).toBe('disabled');
-    expect(container.textContent).toBe('更新检查已关闭');
 
     await mountUpdateStatus(container);
     expect(container.dataset.status).toBe('backend-error');

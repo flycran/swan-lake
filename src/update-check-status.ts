@@ -8,9 +8,3 @@ export type UpdateCheckResult =
       releaseUrl: string;
     }
   | { status: 'backend-error'; message: string };
-
-/** 预览前端展示状态。 */
-export type UpdateCheckViewState =
-  | { status: 'pending' }
-  | { status: 'disabled' }
-  | UpdateCheckResult;

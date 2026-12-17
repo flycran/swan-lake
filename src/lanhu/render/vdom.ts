@@ -5,6 +5,7 @@
  * 扩展元素只能用构造函数实例化，不支持从html反向解析，该项目也不需要解析功能
  */
 import { HTMLElement, HTMLStyleElement, parseHTML } from 'linkedom';
+import { ToolResult } from '../../tool-result';
 import type { SketchNodeInfo, SketchTextStyle } from '../design/model';
 import type { SketchLayerNode } from '../design/tree';
 import { issueReason } from '../issue';
@@ -238,18 +239,16 @@ export type LanhuDocument = Omit<Document, 'elementFromPoint' | 'elementsFromPoi
 interface Engine {
   document: Document;
   cssVars: boolean;
-  onNotice?: (notice: string) => void;
 }
 
 /** 每个画板独立创建文档，避免跨画板共享 registry 或状态 */
-function createEngine(cssVars: boolean, onNotice?: (notice: string) => void): Engine {
+function createEngine(cssVars: boolean): Engine {
   const { document } = parseHTML('<!DOCTYPE html><html><head></head><body></body></html>');
   const engineDocument = document;
 
   return {
     document: engineDocument,
     cssVars,
-    onNotice,
   };
 }
 
@@ -315,7 +314,7 @@ function splitTextRuns(node: SketchLayerNode, engine: Engine): TextRunSegment[] 
   if (!font || runs.length <= 1) return null;
   const contents = splitContents(font.content, runs);
   if (!contents) {
-    engine.onNotice?.(richTextFallbackReason(node));
+    ToolResult.notice(richTextFallbackReason(node));
     return null;
   }
   const styles = convertTextRunStyles(font, { cssVars: engine.cssVars });
@@ -385,8 +384,6 @@ export interface BuildOptions {
    * 挂到文档 body 首位（与画板根元素并列），同时暴露为 `document.styleElement`。
    */
   cssVars?: boolean;
-  /** 构建过程中的提示，例如富文本分段失败后退回整段 */
-  onNotice?: (notice: string) => void;
 }
 
 /** CSS 变量声明 → `:root` 规则文本；空表返回空串 */
@@ -413,7 +410,7 @@ function attachTokenStyle(doc: Document, variables: Record<string, string>): voi
 /** 层树 → 画板虚拟文档；根元素与画板级查询 API 都挂载在 document 上 */
 export function buildVirtualDOM(root: SketchLayerNode, options: BuildOptions = {}): LanhuDocument {
   const cssVars = options.cssVars === true;
-  const engine = createEngine(cssVars, options.onNotice);
+  const engine = createEngine(cssVars);
   const el = buildElement(engine, root, null);
   const lanhuDocument: LanhuDocument = Object.assign(engine.document, {
     artboardElement: el,

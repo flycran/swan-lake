@@ -346,15 +346,10 @@ describe('虚拟 DOM 层', () => {
       },
     };
 
-    const notices: string[] = [];
-    const el = buildVirtualDOM(rich, {
-      onNotice: (notice) => notices.push(notice),
-    }).artboardElement;
+    const el = buildVirtualDOM(rich).artboardElement;
     expect(el.children.length).toBe(1);
     expect(el.children[0]?.tagName).toBe('TEXT');
     expect(el.textContent).toBe('红蓝');
-    expect(notices).toHaveLength(1);
-    expect(notices[0]).toContain('富文本分段无法还原整段文本');
   });
 
   it('layout：根画板为 relative 包含块，子层相对父级解算全局坐标', () => {

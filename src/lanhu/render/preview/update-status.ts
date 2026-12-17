@@ -1,6 +1,8 @@
-import type { UpdateCheckViewState } from '../../../update-check-status';
+import type { UpdateCheckResult } from '../../../update-check-status';
 
-function render(container: HTMLElement, result: UpdateCheckViewState): void {
+type UpdateStatus = { status: 'pending' } | UpdateCheckResult;
+
+function render(container: HTMLElement, result: UpdateStatus): void {
   container.dataset.status = result.status;
   container.replaceChildren();
 
@@ -22,10 +24,6 @@ function render(container: HTMLElement, result: UpdateCheckViewState): void {
     container.title = result.message;
     return;
   }
-  if (result.status === 'disabled') {
-    container.textContent = '更新检查已关闭';
-    return;
-  }
   container.textContent = '正在检查更新…';
 }
 
@@ -35,7 +33,7 @@ export async function mountUpdateStatus(container: HTMLElement): Promise<void> {
   try {
     const response = await fetch('/api/update-check');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    render(container, (await response.json()) as UpdateCheckViewState);
+    render(container, (await response.json()) as UpdateCheckResult);
   } catch (error) {
     render(container, {
       status: 'backend-error',

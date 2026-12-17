@@ -109,7 +109,6 @@ export function getDesignVdomTool(server: McpServer) {
       const { version, tree } = await loadDesignTree(project_id, target.imageId);
       const document = buildVirtualDOM(tree, {
         cssVars: css_vars,
-        onNotice: ToolResult.notice,
       });
       const root = document.artboardElement;
       if (include_image && version.url) {
