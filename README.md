@@ -91,7 +91,7 @@ Swan Lake 会把自身输出与蓝湖标注面板对同一份设计稿的结果�
 | 设计图转代码   | ✅ HTML / CSS / Tailwind                          | ✅ DDS Schema 生成 HTML + CSS                             | ✅ DDS Schema 生成 HTML + CSS                             |
 | 任意脚本查询   | ✅ `runDesignRuntime`                             | 不支持                                                    | 不支持                                                    |
 | 依赖真实浏览器 | 否，可选                                          | 是，需要 Chromium                                         | 否                                                        |
-| 产品文档       | ✅ Axure 页面 HTML / 截图；PDF、Office 源文件下载 | Axure 页面文本与截图                                      | Axure 页面目录、文本和样式提取（不含截图 / PDF / Office） |
+| 产品文档       | ✅ Axure 页面 HTML / 截图；PDF、Office 源文件下载 | Axure 页面文本与截图（不含 PDF / Office）                 | Axure 页面目录、文本和样式提取（不含截图 / PDF / Office） |
 | 总看板         | ✅ 分区、文字卡片、连线和评论位置                 | 不支持                                                    | 不支持                                                    |
 | 评论           | ✅ 读取评论正文、位置和回复                       | 仅显示是否有评论                                          | 仅显示是否有评论                                          |
 
