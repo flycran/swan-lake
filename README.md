@@ -173,24 +173,87 @@ Agent 会根据任务自行选择工具。蓝湖 URL 里的 `pid` / `project_id`
 
 ## 🧰工具
 
-| 分类         | 工具                                 | 用途                                           |
-| ------------ | ------------------------------------ | ---------------------------------------------- |
-| 团队与项目   | `listTeams`                          | 列出当前账号加入的全部团队                     |
-|              | `listTeamProjects`                   | 列出指定团队下的全部项目                       |
-|              | `listProjectSectors`                 | 列出项目下的分组                               |
-|              | `listProjectImages`                  | 列出项目下的画板（可按分组过滤、搜索、分页）   |
-| 总看板       | `getProjectBoardMap`                 | 生成分组报告（分组、行、附近、连线、评论）     |
-| 设计图       | `getDesignVdom`                      | 获取画板底图、虚拟 DOM（HTML）和画板评论       |
-|              | `runDesignRuntime`                   | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式   |
-|              | `downloadDesignImage`                | 下载整张画板原图                               |
-|              | `downloadDesignSlice`                | 按 `lid` 导出切图（PNG / SVG）                 |
-|              | `getDesignNodeImage`                 | 按 `lid` 从底图裁剪截图                        |
-| 设计图转代码 | `generateDesignCode`                 | 生成 HTML + CSS 或 Tailwind 代码（需画板开启） |
-| 设计走查     | `compareDesignImage`（实验性）       | 设计图与实现截图对比，返回差异区域与候选图层   |
-| 产品文档     | `listProductDocuments`（实验性）     | 列出项目下的产品文档                           |
-|              | `getProductDocumentPages`（实验性）  | 读取 Axure 文档的页面目录                      |
-|              | `getProductDocumentPage`（实验性）   | 读取 Axure 单个页面的 HTML 或截图              |
-|              | `downloadProductDocuments`（实验性） | 下载 PDF / Word / PPT / Excel 源文件           |
+<table>
+  <thead>
+    <tr>
+      <th>分类</th>
+      <th>工具</th>
+      <th>用途</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td rowspan="4">团队与项目</td>
+      <td><code>listTeams</code></td>
+      <td>列出当前账号加入的全部团队</td>
+    </tr>
+    <tr>
+      <td><code>listTeamProjects</code></td>
+      <td>列出指定团队下的全部项目</td>
+    </tr>
+    <tr>
+      <td><code>listProjectSectors</code></td>
+      <td>列出项目下的分组</td>
+    </tr>
+    <tr>
+      <td><code>listProjectImages</code></td>
+      <td>列出项目下的画板（可按分组过滤、搜索、分页）</td>
+    </tr>
+    <tr>
+      <td>总看板</td>
+      <td><code>getProjectBoardMap</code></td>
+      <td>生成分组报告（分组、行、附近、连线、评论）</td>
+    </tr>
+    <tr>
+      <td rowspan="5">设计图</td>
+      <td><code>getDesignVdom</code></td>
+      <td>获取画板底图、虚拟 DOM（HTML）和画板评论</td>
+    </tr>
+    <tr>
+      <td><code>runDesignRuntime</code></td>
+      <td>在画板虚拟 DOM 上执行 JS，读取布局与计算样式</td>
+    </tr>
+    <tr>
+      <td><code>downloadDesignImage</code></td>
+      <td>下载整张画板原图</td>
+    </tr>
+    <tr>
+      <td><code>downloadDesignSlice</code></td>
+      <td>按 <code>lid</code> 导出切图（PNG / SVG）</td>
+    </tr>
+    <tr>
+      <td><code>getDesignNodeImage</code></td>
+      <td>按 <code>lid</code> 从底图裁剪截图</td>
+    </tr>
+    <tr>
+      <td>设计图转代码</td>
+      <td><code>generateDesignCode</code></td>
+      <td>生成 HTML + CSS 或 Tailwind 代码（需画板开启）</td>
+    </tr>
+    <tr>
+      <td>设计走查</td>
+      <td><code>compareDesignImage</code>（实验性）</td>
+      <td>设计图与实现截图对比，返回差异区域与候选图层</td>
+    </tr>
+    <tr>
+      <td rowspan="4">产品文档</td>
+      <td><code>listProductDocuments</code>（实验性）</td>
+      <td>列出项目下的产品文档</td>
+    </tr>
+    <tr>
+      <td><code>getProductDocumentPages</code>（实验性）</td>
+      <td>读取 Axure 文档的页面目录</td>
+    </tr>
+    <tr>
+      <td><code>getProductDocumentPage</code>（实验性）</td>
+      <td>读取 Axure 单个页面的 HTML 或截图</td>
+    </tr>
+    <tr>
+      <td><code>downloadProductDocuments</code>（实验性）</td>
+      <td>下载 PDF / Word / PPT / Excel 源文件</td>
+    </tr>
+  </tbody>
+</table>
 
 参数和返回值的说明由工具定义直接提供给 Agent，不需要单独查阅。想了解这些工具为什么这样设计，见[工具设计](docs/tools.md)。
 
