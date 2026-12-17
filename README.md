@@ -41,13 +41,13 @@
 | 能力         | 说明                                                                                   |
 | ------------ | -------------------------------------------------------------------------------------- |
 | 团队与项目   | 列出账号下的团队、团队下的项目、项目里的分组和画板，不需要用户手动找 ID                |
+| 总看板       | 按位置整理页面分区、文字卡片、连线和评论，帮助理解产品流程与页面关系                   |
 | 产品文档     | 列出 PRD / 原型等文档；Axure 可读页面目录、页面 HTML 或截图；PDF / Office 可下载源文件 |
-| 总看板       | 按位置生成「区域 → 邻近组 → 行」大纲，带画板连线和评论位置                             |
 | 设计图       | 底图 + 带计算样式的虚拟 DOM，可按 `lid` / 名称 / 文本 / 坐标定位图层                   |
 | 脚本查询     | 在虚拟 DOM 上执行 JS，筛选、计算、批量读取，不必把整棵图层树塞进上下文                 |
 | 资产导出     | 整图、切图（PNG / SVG）、任意图层截图                                                  |
-| 设计走查     | 设计图与实现截图逐像素对比，给出差异区域和候选图层                                     |
 | 设计图转代码 | 将画板生成 HTML + CSS 或 Tailwind 代码（需在蓝湖开启该功能）                           |
+| 设计走查     | 设计图与实现截图逐像素对比，给出差异区域和候选图层                                     |
 
 ## ✨为什么是 Swan Lake
 
@@ -200,9 +200,25 @@ Agent 会根据任务自行选择工具。蓝湖 URL 里的 `pid` / `project_id`
       <td>列出项目下的画板（可按分组过滤、搜索、分页）</td>
     </tr>
     <tr>
-      <td>总看板</td>
+      <td rowspan="5">产品资料</td>
       <td><code>getProjectBoardMap</code></td>
-      <td>生成分组报告（分组、行、附近、连线、评论）</td>
+      <td>按位置整理页面分区、文字卡片、连线与评论，帮助理解产品流程和页面关系</td>
+    </tr>
+    <tr>
+      <td><code>listProductDocuments</code>（实验性）</td>
+      <td>列出项目下的产品文档</td>
+    </tr>
+    <tr>
+      <td><code>getProductDocumentPages</code>（实验性）</td>
+      <td>读取 Axure 文档的页面目录</td>
+    </tr>
+    <tr>
+      <td><code>getProductDocumentPage</code>（实验性）</td>
+      <td>读取 Axure 单个页面的 HTML 或截图</td>
+    </tr>
+    <tr>
+      <td><code>downloadProductDocuments</code>（实验性）</td>
+      <td>下载 PDF / Word / PPT / Excel 源文件</td>
     </tr>
     <tr>
       <td rowspan="6">设计图</td>
@@ -233,23 +249,6 @@ Agent 会根据任务自行选择工具。蓝湖 URL 里的 `pid` / `project_id`
       <td>设计走查</td>
       <td><code>compareDesignImage</code>（实验性）</td>
       <td>设计图与实现截图对比，返回差异区域与候选图层</td>
-    </tr>
-    <tr>
-      <td rowspan="4">产品文档</td>
-      <td><code>listProductDocuments</code>（实验性）</td>
-      <td>列出项目下的产品文档</td>
-    </tr>
-    <tr>
-      <td><code>getProductDocumentPages</code>（实验性）</td>
-      <td>读取 Axure 文档的页面目录</td>
-    </tr>
-    <tr>
-      <td><code>getProductDocumentPage</code>（实验性）</td>
-      <td>读取 Axure 单个页面的 HTML 或截图</td>
-    </tr>
-    <tr>
-      <td><code>downloadProductDocuments</code>（实验性）</td>
-      <td>下载 PDF / Word / PPT / Excel 源文件</td>
     </tr>
   </tbody>
 </table>
