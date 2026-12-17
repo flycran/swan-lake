@@ -28,7 +28,7 @@ export function runDesignRuntimeTool(server: McpServer) {
     toolWrap(async ({ project_id, image_id, name, code, css_vars }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
       const { version, tree } = await loadDesignTree(project_id, target.imageId);
-      const document = buildVirtualDOM(tree, { cssVars: css_vars });
+      const document = buildVirtualDOM(tree, { cssVars: css_vars, onNotice: ToolResult.notice });
       await runScript(document, code, version.url, {
         designWidth: tree.width,
       });

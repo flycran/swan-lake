@@ -12,7 +12,10 @@ import { buildLayerTree, type SketchLayerNode } from '../../design/tree';
 import { buildVirtualDOM, type LanhuElement } from '../vdom';
 import { mountPanel } from './panel';
 import { renderPreviewContainer } from './render';
+import { mountUpdateStatus } from './update-status';
 import { mountViewer } from './viewer';
+
+void mountUpdateStatus(document.getElementById('update-status')!);
 
 const tree = buildLayerTree(convertDesignSource(figmaJson, 'd2c-figma'));
 const root = buildVirtualDOM(tree).artboardElement;
