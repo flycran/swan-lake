@@ -1,41 +1,34 @@
 /**
- * 预览客户端：在浏览器端跑完整管线（mock → 归一化 → 层树 → 虚拟 DOM → 片段渲染），
- * 注入 index.html 的 #preview，并挂载画布视图交互（缩放/平移/选中标注）。
- * 整条管线都在 client 的 import 图谱里，任何依赖模块（转换器/树/虚拟 DOM/渲染/
- * mock/交互）变化都由 bun dev server 自动 reload。
+ * 预览客户端：从 Bun 后端获取已渲染的预览数据，只负责挂载 DOM 与画布交互
+ * （缩放/平移/选中标注/样式面板）。
  */
-
-import coverUrl from '../../../../mocks/FigmaCover.png';
-import figmaJson from '../../../../mocks/figma_json.json';
-import { convertDesignSource } from '../../design/convert';
-import { buildLayerTree, type SketchLayerNode } from '../../design/tree';
-import { buildVirtualDOM, type LanhuElement } from '../vdom';
+import type { PreviewPayload } from './model';
 import { mountPanel } from './panel';
-import { renderPreviewContainer } from './render';
+import { mountUpdateStatus } from './update-status';
 import { mountViewer } from './viewer';
 
-const tree = buildLayerTree(convertDesignSource(figmaJson, 'd2c-figma'));
-const root = buildVirtualDOM(tree).artboardElement;
+void mountUpdateStatus(document.getElementById('update-status')!);
 
-/** 层节点索引：选中标注按 lid 取设计稿尺寸 */
-const nodes = new Map<string, SketchLayerNode>();
-const collect = (node: SketchLayerNode): void => {
-  if (node.id !== undefined) nodes.set(node.id, node);
-  for (const child of node.children) collect(child);
-};
-collect(tree);
+async function mountPreview(): Promise<void> {
+  const response = await fetch('/api/preview');
+  if (!response.ok) throw new Error(`预览数据加载失败：HTTP ${response.status}`);
+  const payload = (await response.json()) as PreviewPayload;
 
-const preview = document.getElementById('preview')!;
-preview.innerHTML = renderPreviewContainer(root, coverUrl);
+  const preview = document.getElementById('preview')!;
+  preview.innerHTML = payload.html;
+  mountViewer({
+    canvas: document.getElementById('canvas')!,
+    stage: document.getElementById('stage')!,
+    overlay: document.getElementById('overlay')!,
+    zoomLabel: document.getElementById('zoom')!,
+    artboardWidth: payload.width,
+    artboardHeight: payload.height,
+    nodes: new Map(payload.nodes.map((node) => [node.id, node] as const)),
+    onSelectionChange: mountPanel(document.getElementById('panel')!),
+  });
+}
 
-const info = (root as LanhuElement).info;
-mountViewer({
-  canvas: document.getElementById('canvas')!,
-  stage: document.getElementById('stage')!,
-  overlay: document.getElementById('overlay')!,
-  zoomLabel: document.getElementById('zoom')!,
-  artboardWidth: info?.width ?? 0,
-  artboardHeight: info?.height ?? 0,
-  nodes,
-  onSelectionChange: mountPanel(document.getElementById('panel')!),
+void mountPreview().catch((error) => {
+  document.getElementById('preview')!.textContent =
+    error instanceof Error ? error.message : String(error);
 });

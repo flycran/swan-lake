@@ -97,6 +97,33 @@
       font-variant-numeric: tabular-nums;
       pointer-events: none;
     }
+    #update-status {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      max-width: min(360px, calc(100vw - 32px));
+      padding: 6px 10px;
+      border: 1px solid rgb(0 0 0 / 10%);
+      border-radius: 6px;
+      background: rgb(255 255 255 / 94%);
+      box-shadow: 0 2px 12px rgb(0 0 0 / 8%);
+      color: rgb(0 0 0 / 72%);
+      font:
+        12px / 1.5 system-ui,
+        sans-serif;
+    }
+    #update-status[data-status="pending"] {
+      color: rgb(0 0 0 / 46%);
+    }
+    #update-status[data-status="update-available"] {
+      border-color: rgb(230 126 34 / 35%);
+      background: #fff4e5;
+      color: #8a4b08;
+    }
+    #update-status a {
+      color: inherit;
+      font-weight: 600;
+    }
     /* 悬浮样式面板：不占布局空间，覆盖在画布右侧 */
     #panel {
       position: fixed;
@@ -180,6 +207,7 @@
       <div id="zoom"></div>
     </div>
     <aside id="panel"></aside>
+    <div id="update-status" role="status" aria-live="polite"></div>
     <script src="./client.ts"></script>
   </body>
 </html>

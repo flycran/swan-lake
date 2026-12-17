@@ -12,7 +12,7 @@
  * - 互相包含：显示四条边的内距离（包含者边到被包含者边的间距）；
  * - 无包含关系：按水平/垂直方向各自存在间隔时才显示该方向的距离。
  */
-import type { SketchLayerNode } from '../../design/tree';
+import type { PreviewNode } from './model';
 
 interface ViewerOptions {
   canvas: HTMLElement;
@@ -21,9 +21,9 @@ interface ViewerOptions {
   zoomLabel: HTMLElement;
   artboardWidth: number;
   artboardHeight: number;
-  nodes: Map<string, SketchLayerNode>;
+  nodes: Map<string, PreviewNode>;
   /** 选中节点变化回调（含取消选中传 null） */
-  onSelectionChange?: (node: SketchLayerNode | null) => void;
+  onSelectionChange?: (node: PreviewNode | null) => void;
 }
 
 interface Box {
@@ -38,10 +38,10 @@ const MAX_SCALE = 2.3;
 /** 拖拽判定阈值（px）：小于该位移视为点击 */
 const DRAG_THRESHOLD = 3;
 
-const isBox = (node: SketchLayerNode | undefined): node is SketchLayerNode =>
+const isBox = (node: PreviewNode | undefined): node is PreviewNode =>
   node?.width !== undefined && node?.height !== undefined;
 
-const boxOf = (node: SketchLayerNode): Box => {
+const boxOf = (node: PreviewNode): Box => {
   const left = node.left ?? 0;
   const top = node.top ?? 0;
   return { left, top, right: left + (node.width ?? 0), bottom: top + (node.height ?? 0) };
