@@ -83,16 +83,16 @@ Swan Lake 会把自身输出与蓝湖标注面板对同一份设计稿的结果�
 
 ### 与主流方案的对比
 
-| 项目           | Swan Lake                                                   | [dsphper/lanhu-mcp](https://github.com/dsphper/lanhu-mcp) | [MrDgbot/lanhu-mcp](https://github.com/MrDgbot/lanhu-mcp) |
-| -------------- | ----------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
-| 实现           | TypeScript                                                  | Python + Playwright                                       | TypeScript                                                |
-| 定位           | 蓝湖产品工具：项目、文档、总看板、设计图、转代码            | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
-| 设计数据形态   | 带计算样式的虚拟 DOM                                        | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
-| 任意脚本查询   | ✅ `runDesignRuntime`                                       | —                                                         | —                                                         |
-| 依赖真实浏览器 | 否，可选                                                    | 是，需要 Chromium                                         | 否                                                        |
-| 产品文档       | ✅ Axure 页面 HTML / 截图；PDF、Office 源文件下载（实验性） | Axure 页面文本与截图                                      | Axure 页面目录、文本和样式提取（不含截图 / PDF / Office） |
-| 总看板         | ✅ 分区、文字卡片、连线和评论位置                           | —                                                         | —                                                         |
-| 评论           | ✅ 读取评论正文、位置和回复                                 | 仅显示是否有评论                                          | 仅显示是否有评论                                          |
+| 项目           | Swan Lake                                         | [dsphper/lanhu-mcp](https://github.com/dsphper/lanhu-mcp) | [MrDgbot/lanhu-mcp](https://github.com/MrDgbot/lanhu-mcp) |
+| -------------- | ------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
+| 实现           | TypeScript                                        | Python + Playwright                                       | TypeScript                                                |
+| 定位           | 蓝湖产品工具：项目、文档、总看板、设计图、转代码  | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
+| 设计数据形态   | 带计算样式的虚拟 DOM                              | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
+| 任意脚本查询   | ✅ `runDesignRuntime`                             | —                                                         | —                                                         |
+| 依赖真实浏览器 | 否，可选                                          | 是，需要 Chromium                                         | 否                                                        |
+| 产品文档       | ✅ Axure 页面 HTML / 截图；PDF、Office 源文件下载 | Axure 页面文本与截图                                      | Axure 页面目录、文本和样式提取（不含截图 / PDF / Office） |
+| 总看板         | ✅ 分区、文字卡片、连线和评论位置                 | —                                                         | —                                                         |
+| 评论           | ✅ 读取评论正文、位置和回复                       | 仅显示是否有评论                                          | 仅显示是否有评论                                          |
 
 以上对比依据各项目公开文档和源码整理，能力范围以其最新说明为准。
 
