@@ -1,5 +1,9 @@
+import '@mantine/core/styles.css';
+import { Button, Group, MantineProvider, SegmentedControl, Text, TextInput } from '@mantine/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { CodeStyleFormat } from '../engine';
+import './styles.css';
 
 interface CodePreview {
   width: number;
@@ -16,7 +20,34 @@ interface ViewState {
 const MIN_SCALE = 0.05;
 const MAX_SCALE = 8;
 
-const initialImageId = new URLSearchParams(location.search).get('image_id') ?? '';
+const initialParams = new URLSearchParams(location.search);
+const initialImageId = initialParams.get('image_id') ?? '';
+const initialFormat: CodeStyleFormat = parseFormat(initialParams.get('format'));
+
+function parseFormat(value: string | null): CodeStyleFormat {
+  return value === 'inline' || value === 'tailwind' ? value : 'css';
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!target || !('tagName' in target)) return false;
+  const element = target as HTMLElement;
+  if (element.isContentEditable || element.tagName === 'TEXTAREA' || element.tagName === 'SELECT') {
+    return true;
+  }
+  if (element.tagName !== 'INPUT') return false;
+  return ![
+    'button',
+    'checkbox',
+    'color',
+    'file',
+    'hidden',
+    'image',
+    'radio',
+    'range',
+    'reset',
+    'submit',
+  ].includes((element as HTMLInputElement).type);
+}
 
 function Pane({
   title,
@@ -71,7 +102,8 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [view, setView] = useState<ViewState>({ x: 0, y: 0, scale: 1 });
-  const [dragging, setDragging] = useState(false);
+  const [spacePressed, setSpacePressed] = useState(false);
+  const [format, setFormat] = useState<CodeStyleFormat>(initialFormat);
 
   const viewRef = useRef(view);
   const dragRef = useRef<{ x: number; y: number } | null>(null);
@@ -79,6 +111,7 @@ function App() {
   const stageRefs = useRef<Array<HTMLDivElement | null>>([]);
   const designImageRef = useRef<HTMLImageElement | null>(null);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const frameCleanupRef = useRef<(() => void) | null>(null);
 
   const updateView = useCallback((next: ViewState) => {
     viewRef.current = next;
@@ -106,8 +139,7 @@ function App() {
   }, [preview, fitView]);
 
   const zoomAt = useCallback(
-    (clientX: number, clientY: number, scale: number) => {
-      const viewport = viewportRefs.current[0];
+    (viewport: HTMLDivElement | null, clientX: number, clientY: number, scale: number) => {
       if (!viewport) return;
       const rect = viewport.getBoundingClientRect();
       const x = clientX - rect.left;
@@ -123,51 +155,142 @@ function App() {
     [updateView],
   );
 
-  const startDrag = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    dragRef.current = { x: event.clientX, y: event.clientY };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setDragging(true);
+  const beginDrag = useCallback((pointerX: number, pointerY: number) => {
+    dragRef.current = { x: pointerX, y: pointerY };
   }, []);
 
   const moveDrag = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
+    (pointerX: number, pointerY: number) => {
       const drag = dragRef.current;
       if (!drag) return;
       const current = viewRef.current;
       updateView({
         ...current,
-        x: current.x + event.clientX - drag.x,
-        y: current.y + event.clientY - drag.y,
+        x: current.x + pointerX - drag.x,
+        y: current.y + pointerY - drag.y,
       });
-      dragRef.current = { x: event.clientX, y: event.clientY };
+      dragRef.current = { x: pointerX, y: pointerY };
     },
     [updateView],
   );
 
-  const stopDrag = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
+  const finishDrag = useCallback((pointerId?: number, captureTarget?: Element | null) => {
+    if (pointerId !== undefined && captureTarget?.hasPointerCapture(pointerId)) {
+      captureTarget.releasePointerCapture(pointerId);
     }
     dragRef.current = null;
-    setDragging(false);
+    window.getSelection()?.removeAllRanges();
+    frameRef.current?.contentWindow?.getSelection()?.removeAllRanges();
   }, []);
+
+  const handleSpaceKeyDown = useCallback((event: KeyboardEvent) => {
+    if (event.code !== 'Space' || isEditableTarget(event.target)) return;
+    event.preventDefault();
+    setSpacePressed(true);
+  }, []);
+
+  const handleSpaceKeyUp = useCallback((event: KeyboardEvent) => {
+    if (event.code !== 'Space') return;
+    if (!isEditableTarget(event.target)) event.preventDefault();
+    setSpacePressed(false);
+  }, []);
+
+  const resetSpace = useCallback(() => setSpacePressed(false), []);
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleSpaceKeyDown);
+    window.addEventListener('keyup', handleSpaceKeyUp);
+    window.addEventListener('blur', resetSpace);
+    return () => {
+      window.removeEventListener('keydown', handleSpaceKeyDown);
+      window.removeEventListener('keyup', handleSpaceKeyUp);
+      window.removeEventListener('blur', resetSpace);
+    };
+  }, [handleSpaceKeyDown, handleSpaceKeyUp, resetSpace]);
+
+  const startPaneDrag = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      beginDrag(event.clientX, event.clientY);
+    },
+    [beginDrag],
+  );
+
+  const movePaneDrag = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      moveDrag(event.clientX, event.clientY);
+    },
+    [moveDrag],
+  );
+
+  const stopPaneDrag = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      finishDrag(event.pointerId, event.currentTarget);
+    },
+    [finishDrag],
+  );
 
   const handleWheel = useCallback(
     (event: React.WheelEvent<HTMLDivElement>) => {
       event.preventDefault();
       const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
-      zoomAt(event.clientX, event.clientY, viewRef.current.scale * factor);
+      zoomAt(event.currentTarget, event.clientX, event.clientY, viewRef.current.scale * factor);
     },
     [zoomAt],
   );
 
+  const handleFrameLoad = useCallback(() => {
+    frameCleanupRef.current?.();
+    frameCleanupRef.current = null;
+
+    const frame = frameRef.current;
+    const frameWindow = frame?.contentWindow;
+    if (!frame || !frameWindow || !preview) return;
+
+    const toOuterPoint = (clientX: number, clientY: number) => {
+      const rect = frame.getBoundingClientRect();
+      return {
+        x: rect.left + (clientX / preview.width) * rect.width,
+        y: rect.top + (clientY / preview.height) * rect.height,
+      };
+    };
+
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const point = toOuterPoint(event.clientX, event.clientY);
+      const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+      zoomAt(viewportRefs.current[1], point.x, point.y, viewRef.current.scale * factor);
+    };
+
+    frameWindow.addEventListener('keydown', handleSpaceKeyDown);
+    frameWindow.addEventListener('keyup', handleSpaceKeyUp);
+    frameWindow.addEventListener('wheel', onWheel, { passive: false });
+
+    frameCleanupRef.current = () => {
+      frameWindow.removeEventListener('keydown', handleSpaceKeyDown);
+      frameWindow.removeEventListener('keyup', handleSpaceKeyUp);
+      frameWindow.removeEventListener('wheel', onWheel);
+    };
+  }, [preview, zoomAt, handleSpaceKeyDown, handleSpaceKeyUp, resetSpace]);
+
+  useEffect(() => () => frameCleanupRef.current?.(), []);
+
   const load = useCallback(async (id: string) => {
+    const normalizedId = id.trim();
+    if (!normalizedId) return;
+
+    const url = new URL(location.href);
+    if (url.searchParams.get('image_id') !== normalizedId) {
+      url.searchParams.set('image_id', normalizedId);
+      history.replaceState(null, '', url);
+    }
+
     setLoading(true);
     setError('');
     setPreview(null);
     try {
-      const response = await fetch(`/api/code?image_id=${encodeURIComponent(id)}`);
+      const response = await fetch(`/api/code?image_id=${encodeURIComponent(normalizedId)}`);
       const body = await response.json();
       if (!response.ok) throw new Error(body.message ?? response.statusText);
       setPreview(body as CodePreview);
@@ -178,43 +301,70 @@ function App() {
     }
   }, []);
 
+  const changeFormat = useCallback((next: CodeStyleFormat) => {
+    setFormat(next);
+    const url = new URL(location.href);
+    if (next === 'css') url.searchParams.delete('format');
+    else url.searchParams.set('format', next);
+    history.replaceState(null, '', url);
+  }, []);
+
   useEffect(() => {
     if (initialImageId) void load(initialImageId);
   }, [load]);
 
   return (
     <>
-      <header>
+      <Group component="header" className="toolbar" gap="sm" wrap="nowrap">
         <form
           onSubmit={(event) => {
             event.preventDefault();
             const id = imageId.trim();
-            if (id) void load(id);
+            if (id) {
+              void load(id);
+              event.currentTarget.querySelector('input')?.blur();
+            }
           }}
         >
-          <input
+          <TextInput
+            className="image-input"
+            size="sm"
             value={imageId}
-            onChange={(event) => setImageId(event.target.value)}
+            onChange={(event) => setImageId(event.currentTarget.value)}
             placeholder="image id"
+            aria-label="image id"
             autoComplete="off"
             spellCheck={false}
             required
           />
         </form>
-        <button disabled={loading} onClick={() => void load(imageId.trim())}>
+        <Button size="sm" loading={loading} onClick={() => void load(imageId.trim())}>
           生成
-        </button>
-        <button className="secondary" disabled={loading || !preview} onClick={fitView}>
+        </Button>
+        <Button size="sm" variant="default" disabled={loading || !preview} onClick={fitView}>
           适配
-        </button>
-        <span className="zoom">{Math.round(view.scale * 100)}%</span>
-        <span className={`status${error ? ' error' : ''}`}>
+        </Button>
+        <SegmentedControl
+          size="sm"
+          value={format}
+          onChange={(value) => changeFormat(parseFormat(value))}
+          data={[
+            { label: 'CSS', value: 'css' },
+            { label: '内联', value: 'inline' },
+            { label: 'Tailwind', value: 'tailwind' },
+          ]}
+          aria-label="样式输出格式"
+        />
+        <Text size="sm" c="dimmed" ff="monospace" className="zoom">
+          {Math.round(view.scale * 100)}%
+        </Text>
+        <Text size="sm" c={error ? 'red' : 'dimmed'} className="status" title={error || undefined}>
           {loading
             ? '生成中...'
             : error ||
               `${preview ? `${preview.width} × ${preview.height}` : '输入 image id 后加载'}`}
-        </span>
-      </header>
+        </Text>
+      </Group>
 
       <main>
         <Pane
@@ -225,10 +375,10 @@ function App() {
           stageRef={(element) => {
             stageRefs.current[0] = element;
           }}
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={stopDrag}
-          onPointerCancel={stopDrag}
+          onPointerDown={startPaneDrag}
+          onPointerMove={movePaneDrag}
+          onPointerUp={stopPaneDrag}
+          onPointerCancel={stopPaneDrag}
           onWheel={handleWheel}
           view={view}
         >
@@ -254,10 +404,10 @@ function App() {
           stageRef={(element) => {
             stageRefs.current[1] = element;
           }}
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={stopDrag}
-          onPointerCancel={stopDrag}
+          onPointerDown={startPaneDrag}
+          onPointerMove={movePaneDrag}
+          onPointerUp={stopPaneDrag}
+          onPointerCancel={stopPaneDrag}
           onWheel={handleWheel}
           view={view}
         >
@@ -265,14 +415,15 @@ function App() {
             <>
               <iframe
                 ref={frameRef}
-                src={`/artboard?image_id=${encodeURIComponent(imageId.trim())}`}
+                src={`/artboard?image_id=${encodeURIComponent(imageId.trim())}&format=${format}`}
                 width={preview.width}
                 height={preview.height}
                 title="codegen preview"
                 scrolling="no"
                 sandbox="allow-same-origin"
+                onLoad={handleFrameLoad}
               />
-              <div className="drag-cover" onPointerDown={startDrag} />
+              {spacePressed && <div className="drag-cover" />}
             </>
           ) : (
             <div className="placeholder">输入 image id 后生成</div>
@@ -286,4 +437,8 @@ function App() {
 const root = document.getElementById('root');
 if (!root) throw new Error('缺少 #root');
 
-createRoot(root).render(<App />);
+createRoot(root).render(
+  <MantineProvider defaultColorScheme="light" theme={{ primaryColor: 'blue', defaultRadius: 'md' }}>
+    <App />
+  </MantineProvider>,
+);

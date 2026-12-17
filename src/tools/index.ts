@@ -3,6 +3,7 @@ import { compareDesignImageTool } from './compareDesignImage/compareDesignImageT
 import { downloadDesignImageTool } from './downloadDesignImage/downloadDesignImageTool';
 import { downloadDesignSliceTool } from './downloadDesignSlice/downloadDesignSliceTool';
 import { downloadProductDocumentsTool } from './downloadProductDocuments/downloadProductDocumentsTool';
+import { generateDesignCodeTool } from './generateDesignCode/generateDesignCodeTool';
 import { getDesignNodeImageTool } from './getDesignNodeImage/getDesignNodeImageTool';
 import { getDesignVdomTool } from './getDesignVdom/getDesignVdomTool';
 import { getProductDocumentPageTool } from './getProductDocumentPage/getProductDocumentPageTool';
@@ -23,6 +24,7 @@ export function registerTools(server: McpServer): void {
   listProjectSectorsTool(server);
   getProjectBoardMapTool(server);
   getDesignVdomTool(server);
+  generateDesignCodeTool(server);
   runDesignRuntimeTool(server);
   downloadDesignImageTool(server);
   downloadDesignSliceTool(server);

@@ -173,6 +173,7 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 | `listProjectImages`                  | 列出项目下的画板（可按分组过滤、搜索、分页）     |
 | `getProjectBoardMap`                 | 生成总看板分组报告（分组、行、附近、连线、评论） |
 | `getDesignVdom`                      | 获取画板底图、虚拟 DOM（HTML）和画板评论         |
+| `generateDesignCode`                 | 将画板生成 HTML / CSS / Tailwind 代码            |
 | `runDesignRuntime`                   | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式     |
 | `downloadDesignImage`                | 下载整张画板原图                                 |
 | `downloadDesignSlice`                | 按 `lid` 导出切图（PNG / SVG）                   |

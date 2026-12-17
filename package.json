@@ -84,6 +84,8 @@
     "quick-lru": "^8.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "tailwindcss": "4.3.5",
+    "twirlwind": "0.4.2",
     "typescript": "6",
     "uuid": "^14.0.3",
     "vitest": "^5.1.1",

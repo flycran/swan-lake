@@ -33,6 +33,7 @@ URL 查询参数可能包含：
 3. 需要整张画板图片时使用 `downloadDesignImage`。
 4. 需要真实切图时使用 `downloadDesignSlice`。
 5. 只需要按图层截取参考图时使用 `getDesignNodeImage`。
+6. 需要直接生成设计图对应的 HTML / CSS / Tailwind 代码时使用 `generateDesignCode`。
 
 ## 对比实现效果
 

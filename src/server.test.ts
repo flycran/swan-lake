@@ -23,6 +23,7 @@ describe('server 服务端', () => {
       'listProjectSectors',
       'getProjectBoardMap',
       'getDesignVdom',
+      'generateDesignCode',
       'runDesignRuntime',
       'downloadDesignImage',
       'downloadDesignSlice',
