@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ImageSummary } from '../../api';
+import type { CommentAnchor, ImageSummary } from '../../api';
 import { buildBoardMap } from './board-map';
 
 const image = (
@@ -9,6 +9,7 @@ const image = (
   y: number,
   width = 100,
   height = 100,
+  overrides: Partial<ImageSummary> = {},
 ): ImageSummary => ({
   id,
   name,
@@ -21,6 +22,29 @@ const image = (
   position_y: y,
   width,
   height,
+  ...overrides,
+});
+
+const comment = (imageId: string, x: number, y: number): CommentAnchor => ({
+  anchor_id: 'anchor-1',
+  anchor_uuid: 'anchor-1',
+  op_status: 1,
+  op_time: 1,
+  op_by: 'user-id',
+  create_by: 'user-id',
+  create_time: 1,
+  update_time: 1,
+  ext_data: JSON.stringify({
+    position: { x, y },
+    image_id: imageId,
+    comment_id: 'comment-1',
+    user: '张三',
+    content_text: '间距不对',
+  }),
+  group_id: 'project-id',
+  group_type: 7,
+  resource_id: 'version-id',
+  resource_type: 3,
 });
 
 describe('buildBoardMap', () => {
@@ -78,5 +102,50 @@ describe('buildBoardMap', () => {
     expect(result.groups[0]?.nearby[0]?.images).toBeUndefined();
     expect(result.markdown).toContain('"name":"G2"');
     expect(result.markdown).not.toContain('"images":[]');
+  });
+
+  it('画板坐标、评论坐标和附近距离输出为整数', () => {
+    const images = [image('left', '左组', 10.49, 20.51), image('right', '右组', 300.51, 20.6)];
+    const result = buildBoardMap(images, { links: [], comments: [comment('left', 5.6, 7.4)] });
+
+    expect(result.markdown).toContain(
+      '{"name":"左组","id":"left","x":10,"y":21,"width":100,"height":100}',
+    );
+    expect(result.groups[0]?.nearby[0]?.distance).toBe(90);
+    expect(result.markdown).toContain('"name":"G2","direction":"right","distance":90');
+    expect(result.comments[0]).toMatchObject({ x: 6, y: 7 });
+    expect(result.markdown).toContain('{"id":"comment-1","x":6,"y":7,"name":"张三"');
+  });
+
+  it('区分文字卡片和链接卡片，设计图不输出 type', () => {
+    const images = [
+      image('design', '首页', 0, 0, 375, 812),
+      image('text', '临时说明', 5000, 0, 168, 53, {
+        type: 'card',
+        layout_data: JSON.stringify({ bgcolor: '#ffffff' }),
+      }),
+      image('link', '项目官网', 10000, 0, 560, 132, {
+        sub_type: 'card_link',
+        url: 'https://lanhuapp.com/img/card_link_bg1.png',
+        layout_data: JSON.stringify({
+          title: '项目官网',
+          url: 'https://example.com/docs',
+          desc: '项目使用说明',
+        }),
+      }),
+    ];
+    const result = buildBoardMap(images, { links: [], comments: [] });
+
+    expect(result.markdown).toContain(
+      '{"name":"首页","id":"design","x":0,"y":0,"width":375,"height":812}',
+    );
+    expect(result.markdown).toContain(
+      '{"name":"临时说明","type":"text","id":"text","x":5000,"y":0,"width":168,"height":53}',
+    );
+    expect(result.markdown).toContain(
+      '{"name":"项目官网","type":"link","id":"link","x":10000,"y":0,"width":560,"height":132,"url":"https://example.com/docs","desc":"项目使用说明"}',
+    );
+    expect(result.markdown).not.toContain('"type":"design"');
+    expect(result.markdown).not.toContain('card_link_bg1.png');
   });
 });
