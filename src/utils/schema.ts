@@ -70,6 +70,11 @@ export const output = z
   .default('image')
   .describe('返回形式：image 直接返回图片（默认）；path 保存到系统临时目录并返回本地路径');
 
+export const textOutput = z
+  .enum(['inline', 'file'])
+  .default('inline')
+  .describe('文本输出位置：inline（默认）直接返回文本；file 保存到本地文件并返回路径');
+
 export const limit = z
   .number()
   .int()

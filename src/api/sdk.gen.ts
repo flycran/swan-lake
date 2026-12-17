@@ -23,8 +23,7 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  *
  * 获取项目总看板：项目的设计画板、文字卡片和链接卡片都放在同一个可拖动、缩放的画布上，每项的 `position_x`/`position_y` 是画板在该总看板中的坐标（逻辑像素）。设计师通常把相关画板摆放在相邻区域，因此可用坐标还原页面分组、流程和页面之间的空间关系。
  * lanhu-mcp 构造的查询：`project_id`（必填）、`team_id`（可选）、
- * `dds_status=1&position=1&show_cb_src=1&comment=1`（固定标志位，
- * 含义无文档；实测仅以这组值调用且能工作）。
+ * `dds_status=1&position=1&show_cb_src=1&comment=1`。`dds_status=1` 用于返回 `dds_jump_status`；其余固定标志位含义无文档，实测仅以这组值调用且能工作。
  * payload 在 `data` 下（注意不是 `result`）。`data.images` 为画板/卡片数组，重建总看板时以 `position_x`/`position_y` 为准；`order` 是列表内排序序号。
  * `images` 为空数组的情况从未观察到；空项目的行为 UNVERIFIED。
  *
@@ -112,17 +111,16 @@ export const listProductDocuments = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
- * 将版本 id 解析为 DDS schema JSON 的 URL
+ * 解析设计图转代码 schema 版本与资源 URL
  *
- * 位于 dds.lanhuapp.com 域，需要 DDS cookie 加上字面量
- * `Authorization: Basic dW5kZWZpbmVkOg==` 请求头。
- * 成功 payload 在 `data` 下：`data_resource_url` —— 指向受批准 OSS 主机上
- * schema JSON 的签名 URL，按主机范围凭证规则直接 GET 即可
+ * 位于 dds.lanhuapp.com 域，鉴权依赖已登录会话 Cookie；
+ * `Authorization: Basic dW5kZWZpbmVkOg==` 仅出现在浏览器流量中，实测可省略。
+ * 成功 payload 在 `data` 下，描述一次设计图转代码（D2C）schema 修订：
+ * `data_resource_url` 指向 schema JSON，`support_frameworks` 列出支持的框架。
+ * schema URL 位于受批准 OSS 主机上，按主机范围凭证规则直接 GET 即可
  * （流量中带 Referer 即可访问）。
- * 观察到的失败：对样本项目中两个画板的当前有效版本 id，
- * 返回 code != "00000"，msg 为 `版本数据不存在`
- * ——即该端点并非对每个设计都可靠可用。
- *
+ * 观察到的失败：对部分画板的当前有效版本 id，返回 code != "00000"，
+ * msg 为 `版本数据不存在`——即该端点并非对每个设计都可靠可用。
  */
 export const storeSchemaRevise = <ThrowOnError extends boolean = false>(options: Options<StoreSchemaReviseData, ThrowOnError>): RequestResult<StoreSchemaReviseResponses, unknown, ThrowOnError> => (options.client ?? client).get<StoreSchemaReviseResponses, unknown, ThrowOnError>({
     security: [{ name: 'Cookie', type: 'apiKey' }],

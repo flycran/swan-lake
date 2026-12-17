@@ -25,6 +25,7 @@ requireEnv('LANHU_COOKIE');
 const projectId = requireEnv('CONTRACT_CHECK_PROJECT_ID');
 const imageId = requireEnv('CONTRACT_CHECK_IMAGE_ID');
 const teamId = requireEnv('CONTRACT_CHECK_TEAM_ID');
+const versionId = requireEnv('CONTRACT_CHECK_VERSION_ID');
 
 type ApiCall = () => RequestResult<{ 200: { code: string | number; msg: string } }, unknown, false>;
 
@@ -36,6 +37,7 @@ const calls: ApiCall[] = [
   () => listProductDocuments({ query: { project_id: projectId, team_id: teamId } }),
   () => listUserTeams({ query: { need_open_related: 'true' } }),
   () => listTeamProjects({ body: { tenantId: teamId, parentId: 0 } }),
+  () => storeSchemaRevise({ query: { version_id: versionId } }),
 ];
 
 let failed = false;

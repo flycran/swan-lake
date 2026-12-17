@@ -1,0 +1,117 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: #f3f5f9;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
+.toolbar {
+  flex: none;
+  height: 56px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+  background: var(--mantine-color-body);
+}
+
+.image-input {
+  width: min(360px, 34vw);
+}
+
+.zoom {
+  min-width: 46px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.status {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 12px;
+}
+
+.pane {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  background:
+    linear-gradient(45deg, #e8e8e8 25%, transparent 25%, transparent 75%, #e8e8e8 75%),
+    linear-gradient(45deg, #e8e8e8 25%, transparent 25%, transparent 75%, #e8e8e8 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    8px 8px;
+  cursor: grab;
+}
+
+.pane,
+.pane * {
+  user-select: none;
+}
+
+.pane-label {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: var(--mantine-radius-sm);
+  background: rgb(255 255 255 / 92%);
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  pointer-events: none;
+}
+
+.viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+iframe {
+  display: block;
+  border: 0;
+  background: #fff;
+}
+
+.drag-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.placeholder {
+  padding: 24px;
+  color: var(--mantine-color-dimmed);
+}

@@ -245,6 +245,28 @@ HTML 中的元素带 `lid` 属性（图层 ID）和 `name` 属性（图层名，
 
 每条评论包含评论人 `name`、`content`、创建时间 `date`、画板坐标 `x`/`y`、该坐标命中的最近节点 `lid` 和 `replies`。接口返回的 `position_x`/`position_y` 是画板相对百分比，工具会乘以画板尺寸后保留整数部分。回复不挂在画板上，因此 `replies` 不包含 `x`/`y` 和 `lid`。
 
+## generateDesignCode
+
+把画板的设计图转代码元数据生成 HTML / CSS / Tailwind 代码。仅支持已开启设计图转代码且当前版本存在可用 schema 的画板。
+
+| 参数                | 类型                          | 默认     | 说明                                                                |
+| ------------------- | ----------------------------- | -------- | ------------------------------------------------------------------- |
+| `project_id`        | string (UUID)                 | 必填     | 项目 ID                                                             |
+| `image_id` / `name` | —                             | 二选一   | 画板定位                                                            |
+| `format`            | `css` / `inline` / `tailwind` | `css`    | `css` 返回 HTML + CSS；`inline` 写回 `style`；`tailwind` 输出工具类 |
+| `textOutput`        | `inline` / `file`             | `inline` | `inline` 直接返回文本；`file` 保存到本地文件并返回路径              |
+
+返回内容：
+
+1. `format=css`：文本内容块，内含 HTML 和 CSS 两个代码块。
+2. `format=inline`：文本内容块，内含一个带 `style` 属性的 HTML 代码块。
+3. `format=tailwind`：文本内容块，内含一个带 Tailwind 工具类的 HTML 代码块。
+4. `textOutput=file`：不返回内联代码块，而是把各文本输出分别保存为本地临时文件并返回文件路径。
+
+Tailwind 输出使用 twirlwind 转换，颜色不做近似匹配；无法精确使用标准工具类时使用 arbitrary value 或 arbitrary property，无法无损转换时直接报错。
+
+文本节点输出为 `span`，图片节点输出为 `img`，容器节点输出为 `div`。图片 `src` 来自 code 元数据，会保留静态切图地址或动态绑定表达式。手动导出的 SVG 切图不属于该工具。
+
 ## runDesignRuntime
 
 在画板虚拟 DOM 上执行 JS，代码在 async 上下文中执行，可以直接使用顶层 `await`；`console` 输出会随执行实时返回，`console.crop` 截取的图片会一并返回。
