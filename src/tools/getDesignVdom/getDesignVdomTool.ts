@@ -29,16 +29,19 @@ const inputSchema = z.object({
 
 export type getDesignVdomParams = z.output<typeof inputSchema>;
 
-type VdomComment = {
+type VdomReply = {
   id: string;
   name: string;
   content: string;
+  date?: string;
+  read?: boolean;
+  replies?: VdomReply[];
+};
+
+type VdomComment = VdomReply & {
   x: number;
   y: number;
-  date?: string;
   lid?: string;
-  read?: boolean;
-  replies?: VdomComment[];
 };
 
 interface BoardSize {
@@ -53,6 +56,25 @@ function toBoardPoint(comment: DesignComment, board: BoardSize) {
   };
 }
 
+function toVdomReply(comment: DesignComment, includeRead: boolean): VdomReply {
+  const date =
+    comment.create_time === undefined
+      ? undefined
+      : new Date(comment.create_time * 1000).toISOString();
+  const value: VdomReply = {
+    id: comment.id,
+    name: comment.user.name,
+    content: comment.content,
+    date,
+  };
+
+  if (includeRead) value.read = comment.read === true;
+  if (comment.replies.length > 0) {
+    value.replies = comment.replies.map((reply) => toVdomReply(reply, includeRead));
+  }
+  return value;
+}
+
 function toVdomComment(
   comment: DesignComment,
   document: LanhuDocument,
@@ -60,27 +82,12 @@ function toVdomComment(
   includeRead: boolean,
 ): VdomComment {
   const { x, y } = toBoardPoint(comment, board);
-  const date =
-    comment.create_time === undefined
-      ? undefined
-      : new Date(comment.create_time * 1000).toISOString();
-  const value: VdomComment = {
-    id: comment.id,
-    name: comment.user.name,
-    content: comment.content,
+  return {
+    ...toVdomReply(comment, includeRead),
     x,
     y,
-    date,
     lid: document.elementFromPoint(x, y)?.lid,
   };
-
-  if (includeRead) value.read = comment.read === true;
-  if (comment.replies.length > 0) {
-    value.replies = comment.replies.map((reply) =>
-      toVdomComment(reply, document, board, includeRead),
-    );
-  }
-  return value;
 }
 
 function selectComments(comments: readonly DesignComment[], mode: 'unread' | 'read' | 'all') {

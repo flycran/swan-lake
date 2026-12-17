@@ -211,7 +211,10 @@ describe('getDesignVdomTool', () => {
       info: {},
       version: {
         comments: [
-          designComment({ id: 'unread' }),
+          designComment({
+            id: 'unread',
+            replies: [designComment({ id: 'reply', content: '回复' })],
+          }),
           designComment({ id: 'read', content: '已读', read: true }),
         ],
       },
@@ -230,12 +233,23 @@ describe('getDesignVdomTool', () => {
       y: 65,
       date: '2026-12-16T17:22:21.000Z',
       lid: 'comment-target',
+      replies: [
+        {
+          id: 'reply',
+          name: '张三',
+          content: '回复',
+          date: '2026-12-16T17:22:21.000Z',
+        },
+      ],
     });
   });
 
   it('read 和 all 按已读状态筛选评论，all 额外输出 read', async () => {
     const comments = [
-      designComment({ id: 'unread' }),
+      designComment({
+        id: 'unread',
+        replies: [designComment({ id: 'reply', content: '回复', read: true })],
+      }),
       designComment({ id: 'read', content: '已读', read: true }),
     ];
     mockedLoad.mockResolvedValue({ info: {}, version: { comments }, tree: textNode([]) } as never);
@@ -247,7 +261,19 @@ describe('getDesignVdomTool', () => {
 
     const allResult = await callGetDesignVdom(client, { comments: 'all' });
     expect(JSON.parse(jsonBlock(allResult))).toEqual([
-      expect.objectContaining({ id: 'unread', read: false }),
+      expect.objectContaining({
+        id: 'unread',
+        read: false,
+        replies: [
+          {
+            id: 'reply',
+            name: '张三',
+            content: '回复',
+            date: '2026-12-16T17:22:21.000Z',
+            read: true,
+          },
+        ],
+      }),
       expect.objectContaining({ id: 'read', read: true }),
     ]);
   });

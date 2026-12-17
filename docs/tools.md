@@ -243,7 +243,7 @@ HTML 中的元素带 `lid` 属性（图层 ID）和 `name` 属性（图层名，
 
 `comments` 默认返回未读评论；传 `false` 不返回评论块；`read` 只返回已读评论；`all` 返回全部评论，并在每条评论上额外返回 `read`。
 
-每条评论包含评论人 `name`、`content`、创建时间 `date`、画板坐标 `x`/`y`、该坐标命中的最近节点 `lid` 和 `replies`。接口返回的 `position_x`/`position_y` 是画板相对百分比，工具会乘以画板尺寸后保留整数部分。有回复时 `replies` 使用同一结构。
+每条评论包含评论人 `name`、`content`、创建时间 `date`、画板坐标 `x`/`y`、该坐标命中的最近节点 `lid` 和 `replies`。接口返回的 `position_x`/`position_y` 是画板相对百分比，工具会乘以画板尺寸后保留整数部分。回复不挂在画板上，因此 `replies` 不包含 `x`/`y` 和 `lid`。
 
 ## runDesignRuntime
 
