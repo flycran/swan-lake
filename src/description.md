@@ -1,6 +1,6 @@
 # 蓝湖产品工具 MCP
 
-用于浏览蓝湖团队与项目、读取产品文档、查看总看板、读取设计图结构和导出图层资产。不要凭空猜测 ID；优先从用户提供的 URL 或工具返回结果中获取。
+用于浏览蓝湖团队与项目、读取产品文档、查看总看板、读取设计图结构和样式、生成 HTML / CSS / Tailwind 代码与导出图层资产。不要凭空猜测 ID；优先从用户提供的 URL 或工具返回结果中获取。
 
 ## 从 URL 识别参数
 
@@ -18,5 +18,6 @@
 
 - 了解页面分区、功能模块、画板关联或评论位置：`getProjectBoardMap`，需要时配合 `listProjectImages` / `listProjectSectors`。
 - 查看和还原设计图：`getDesignVdom` 拿底图、虚拟 DOM 和评论；需要精确数值或筛选时用 `runDesignRuntime`；整图用 `downloadDesignImage`，切图用 `downloadDesignSlice`，任意节点截图用 `getDesignNodeImage`。
+- 生成设计图代码：直接用 `generateDesignCode` 生成 HTML / CSS 或 Tailwind 代码，不需要先调用 `getDesignVdom`；画板需已开启设计图转代码。
 - 还原后视觉走查：`compareDesignImage`。
 - 读产品文档：`listProductDocuments` 列出文档；Axure 用 `getProductDocumentPages` 看目录、`getProductDocumentPage` 读页面；PDF / Office 用 `downloadProductDocuments` 下载。

@@ -20,7 +20,7 @@
 
 蓝湖 (Lanhu) 产品工具 MCP server，TypeScript 实现。
 
-通过 [MCP](https://modelcontextprotocol.io/) 让 Agent 像团队成员一样使用蓝湖：找到团队和项目、读 PRD 与 Axure 原型、看总看板的分区和评论、读取设计图的结构与样式、导出切图、对比实现效果。让 Agent 在动手写代码之前，先看懂产品和设计。
+通过 [MCP](https://modelcontextprotocol.io/) 让 Agent 像团队成员一样使用蓝湖：找到团队和项目、读 PRD 与 Axure 原型、看总看板的分区和评论、读取设计图的结构与样式、生成 HTML / CSS / Tailwind 代码、导出切图、对比实现效果。让 Agent 在动手写代码之前，先看懂产品和设计。
 
 > 本项目将持续更新维护。欢迎[报告问题](https://github.com/flycran/swan-lake/issues/new?labels=bug)、[提交想法](https://github.com/flycran/swan-lake/issues/new?labels=enhancement)、[参与贡献](CONTRIBUTING.md)。
 
@@ -47,7 +47,7 @@
 | 脚本查询     | 在虚拟 DOM 上执行 JS，筛选、计算、批量读取，不必把整棵图层树塞进上下文                 |
 | 资产导出     | 整图、切图（PNG / SVG）、任意图层截图                                                  |
 | 设计走查     | 设计图与实现截图逐像素对比，给出差异区域和候选图层                                     |
-| 设计图转代码 | 开发中                                                                                 |
+| 设计图转代码 | 将画板生成 HTML + CSS 或 Tailwind 代码（需在蓝湖开启该功能）                           |
 
 ## ✨为什么是 Swan Lake
 
@@ -86,7 +86,7 @@ Swan Lake 会把自身输出与蓝湖标注面板对同一份设计稿的结果�
 | 项目             | Swan Lake                                                   | [dsphper/lanhu-mcp](https://github.com/dsphper/lanhu-mcp) | [MrDgbot/lanhu-mcp](https://github.com/MrDgbot/lanhu-mcp) |
 | ---------------- | ----------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
 | 实现             | TypeScript                                                  | Python + Playwright                                       | TypeScript                                                |
-| 定位             | 蓝湖产品工具：项目、文档、总看板、设计图                    | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
+| 定位             | 蓝湖产品工具：项目、文档、总看板、设计图、转代码            | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
 | 设计数据形态     | 带计算样式的虚拟 DOM                                        | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
 | 任意脚本查询     | ✅ `runDesignRuntime`                                       | —                                                         | —                                                         |
 | 依赖真实浏览器   | 否，可选                                                    | 是，需要 Chromium                                         | 否                                                        |
@@ -165,6 +165,7 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 
 - 「看一下这个项目的总看板，告诉我登录流程涉及哪些页面」
 - 「把这个画板的首页还原成 React 组件」
+- 「把这个画板生成 HTML 和 Tailwind 代码」
 - 「这是实现截图，和设计稿对比一下哪里不一致」
 - 「读一下这个 Axure 文档的注册页，总结校验规则」
 
@@ -172,29 +173,31 @@ Agent 会根据任务自行选择工具。蓝湖 URL 里的 `pid` / `project_id`
 
 ## 🧰工具
 
-| 分类       | 工具                                 | 用途                                         |
-| ---------- | ------------------------------------ | -------------------------------------------- |
-| 团队与项目 | `listTeams`                          | 列出当前账号加入的全部团队                   |
-|            | `listTeamProjects`                   | 列出指定团队下的全部项目                     |
-|            | `listProjectSectors`                 | 列出项目下的分组                             |
-|            | `listProjectImages`                  | 列出项目下的画板（可按分组过滤、搜索、分页） |
-| 总看板     | `getProjectBoardMap`                 | 生成分组报告（分组、行、附近、连线、评论）   |
-| 设计图     | `getDesignVdom`                      | 获取画板底图、虚拟 DOM（HTML）和画板评论     |
-|            | `runDesignRuntime`                   | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式 |
-|            | `downloadDesignImage`                | 下载整张画板原图                             |
-|            | `downloadDesignSlice`                | 按 `lid` 导出切图（PNG / SVG）               |
-|            | `getDesignNodeImage`                 | 按 `lid` 从底图裁剪截图                      |
-| 设计走查   | `compareDesignImage`（实验性）       | 设计图与实现截图对比，返回差异区域与候选图层 |
-| 产品文档   | `listProductDocuments`（实验性）     | 列出项目下的产品文档                         |
-|            | `getProductDocumentPages`（实验性）  | 读取 Axure 文档的页面目录                    |
-|            | `getProductDocumentPage`（实验性）   | 读取 Axure 单个页面的 HTML 或截图            |
-|            | `downloadProductDocuments`（实验性） | 下载 PDF / Word / PPT / Excel 源文件         |
+| 分类         | 工具                                 | 用途                                           |
+| ------------ | ------------------------------------ | ---------------------------------------------- |
+| 团队与项目   | `listTeams`                          | 列出当前账号加入的全部团队                     |
+|              | `listTeamProjects`                   | 列出指定团队下的全部项目                       |
+|              | `listProjectSectors`                 | 列出项目下的分组                               |
+|              | `listProjectImages`                  | 列出项目下的画板（可按分组过滤、搜索、分页）   |
+| 总看板       | `getProjectBoardMap`                 | 生成分组报告（分组、行、附近、连线、评论）     |
+| 设计图       | `getDesignVdom`                      | 获取画板底图、虚拟 DOM（HTML）和画板评论       |
+|              | `runDesignRuntime`                   | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式   |
+|              | `downloadDesignImage`                | 下载整张画板原图                               |
+|              | `downloadDesignSlice`                | 按 `lid` 导出切图（PNG / SVG）                 |
+|              | `getDesignNodeImage`                 | 按 `lid` 从底图裁剪截图                        |
+| 设计图转代码 | `generateDesignCode`                 | 生成 HTML + CSS 或 Tailwind 代码（需画板开启） |
+| 设计走查     | `compareDesignImage`（实验性）       | 设计图与实现截图对比，返回差异区域与候选图层   |
+| 产品文档     | `listProductDocuments`（实验性）     | 列出项目下的产品文档                           |
+|              | `getProductDocumentPages`（实验性）  | 读取 Axure 文档的页面目录                      |
+|              | `getProductDocumentPage`（实验性）   | 读取 Axure 单个页面的 HTML 或截图              |
+|              | `downloadProductDocuments`（实验性） | 下载 PDF / Word / PPT / Excel 源文件           |
 
 参数和返回值的说明由工具定义直接提供给 Agent，不需要单独查阅。想了解这些工具为什么这样设计，见[工具设计](docs/tools.md)。
 
 ## 📤输出说明
 
 - 图片类工具默认直接返回 MCP image 内容，适合 AI 直接查看。
+- 代码生成默认返回代码块；传 `textOutput: "file"` 时写入系统临时目录的 `swan-lake/file/` 并返回路径。
 - 传 `output: "path"` 时，文件写入系统临时目录的 `swan-lake/file/` 下，并返回绝对路径。
 - 画板底图默认 `1x`：像素与画板设计坐标 1:1，目测的像素坐标可以直接当作设计坐标。切图与节点截图默认 `2x`。
 

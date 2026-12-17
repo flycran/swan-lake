@@ -8,7 +8,7 @@ import path from 'node:path';
 import type { CallToolResult, ContentBlock } from '@modelcontextprotocol/server';
 import { v4 } from 'uuid';
 import packageJson from '../package.json';
-import { getNewerVersion, kickUpdateCheck } from './update-check';
+import { getNewerVersion, kickUpdateCheck, releaseUrl } from './update-check';
 import { type AppMimeType, extractExt, TEMP_NAMESPACE, toBuffer } from './utils/assetOutput';
 
 /** 工具异常 */
@@ -161,7 +161,7 @@ export function toolWrap<Args, Ctx>(
       const newer = getNewerVersion();
       if (newer) {
         notices.push(
-          `发现新版本 [${newer}](https://github.com/flycran/swan-lake/releases/tag/v${newer})（当前 ${packageJson.version}），建议及时更新获得修复和最新功能。`,
+          `发现新版本 [${newer}](${releaseUrl(newer)})（当前 ${packageJson.version}），建议及时更新获得修复和最新功能。`,
         );
       }
       store.blocks.push(...store.resources);

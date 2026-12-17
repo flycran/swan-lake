@@ -1,7 +1,7 @@
 {
   "name": "@swan-lake/mcp",
   "version": "0.7.2",
-  "description": "蓝湖 (Lanhu) 产品工具 MCP server：团队项目、产品文档、总看板、设计图读取与走查",
+  "description": "蓝湖 (Lanhu) 产品工具 MCP server：团队项目、产品文档、总看板、设计图读取、走查与转代码",
   "keywords": [
     "mcp",
     "model-context-protocol",
@@ -56,6 +56,7 @@
     "reverse:prepare": "bun run scripts/reverse/prepare.ts",
     "reverse:diff": "bun run scripts/reverse/diff.ts",
     "preview": "bun run --watch src/lanhu/render/preview/index.ts",
+    "codegen:preview": "bun run --watch src/lanhu/codegen/preview/index.ts",
     "preview:group": "bun run --watch src/lanhu/grouping/preview/index.ts"
   },
   "dependencies": {
@@ -85,6 +86,8 @@
     "quick-lru": "^8.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "tailwindcss": "4.3.5",
+    "twirlwind": "0.4.2",
     "typescript": "6",
     "uuid": "^14.0.3",
     "vitest": "^5.1.1",

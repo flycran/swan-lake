@@ -67,6 +67,7 @@ bun run test -- src/lanhu/render/runtime.test.ts
 | `src/tools/`          | 每个工具一个目录，含定义、输入 schema、实现、测试和模型侧说明 `.md` |
 | `src/lanhu/api/`      | 蓝湖接口请求与认证                                                  |
 | `src/lanhu/design/`   | 设计源转换、图层模型与图层树构建                                    |
+| `src/lanhu/codegen/`  | 设计图转代码元数据模型、结构与样式分离引擎                          |
 | `src/lanhu/render/`   | 虚拟 DOM、样式计算、CSS 变量、脚本运行时和本地预览                  |
 | `src/lanhu/grouping/` | 总看板分组算法及其可视化实验台                                      |
 | `src/lanhu/asset/`    | 设计图下载、切图、裁剪与缩放                                        |
@@ -119,6 +120,11 @@ bun run test -- src/lanhu/render/runtime.test.ts
 - 修改布局、样式或虚拟 DOM 输出后，按 [标注文本对比](docs/design-compare.md)做校验；没有登录态时可回放已录制的 `official.json`。
 - 调整分组算法时，用 `bun run preview:group` 在[分组算法实验台](src/lanhu/grouping/preview/README.md)里验证。
 - 不要提交蓝湖线上 chunk、生产设计数据、未脱敏样本或企业设计稿直链。
+
+### 设计图转代码
+
+- 生成器只编译蓝湖提供的转代码元数据，不自行推断图层布局。
+- 用 `bun run codegen:preview` 并排检查设计图与生成结果，切换 CSS、内联和 Tailwind 三种格式；预览需要配置 `LANHU_COOKIE` 和 `CONTRACT_CHECK_PROJECT_ID`，默认监听 `http://localhost:6273`。
 
 ### 蓝湖 API 与契约
 

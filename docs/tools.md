@@ -4,7 +4,7 @@
 
 ## 定位
 
-Swan Lake 是蓝湖产品工具，而不只是设计图读取器。团队、项目、总看板、评论、产品文档和设计图都在同一个蓝湖工作区里，Agent 要完成一个产品任务（理解需求、还原页面、走查实现），需要在它们之间来回跳转。把这些能力放进同一个 MCP server，Agent 才能从一个蓝湖链接出发自主找到需要的信息，而不是让用户手动找 ID、复制文档内容。
+Swan Lake 是蓝湖产品工具，而不只是设计图读取器。团队、项目、总看板、评论、产品文档、设计图和转代码能力都在同一个蓝湖工作区里，Agent 要完成一个产品任务（理解需求、还原页面、生成代码、走查实现），需要在它们之间来回跳转。把这些能力放进同一个 MCP server，Agent 才能从一个蓝湖链接出发自主找到需要的信息，而不是让用户手动找 ID、复制文档内容。
 
 设计图是其中最重要、最复杂的一块，所以下面的篇幅也最多。
 
@@ -15,9 +15,11 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 - **定位项目**：`listTeams` → `listTeamProjects` → `listProjectSectors` / `listProjectImages`。用户没给 ID 时从这里开始，产出 `project_id` 和 `image_id`，其余所有工具都用这两个 ID。
 - **理解总看板**：`getProjectBoardMap`。回答「项目有哪些页面、怎么组织、哪里有连线或评论」。
 - **读设计图**：`getDesignVdom` 拿底图、虚拟 DOM 和评论；要精确数值时 `runDesignRuntime`；要资产时 `downloadDesignImage` / `downloadDesignSlice` / `getDesignNodeImage`。后两类工具依赖 `getDesignVdom` 输出的 `lid`。
+- **设计图转代码**：`generateDesignCode` 直接按蓝湖的转代码元数据生成 HTML / CSS / Tailwind；画板需已开启该能力。
 - **走查**：`compareDesignImage`。输入是设计图和实现截图，输出的候选 `lid` 可以回到 `getDesignVdom` / `runDesignRuntime` 看样式。
 - **读产品文档**：`listProductDocuments` → `getProductDocumentPages` / `getProductDocumentPage`，PDF / Office 用 `downloadProductDocuments`。
-- **设计图转代码**：开发中。
+
+定位项目是多数任务的前置；总看板、设计图、产品文档是并列的三类内容，共用定位阶段拿到的 `project_id`；走查和设计图转代码都以具体画板为起点。
 
 ### 浏览：列表工具与总看板
 
@@ -48,9 +50,11 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 
 归一化是 Swan Lake 的核心价值：LLM 按 DOM 语义理解布局，和它在蓝湖面板看到的一致；Figma、MasterGo 等不同来源的差异在这一层被吸收。
 
-## `lid`：贯穿所有设计工具的图层标识
+## `lid`：图层查询与导出的公共标识
 
 `lid` 来自蓝湖的图层 id，在 `getDesignVdom` 的 HTML、`runDesignRuntime` 的 `element.lid`、`downloadDesignSlice` / `getDesignNodeImage` 的入参里是同一个值。Agent 看到它之后，可以直接用于导出和截图，不需要再换算。
+
+设计图转代码不使用 `lid`，而是直接按画板生成整页代码。
 
 ## `runDesignRuntime`
 
@@ -64,7 +68,7 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 
 ## 坐标与倍率
 
-所有坐标都是画板坐标系，单位 px。 
+所有坐标都是画板坐标系，单位 px。
 
 - 底图默认 1x：像素和设计坐标 1:1，LLM 目测的像素坐标可以直接当设计坐标用。
 - 切图和节点截图默认 2x：源切图通常是 2x / 3x，2x 是画质和体积的平衡；`scale` 可以显式改倍率，源不是目标倍率时重采样。SVG 是矢量，原样返回。
@@ -92,6 +96,6 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 
 ## 设计图转代码
 
-开发中。完成后会在这里补充转换策略和与虚拟 DOM、运行时的关系。
+`generateDesignCode` 直接读取蓝湖为画板生成的转代码元数据，转换成 HTML 与样式。它不从虚拟 DOM 反推布局，虚拟 DOM 与转代码是两条独立路径：前者用于理解设计，后者用于直接产出代码。因此只有已在蓝湖开启设计图转代码的画板可以使用该工具。
 
-     
+转换结果分成结构层和样式层：结构层决定标签层级，样式层保存归一化后的 CSS 声明；`format` 决定如何组合两者。`tailwind` 使用精确值转换，颜色不做近似匹配，必要时回退到任意值或任意属性，仍无法无损表达时直接报错。

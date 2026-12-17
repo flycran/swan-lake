@@ -1,11 +1,10 @@
 /**
- * 悬浮样式面板：显示选中节点经 convertNodeStyle 计算出的 CSS 属性。
+ * 悬浮样式面板：显示后端随预览数据提供的选中节点样式。
  *
  * 面板只读，不参与画布渲染——预览视觉由底图承担，这里的样式用于核对
  * 转换器输出的属性值与官方语义。
  */
-import type { SketchLayerNode } from '../../design/tree';
-import { convertNodeStyle } from '../style';
+import type { PreviewNode } from './model';
 
 function escapeHtml(text: string): string {
   return text
@@ -22,13 +21,13 @@ const row = (key: string, value: string): string =>
 const section = (title: string): string => `<div class="panel-section">${escapeHtml(title)}</div>`;
 
 /** 挂载面板，返回更新函数：传入 null 显示空态 */
-export function mountPanel(container: HTMLElement): (node: SketchLayerNode | null) => void {
-  const render = (node: SketchLayerNode | null): void => {
+export function mountPanel(container: HTMLElement): (node: PreviewNode | null) => void {
+  const render = (node: PreviewNode | null): void => {
     if (!node) {
       container.innerHTML = '<div class="panel-empty">点击画布中的元素查看样式</div>';
       return;
     }
-    const { style, unrepresented, textRuns } = convertNodeStyle(node);
+    const { style, unrepresented, textRuns } = node;
     const parts: string[] = [
       `<div class="panel-head"><div class="panel-name">${escapeHtml(node.name ?? '(未命名)')}</div>`,
       `<div class="panel-meta">${escapeHtml(node.type ?? 'unknown')}${node.id ? ` · ${escapeHtml(node.id)}` : ''}</div></div>`,
