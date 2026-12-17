@@ -1,7 +1,7 @@
 {
   "name": "@swan-lake/mcp",
   "version": "0.7.2",
-  "description": "蓝湖 (Lanhu) 设计图读取与切图导出的 MCP server",
+  "description": "蓝湖 (Lanhu) 产品工具 MCP server：团队项目、产品文档、总看板、设计图读取、走查与转代码",
   "keywords": [
     "mcp",
     "model-context-protocol",
@@ -9,7 +9,9 @@
     "蓝湖",
     "design",
     "design-to-code",
-    "figma"
+    "figma",
+    "prd",
+    "axure"
   ],
   "homepage": "https://github.com/flycran/swan-lake#readme",
   "repository": {

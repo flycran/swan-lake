@@ -1,23 +1,26 @@
 <div align="center">
 
 <picture>
+
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner-dark.png">
+
   <img src="assets/brand/banner-light.png" width="520px" alt="Swan Lake" width="720">
+
 </picture>
 
 ---
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![MCP](https://img.shields.io/badge/MCP-Compatible-green.svg)](https://modelcontextprotocol.io/)
-[![version](https://img.shields.io/npm/v/@swan-lake/mcp.svg)](https://www.npmjs.com/package/@swan-lake/mcp)
-[![Release](https://img.shields.io/github/v/release/flycran/swan-lake)](https://github.com/flycran/swan-lake/releases)
-[![CI](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flycran/swan-lake/actions/workflows/ci.yml)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+![MCP](https://img.shields.io/badge/MCP-Compatible-green.svg)
+![version](https://img.shields.io/npm/v/@swan-lake/mcp.svg)
+![Release](https://img.shields.io/github/v/release/flycran/swan-lake)
+![CI](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)
 
 </div>
 
-蓝湖 (Lanhu) 设计图 MCP server，TypeScript 实现。
+蓝湖 (Lanhu) 产品工具 MCP server，TypeScript 实现。
 
-通过[MCP](https://modelcontextprotocol.io/)向Agent提供访问蓝湖设计设计图的能力。查询设计图、读取设计图底图与结构和样式、在虚拟JS运行时执行脚本查询布局和样式、导出整图 / 切图 / 任意图层截图。提升设计还原、设计走查和设计稿转代码的能力。
+通过 [MCP](https://modelcontextprotocol.io/) 让 Agent 像团队成员一样使用蓝湖：找到团队和项目、读 PRD 与 Axure 原型、看总看板的分区和评论、读取设计图的结构与样式、生成 HTML / CSS / Tailwind 代码、导出切图、对比实现效果。让 Agent 在动手写代码之前，先看懂产品和设计。
 
 > 本项目将持续更新维护。欢迎[报告问题](https://github.com/flycran/swan-lake/issues/new?labels=bug)、[提交想法](https://github.com/flycran/swan-lake/issues/new?labels=enhancement)、[参与贡献](CONTRIBUTING.md)。
 
@@ -33,11 +36,24 @@
 
 手动配置见 [快速开始](#快速开始)。
 
+## ✨功能一览
+
+| 能力         | 说明                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------- |
+| 团队与项目   | 列出账号下的团队、团队下的项目、项目里的分组和画板，不需要用户手动找 ID                |
+| 产品文档     | 列出 PRD / 原型等文档；Axure 可读页面目录、页面 HTML 或截图；PDF / Office 可下载源文件 |
+| 总看板       | 按位置生成「区域 → 邻近组 → 行」大纲，带画板连线和评论位置                             |
+| 设计图       | 底图 + 带计算样式的虚拟 DOM，可按 `lid` / 名称 / 文本 / 坐标定位图层                   |
+| 脚本查询     | 在虚拟 DOM 上执行 JS，筛选、计算、批量读取，不必把整棵图层树塞进上下文                 |
+| 资产导出     | 整图、切图（PNG / SVG）、任意图层截图                                                  |
+| 设计走查     | 设计图与实现截图逐像素对比，给出差异区域和候选图层                                     |
+| 设计图转代码 | 将画板生成 HTML + CSS 或 Tailwind 代码（需在蓝湖开启该功能）                           |
+
 ## ✨为什么是 Swan Lake
 
 ### 虚拟 DOM，而不是原始 JSON
 
-蓝湖接口返回的是各设计工具的源 JSON，层级、坐标、颜色、字体分散在源格式各自的字段里；要还原 UI，得先把这些字段翻译成渲染语义。Swan Lake 在读取时完成归一化，直接输出带`style`样式的类 HTML 节点，AI 按 DOM 树就能理解布局，就跟你在蓝湖面板看到的一样。
+蓝湖接口返回的是各设计工具的源 JSON，层级、坐标、颜色、字体分散在源格式各自的字段里；要还原 UI，得先把这些字段翻译成渲染语义。Swan Lake 在读取时完成归一化，直接输出带 `style` 样式的类 HTML 节点，AI 按 DOM 树就能理解布局，就和你在蓝湖面板看到的一样。
 
 ```xml
 <view>
@@ -50,12 +66,6 @@
 Swan Lake 通过 `runDesignRuntime` 在虚拟 DOM 上提供了一个轻量 JS 运行时。运行时不启动浏览器，毫秒级启动。LLM 不必把整棵图层树塞进上下文，而是写一段脚本查询、计算，只读取真正需要的信息。底图默认 1x，目测像素可以直接当作画板坐标。
 
 ```js
-console.table(
-  [...document.querySelectorAll('text')]
-    .filter((e) => parseFloat(e.style.fontSize) >= 24)
-    .map((e) => ({ text: e.textContent, size: e.style.fontSize, color: e.style.color })),
-);
-
 // 定位图层：完整命中栈、按文本、按图层名、可切图层清单
 console.log(document.elementsFromPoint(24, 24));
 console.log(document.findByText('设置'));
@@ -67,37 +77,33 @@ console.log([...document.querySelectorAll('[slice~="svg"]')]);
 
 Swan Lake 读取蓝湖的源数据并自行归一化，从设计之初就兼容从任何工具导入蓝湖的设计图。目前 Figma 与 MasterGo 已有完整样本，通过脚本检查保证与蓝湖内核结果严格一致。
 
+### 与蓝湖一致
+
+Swan Lake 会把自身输出与蓝湖标注面板对同一份设计稿的结果逐值比对，并检查蓝湖接口的数据结构有没有变化。发现不一致时，修复方案马上就能落地。详细流程见[蓝湖前端逆向](docs/reverse-runbook.md)。
+
 ### 与主流方案的对比
 
 | 项目             | Swan Lake                                                   | [dsphper/lanhu-mcp](https://github.com/dsphper/lanhu-mcp) | [MrDgbot/lanhu-mcp](https://github.com/MrDgbot/lanhu-mcp) |
 | ---------------- | ----------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
 | 实现             | TypeScript                                                  | Python + Playwright                                       | TypeScript                                                |
+| 定位             | 蓝湖产品工具：项目、文档、总看板、设计图、转代码            | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
 | 设计数据形态     | 带计算样式的虚拟 DOM                                        | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
 | 任意脚本查询     | ✅ `runDesignRuntime`                                       | —                                                         | —                                                         |
-| 依赖真实浏览器   | 否，linkedom 虚拟 DOM                                       | 是，需要 Chromium                                         | 否                                                        |
+| 依赖真实浏览器   | 否，可选                                                    | 是，需要 Chromium                                         | 否                                                        |
 | 设计图与截图对比 | ✅ `compareDesignImage`（实验性）                           | —                                                         | —                                                         |
 | 产品文档         | ✅ Axure 页面 HTML / 截图；PDF、Office 源文件下载（实验性） | Axure 页面文本与截图                                      | 未确认                                                    |
-| 费用/额度        | 免费开源                                                    | 免费开源                                                  | 免费开源                                                  |
-| 主要定位         | 设计数据读取、还原与走查                                    | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
+| 总看板           | ✅ 分组大纲、连线、评论位置                                 | —                                                         | —                                                         |
 
 以上对比依据各项目公开文档整理，能力范围以其最新说明为准。
 
-## 🧪可靠性是怎么保证的
-
-Swan Lake 希望你在它这里看到的效果，和蓝湖网站上一模一样。
-
-为此，Swan Lake 会把两边对同一份设计稿的生成结果放在一起严格比对：你在蓝湖看到的每一个节点，大小、位置和样式都要和 Swan Lake 的解析结果一致。
-
-Swan Lake 会检查蓝湖接口返回的数据结构有没有变。比对或检查发现不一致时，修复方案马上就能落地。
-
 ## 👥多项目、多团队和多账户
 
-Swan Lake 内置项目和团队查询能力，需要的时候 Agent 可以自主定位到具体项目
+Swan Lake 内置项目和团队查询能力，需要的时候 Agent 可以自主定位到具体项目。
 
-为了安全性考虑，Swan Lake 不支持工具层传入 Cookie，如果需要多账户支持，有两种方案：
+为了安全性考虑，Swan Lake 不支持工具层传入 Cookie。如果需要多账户支持，有两种方案：
 
-1. 项目级 MCP Config（推荐）：在项目根目录创建 `.mcp.json` 文件（具体支持查阅你所使用的Agent），配置独立的账户（注意[安全性](#安全提示)）。
-2. 多 MCP name：用多个 name 分别为不同的账户设置独立的mcp配置。
+1. 项目级 MCP Config（推荐）：在项目根目录创建 `.mcp.json` 文件（具体支持查阅你所使用的 Agent），配置独立的账户（注意[安全性](#安全提示)）。
+2. 多 MCP name：用多个 name 分别为不同的账户设置独立的 MCP 配置。
 
 ## 📋要求
 
@@ -105,17 +111,7 @@ Swan Lake 内置项目和团队查询能力，需要的时候 Agent 可以自主
 - 开发与发布：Bun 1.4.2+
 - 浏览器：可选。产品文档的页面截图需要 Chromium，推荐 `npx playwright-core install chromium`；不安装也能使用其它功能
 
-### 关于浏览器内核
-
-Swan Lake 可以在不依赖 Chromium 的情况下使用大部分功能，但建议配置 Chromium 强化能力。
-
-默认只用 Playwright 管理的 Chromium，不会自动探测或用你系统里的浏览器。不装内核时，除产品文档截图外的功能都正常。
-
-```bash
-npx playwright-core install chromium
-```
-
-已经装了 Chrome / Edge，也可以用环境变量指定，任选一个：
+默认只用 Playwright 管理的 Chromium，不会自动探测系统里的浏览器。已经装了 Chrome / Edge，也可以通过环境变量指定，任选一个：
 
 | 变量                           | 说明                                                   |
 | ------------------------------ | ------------------------------------------------------ |
@@ -123,7 +119,7 @@ npx playwright-core install chromium
 | `SWAN_LAKE_BROWSER_CHANNEL`    | Playwright `channel` 值，原样透传给 Playwright         |
 | `SWAN_LAKE_BROWSER_CDP`        | 已开启调试端口的浏览器地址，如 `http://127.0.0.1:9222` |
 
-同时设置多个会报配置冲突。详细说明见 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md#浏览器可选)。
+同时设置多个会报配置冲突。
 
 ## 🚀快速开始
 
@@ -163,47 +159,47 @@ Claude Code 可以直接用命令注册：
 claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@latest
 ```
 
+### 3. 开始使用
+
+直接把蓝湖链接发给 Agent，或者用自然语言描述需求即可：
+
+- 「看一下这个项目的总看板，告诉我登录流程涉及哪些页面」
+- 「把这个画板的首页还原成 React 组件」
+- 「把这个画板生成 HTML 和 Tailwind 代码」
+- 「这是实现截图，和设计稿对比一下哪里不一致」
+- 「读一下这个 Axure 文档的注册页，总结校验规则」
+
+Agent 会根据任务自行选择工具。蓝湖 URL 里的 `pid` / `project_id` / `image_id` / `tid` / `team_id` 都可以直接使用，没有 ID 时 Agent 会先列团队和项目再向你确认。
+
 ## 🧰工具
 
-| 工具                                 | 用途                                             |
-| ------------------------------------ | ------------------------------------------------ |
-| `listTeams`                          | 列出当前账号加入的全部团队                       |
-| `listTeamProjects`                   | 列出指定团队下的全部项目                         |
-| `listProjectSectors`                 | 列出项目下的分组                                 |
-| `listProjectImages`                  | 列出项目下的画板（可按分组过滤、搜索、分页）     |
-| `getProjectBoardMap`                 | 生成总看板分组报告（分组、行、附近、连线、评论） |
-| `getDesignVdom`                      | 获取画板底图、虚拟 DOM（HTML）和画板评论         |
-| `generateDesignCode`                 | 将画板生成 HTML / CSS / Tailwind 代码            |
-| `runDesignRuntime`                   | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式     |
-| `downloadDesignImage`                | 下载整张画板原图                                 |
-| `downloadDesignSlice`                | 按 `lid` 导出切图（PNG / SVG）                   |
-| `getDesignNodeImage`                 | 按 `lid` 从底图裁剪截图                          |
-| `compareDesignImage`（实验性）       | 设计图与实现截图对比，返回差异区域与候选图层     |
-| `listProductDocuments`（实验性）     | 列出项目下的产品文档                             |
-| `downloadProductDocuments`（实验性） | 下载 PDF / Word / PPT / Excel 源文件             |
-| `getProductDocumentPages`（实验性）  | 读取 Axure 文档的页面目录                        |
-| `getProductDocumentPage`（实验性）   | 读取 Axure 单个页面的 HTML 或截图                |
+| 分类         | 工具                                 | 用途                                           |
+| ------------ | ------------------------------------ | ---------------------------------------------- |
+| 团队与项目   | `listTeams`                          | 列出当前账号加入的全部团队                     |
+|              | `listTeamProjects`                   | 列出指定团队下的全部项目                       |
+|              | `listProjectSectors`                 | 列出项目下的分组                               |
+|              | `listProjectImages`                  | 列出项目下的画板（可按分组过滤、搜索、分页）   |
+| 总看板       | `getProjectBoardMap`                 | 生成分组报告（分组、行、附近、连线、评论）     |
+| 设计图       | `getDesignVdom`                      | 获取画板底图、虚拟 DOM（HTML）和画板评论       |
+|              | `runDesignRuntime`                   | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式   |
+|              | `downloadDesignImage`                | 下载整张画板原图                               |
+|              | `downloadDesignSlice`                | 按 `lid` 导出切图（PNG / SVG）                 |
+|              | `getDesignNodeImage`                 | 按 `lid` 从底图裁剪截图                        |
+| 设计图转代码 | `generateDesignCode`                 | 生成 HTML + CSS 或 Tailwind 代码（需画板开启） |
+| 设计走查     | `compareDesignImage`（实验性）       | 设计图与实现截图对比，返回差异区域与候选图层   |
+| 产品文档     | `listProductDocuments`（实验性）     | 列出项目下的产品文档                           |
+|              | `getProductDocumentPages`（实验性）  | 读取 Axure 文档的页面目录                      |
+|              | `getProductDocumentPage`（实验性）   | 读取 Axure 单个页面的 HTML 或截图              |
+|              | `downloadProductDocuments`（实验性） | 下载 PDF / Word / PPT / Excel 源文件           |
 
-完整的参数、返回值和示例见 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)。
-
-### 典型流程
-
-1. 从蓝湖 URL 读取项目与画板：`?pid=<project_id>`、`?image_id=<image_id>`。
-2. 不知道项目 ID 时，用 `listTeams` / `listTeamProjects` 列出项目。
-3. 只有项目 ID 时，先用 `listProjectSectors` / `listProjectImages` 定位画板；先用 `getProjectBoardMap` 看分组、行、附近组、连线和评论。
-4. 用 `getDesignVdom` 同时拿到底图（1x，目测坐标即设计坐标）和虚拟 DOM，先理解视觉，再按 `lid` / `name` / `[slice]` 定位结构。
-5. 需要精确数值时用 `runDesignRuntime`：按文本用 `document.findByText`，按名称用 `[name="…"]`，坐标命中用 `document.elementsFromPoint`；再读取 `element.style` / `element.layout`。
-6. 按需导出：整图用 `downloadDesignImage`，切图用 `downloadDesignSlice`，任意节点用 `getDesignNodeImage`。
-7. 还原后走查：用 `compareDesignImage` 对比设计图与实现截图，按差异区域和候选 `lid` 定位问题。
+参数和返回值的说明由工具定义直接提供给 Agent，不需要单独查阅。想了解这些工具为什么这样设计，见[工具设计](docs/tools.md)。
 
 ## 📤输出说明
 
 - 图片类工具默认直接返回 MCP image 内容，适合 AI 直接查看。
-- 传 `output: "path"` 时，文件写入系统临时目录的 `swan-lake/file/` 下，并返回绝对路径。文件名使用随机 UUID，避免撞名。
-- 图片输出默认 `1x`：像素与画板设计坐标 1:1，LLM 目测的像素坐标可以直接当作设计坐标。切图与节点截图默认 `2x`；`scale` 可显式改目标倍率。
-- 批量切图 / 截图时，单个图层失败不会影响其他图层，失败项以文本列出。
-
-详细行为与参数默认值查看 [工具参考](https://github.com/flycran/swan-lake/blob/main/docs/tools.md)。
+- 代码生成默认返回代码块；传 `textOutput: "file"` 时写入系统临时目录的 `swan-lake/file/` 并返回路径。
+- 传 `output: "path"` 时，文件写入系统临时目录的 `swan-lake/file/` 下，并返回绝对路径。
+- 画板底图默认 `1x`：像素与画板设计坐标 1:1，目测的像素坐标可以直接当作设计坐标。切图与节点截图默认 `2x`。
 
 ## 🔒安全提示
 
@@ -215,9 +211,10 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 
 ## 📚深入文档
 
-- [工具参考](docs/tools.md)
-- [蓝湖前端逆向工程](docs/reverse-runbook.md)
-- [标注文本对比脚本](docs/design-compare.md)
+- [工具设计](docs/tools.md)：工具分层、虚拟 DOM、运行时和输出约定的设计取舍
+- [蓝湖前端逆向](docs/reverse-runbook.md)：与蓝湖官方转换器对拍、接口契约检测
+- [标注文本对比](docs/design-compare.md)：与蓝湖标注面板的本地校验脚本
+- [LLM 自动获取 Cookie 指南](docs/llm-cookie.md)
 - [贡献指南](CONTRIBUTING.md)
 
 ## 📄License

@@ -1,6 +1,6 @@
 # 贡献指南
 
-感谢你参与 Swan Lake。本项目通过 MCP 把蓝湖设计数据转换成可查询的虚拟 DOM，核心目标是**与蓝湖面板中的结果保持一致**。报告问题、补充样本、改进文档和提交代码都欢迎。
+感谢你参与 Swan Lake。本项目通过 MCP 把蓝湖的团队、项目、产品文档、总看板和设计图开放给 Agent，其中设计数据会转换成可查询的虚拟 DOM，核心目标是**与蓝湖面板中的结果保持一致**。报告问题、补充样本、改进文档和提交代码都欢迎。
 
 ## 可以贡献什么
 
@@ -59,21 +59,23 @@ bun run test -- src/lanhu/render/runtime.test.ts
 
 ### 项目结构
 
-| 路径                 | 内容                                                                |
-| -------------------- | ------------------------------------------------------------------- |
-| `src/index.ts`       | stdio 入口                                                          |
-| `src/server.ts`      | 创建 MCP server 并注册工具                                          |
-| `src/tools/`         | 每个工具一个目录，含定义、输入 schema、实现、测试和模型侧说明 `.md` |
-| `src/lanhu/api/`     | 蓝湖接口请求与认证                                                  |
-| `src/lanhu/design/`  | 设计源转换、图层模型与图层树构建                                    |
-| `src/lanhu/codegen/` | 设计图转代码元数据模型、结构与样式分离引擎                          |
-| `src/lanhu/render/`  | 虚拟 DOM、样式计算、CSS 变量、脚本运行时和本地预览                  |
-| `src/lanhu/asset/`   | 设计图下载、切图、裁剪与缩放                                        |
-| `src/lanhu/compare/` | 标注属性对比与像素级对比                                            |
-| `src/api/`           | 由 OpenAPI 生成的 SDK，不要手改                                     |
-| `src/utils/`         | 跨工具共享的 schema、目标解析、结果与资产输出辅助                   |
-| `mocks/`             | 入库测试样本                                                        |
-| `scripts/`           | 工程化、对拍、契约检测和发布相关脚本                                |
+| 路径                  | 内容                                                                |
+| --------------------- | ------------------------------------------------------------------- |
+| `src/index.ts`        | stdio 入口                                                          |
+| `src/server.ts`       | 创建 MCP server 并注册工具                                          |
+| `src/description.md`  | server 级说明，随 MCP 握手常驻 Agent 上下文                         |
+| `src/tools/`          | 每个工具一个目录，含定义、输入 schema、实现、测试和模型侧说明 `.md` |
+| `src/lanhu/api/`      | 蓝湖接口请求与认证                                                  |
+| `src/lanhu/design/`   | 设计源转换、图层模型与图层树构建                                    |
+| `src/lanhu/codegen/`  | 设计图转代码元数据模型、结构与样式分离引擎                          |
+| `src/lanhu/render/`   | 虚拟 DOM、样式计算、CSS 变量、脚本运行时和本地预览                  |
+| `src/lanhu/grouping/` | 总看板分组算法及其可视化实验台                                      |
+| `src/lanhu/asset/`    | 设计图下载、切图、裁剪与缩放                                        |
+| `src/lanhu/compare/`  | 标注属性对比与像素级对比                                            |
+| `src/api/`            | 由 OpenAPI 生成的 SDK，不要手改                                     |
+| `src/utils/`          | 跨工具共享的 schema、目标解析、结果与资产输出辅助                   |
+| `mocks/`              | 入库测试样本                                                        |
+| `scripts/`            | 工程化、对拍、契约检测和发布相关脚本                                |
 
 ## 开发约定
 
@@ -104,31 +106,51 @@ bun run test -- src/lanhu/render/runtime.test.ts
 
 ### 新增或修改 MCP 工具
 
-- [ ] 在 `src/tools/<name>/<name>Tool.ts` 定义输入 schema 和实现，模型侧描述放在同目录 `<name>.md`，公共参数优先复用 `src/utils/schema.ts`。
+- [ ] 在 `src/tools/<name>/<name>Tool.ts` 定义输入 schema 和实现，公共参数优先复用 `src/utils/schema.ts`。
 - [ ] 在 `src/tools/index.ts` 注册新工具。
 - [ ] 用同目录 `*.test.ts` 覆盖正常、边界和错误路径，mock 蓝湖接口与资产处理。
-- [ ] 更新 `docs/tools.md`；如果工具的公开行为或返回结构变化，同步更新 README 的工具表和必要时 `src/tools/<name>/<name>.md`。
+- [ ] 同步模型侧说明：参数含义写在 zod `.describe()`，工具用途、返回语义和易误解行为写在同目录 `<name>.md`；如果任务路由变化，更新 `src/description.md`。
+- [ ] 更新 README 的工具表；设计层面的变化更新 [工具设计](docs/tools.md)。
 - [ ] 运行 `bun run check:dist`，确认发布产物仍能完成 MCP 握手。
-
-工具的参数、返回值和典型用法统一维护在 [工具参考](docs/tools.md)，不要在多个文档里重复展开。
 
 ### 设计源转换与渲染
 
 - 转换规则以蓝湖官方转换器为黑盒基线，对拍流程见 [蓝湖前端逆向](docs/reverse-runbook.md)。
 - 修改转换器后运行 `bun run reverse:diff`，并只使用 `mocks/` 中的入库样本。
 - 修改布局、样式或虚拟 DOM 输出后，按 [标注文本对比](docs/design-compare.md)做校验；没有登录态时可回放已录制的 `official.json`。
+- 调整分组算法时，用 `bun run preview:group` 在[分组算法实验台](src/lanhu/grouping/preview/README.md)里验证。
 - 不要提交蓝湖线上 chunk、生产设计数据、未脱敏样本或企业设计稿直链。
+
+### 设计图转代码
+
+- 生成器只编译蓝湖提供的转代码元数据，不自行推断图层布局。
+- 用 `bun run codegen:preview` 并排检查设计图与生成结果，切换 CSS、内联和 Tailwind 三种格式；预览需要配置 `LANHU_COOKIE` 和 `CONTRACT_CHECK_PROJECT_ID`，默认监听 `http://localhost:6273`。
 
 ### 蓝湖 API 与契约
 
 - 接口快照维护在 `lanhu-api-reverse.openapi.json`。接口发生变化时更新快照，再运行 `bun run gen:api` 重新生成 `src/api/**`。
 - `bun run check:api-contract` 需要 `LANHU_COOKIE` 和 `CONTRACT_CHECK_*` 环境变量，配置说明见 [蓝湖前端逆向](docs/reverse-runbook.md)。该检查依赖真实账号，在本地按需运行。
 
-### 文档
+## 文档
 
-- 文档使用中文，命令和参数以 `package.json` 及实际工具行为为准。
-- 同一信息尽量只维护一处，其他地方用链接引用。
-- 使用相对链接，并在移动或重命名文档时同步更新引用。
+文档使用中文，命令和参数以 `package.json` 及实际工具行为为准。每份文档有自己的受众，改动前先确认应该写在哪里：
+
+| 文档                                   | 受众                        | 职责                                              |
+| -------------------------------------- | --------------------------- | ------------------------------------------------- |
+| `README.md`                            | 第一次接触项目的使用者      | 功能介绍、使用教程、工具表                        |
+| `CONTRIBUTING.md`                      | PR 协作者                   | 开发、测试、CI、发布流程和开发者注意事项          |
+| `docs/tools.md`                        | 想深入了解工具设计的读者    | 能力分层、虚拟 DOM、运行时、输出约定的设计取舍    |
+| `docs/llm-cookie.md`                   | LLM                         | 自动获取 Cookie 的决策流程，只写 LLM 不知道的信息 |
+| `src/description.md`                   | 使用 MCP 的 LLM，常驻上下文 | 能力概览和任务 → 工具路由                         |
+| `src/tools/<name>/<name>.md`           | 调用该工具的 LLM            | 工具用途、返回语义、易误解的行为                  |
+| zod `.describe()`                      | 调用该工具的 LLM            | 单个参数的含义，每个字段至少一句                  |
+| `src/lanhu/grouping/preview/README.md` | 深度参与的协作者            | 分组算法实验台的作用和使用方法                    |
+| `docs/design-compare.md`               | 深度参与的协作者            | 标注文本对比脚本                                  |
+| `docs/reverse-runbook.md`              | 深度参与的协作者            | 蓝湖前端逆向与契约检测                            |
+
+- 会进入 LLM 上下文的文档（`description.md`、工具 `.md`、`.describe()`）要精简，只写 LLM 缺少后容易误解的信息；通用知识不要写。
+- 同一信息只维护一处，其他地方用相对链接引用；移动或重命名文档时同步更新引用。
+- 用户要求、历史变更和难以维护的关联信息不要写进注释。
 
 ## 提交与 PR
 
@@ -144,11 +166,11 @@ bun run test -- src/lanhu/render/runtime.test.ts
    - 相关 issue；视觉或输出变化时附脱敏后的截图 / 对比结果
 4. CI 会运行 Biome、测试、类型检查、构建产物冒烟和打包检查。提交前运行 `bun run release:verify` 可以提前覆盖主要检查。
 
-维护者会重点关注行为一致性、测试覆盖、向后兼容和文档同步。请及时回复 review 意见；合并由维护者完成。
+Review 会重点关注行为一致性、测试覆盖、向后兼容和文档同步。合并由维护者完成。
 
-## 发布
+## 版本与发布
 
-发布由维护者负责。版本使用 SemVer，推送 `v*` tag 后 [release workflow](.github/workflows/release.yml) 会校验 tag 与 `package.json` 版本，发布到 npm 并创建 GitHub Release。普通 PR 不要自行修改版本号或创建 tag，除非维护者明确要求。
+版本使用 SemVer，由维护者负责发布：推送 `v*` tag 后 [release workflow](.github/workflows/release.yml) 会校验 tag 与 `package.json` 版本，发布到 npm 并创建 GitHub Release。普通 PR 不要修改版本号或创建 tag，除非维护者明确要求。
 
 ## 许可证
 

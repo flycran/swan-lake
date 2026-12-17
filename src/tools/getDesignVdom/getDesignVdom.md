@@ -4,10 +4,10 @@
 
 `css_vars` 递归收集设计中的 token，把 `<style>:root{--token: 值}</style>` 挂到文档上并随 vdom 输出，同时把元素样式中的 token 绑定值写成 `var(--token)`；传 `css_vars=false` 关闭。
 
-`comments` 额外返回最新版本的画板评论；评论输出评论人、内容、画板坐标和日期；`x`/`y` 由画板相对百分比换算成画板坐标并保留整数部分，`lid` 是该坐标命中的最近节点。回复 `replies` 不挂在画板上，只输出评论信息和回复结构，不带坐标与 `lid`。
+`comments` 额外返回画板评论：评论人、内容、画板坐标和日期。`x`/`y` 由画板相对百分比换算成画板坐标并取整，`lid` 是该坐标命中的最近节点。回复 `replies` 只输出评论信息和回复结构，不带坐标与 `lid`。
 
-元素携带 `lid` 属性标记图层 id，携带 `name` 属性标记图层名（没有名称时不写该属性）；切图元素额外携带 `slice` 属性，值为 `png`、`svg` 或 `png svg`。可直接用 `downloadDesignSlice` 取图；在 `runDesignRuntime` 中可用 `document.querySelectorAll('[slice]')` 列出全部可切图层，用 `document.querySelectorAll('[slice~="svg"]')` 列出含 SVG 的图层。
+元素携带 `lid` 属性标记图层 id，`name` 属性标记图层名（没有名称时不写该属性）；切图元素额外携带 `slice` 属性，值为 `png`、`svg` 或 `png svg`。可用 `downloadDesignSlice` 按 `lid` 取图；在 `runDesignRuntime` 中用 `document.querySelectorAll('[slice]')` 列出全部可切图层，`[slice~="svg"]` 列出含 SVG 的图层。
 
-元素的`transform: translate`表示相对父节点的定位，用于了解元素位置，Agent需要判断自行使用合适的布局而不是照抄定位style
+元素的 `transform: translate` 表示相对父节点的定位，用于了解元素位置。Agent 应据此判断并采用合适的布局，而不是照抄定位 style。
 
 富文本（同一 `text` 节点内多段样式）会按段拆成嵌套的 `text` 元素，每段只携带自身文本样式；原 `text` 元素保留首段字体样式与布局。

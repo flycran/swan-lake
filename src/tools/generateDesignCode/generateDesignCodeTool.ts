@@ -17,7 +17,7 @@ const inputSchema = z.object({
     .enum(['css', 'inline', 'tailwind'])
     .default('css')
     .describe(
-      '样式输出格式：css（默认）分别返回 HTML 和 CSS 代码块；inline 把样式写回 style 属性；tailwind 返回 Tailwind 工具类 HTML，均只返回 HTML 代码块（css 额外返回 CSS）',
+      '样式输出格式：css（默认）分开返回 HTML 和 CSS；inline 把样式写入 style 属性；tailwind 返回 Tailwind 工具类 HTML',
     ),
 });
 

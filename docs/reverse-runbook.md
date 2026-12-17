@@ -36,14 +36,14 @@ bun run reverse:prepare --target inspect    # 解包 inspect 模块，供阅读�
 
 ```bash
 bun run reverse:diff                           # 转换器对比
-bun run check:api-contract                     # api契约检测
+bun run check:api-contract                     # API 契约检测
 ```
 
 chunk 文件名带内容 hash，发现与下载自动完成，无需手改常量。
 
 ### 转换器对比
 
-## 对拍范围
+对拍范围：
 
 | 源格式      | kind                | 样本         | 状态                                      |
 | ----------- | ------------------- | ------------ | ----------------------------------------- |

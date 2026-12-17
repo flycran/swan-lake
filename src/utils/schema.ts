@@ -93,7 +93,7 @@ export const text_offset = z
   .min(0)
   .optional()
   .describe(
-    '* 只在无法正常获取完整工具响应时使用，结果将按照长度被跳过开头的部分，并且会强制格式化成文本，json结构会被破坏。谨慎使用',
+    '只在响应过长被客户端拒绝时使用：跳过结果开头 N 个字符，并强制按文本返回（JSON 结构会被破坏）。每次调用重新执行工具，不是续读',
   );
 
 export const doc_id = z
