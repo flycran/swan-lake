@@ -88,6 +88,7 @@ Swan Lake 会把自身输出与蓝湖标注面板对同一份设计稿的结果�
 | 实现           | TypeScript                                        | Python + Playwright                                       | TypeScript                                                |
 | 定位           | 蓝湖产品工具：项目、文档、总看板、设计图、转代码  | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
 | 设计数据形态   | 带计算样式的虚拟 DOM                              | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
+| 设计图转代码   | ✅ HTML / CSS / Tailwind（需蓝湖开启）            | ✅ DDS Schema 转 HTML + CSS；不可用时退回 Sketch 绝对定位 | ✅ DDS Schema 转 HTML + CSS；不可用时退回 Sketch 绝对定位 |
 | 任意脚本查询   | ✅ `runDesignRuntime`                             | 不支持                                                    | 不支持                                                    |
 | 依赖真实浏览器 | 否，可选                                          | 是，需要 Chromium                                         | 否                                                        |
 | 产品文档       | ✅ Axure 页面 HTML / 截图；PDF、Office 源文件下载 | Axure 页面文本与截图                                      | Axure 页面目录、文本和样式提取（不含截图 / PDF / Office） |
