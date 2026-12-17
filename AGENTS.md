@@ -1,6 +1,6 @@
 # swan-lake
 
-蓝湖 (Lanhu) MCP server。
+蓝湖 (Lanhu) 产品工具 MCP server：团队项目、产品文档、总看板、设计图。
 
 ## 运行时
 

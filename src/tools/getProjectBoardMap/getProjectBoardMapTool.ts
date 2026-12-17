@@ -30,8 +30,8 @@ const inputSchema = z.object({
     .regex(/^G\d+$/i, '组编号应形如 G1')
     .optional()
     .describe('全量分组编号，精确匹配；例如 G1'),
-  include_links: z.boolean().default(true).describe('是否读取 multi_info 中的连线（中立关联）'),
-  include_annotations: z.boolean().default(true).describe('是否读取画板评论锚点'),
+  include_links: z.boolean().default(true).describe('是否返回画板间连线，默认 true'),
+  include_annotations: z.boolean().default(true).describe('是否返回画板评论，默认 true'),
   text_offset,
 });
 
