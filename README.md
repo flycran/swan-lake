@@ -205,7 +205,7 @@ Agent 会根据任务自行选择工具。蓝湖 URL 里的 `pid` / `project_id`
       <td>生成分组报告（分组、行、附近、连线、评论）</td>
     </tr>
     <tr>
-      <td rowspan="5">设计图</td>
+      <td rowspan="6">设计图</td>
       <td><code>getDesignVdom</code></td>
       <td>获取画板底图、虚拟 DOM（HTML）和画板评论</td>
     </tr>
@@ -226,7 +226,6 @@ Agent 会根据任务自行选择工具。蓝湖 URL 里的 `pid` / `project_id`
       <td>按 <code>lid</code> 从底图裁剪截图</td>
     </tr>
     <tr>
-      <td>设计图转代码</td>
       <td><code>generateDesignCode</code></td>
       <td>生成 HTML + CSS 或 Tailwind 代码（需画板开启）</td>
     </tr>
