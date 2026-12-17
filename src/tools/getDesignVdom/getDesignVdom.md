@@ -8,6 +8,6 @@
 
 元素携带 `lid` 属性标记图层 id，携带 `name` 属性标记图层名（没有名称时不写该属性）；切图元素额外携带 `slice` 属性，值为 `png`、`svg` 或 `png svg`。可直接用 `downloadDesignSlice` 取图；在 `runDesignRuntime` 中可用 `document.querySelectorAll('[slice]')` 列出全部可切图层，用 `document.querySelectorAll('[slice~="svg"]')` 列出含 SVG 的图层。
 
-元素的left/top表示相对父节点的定位，用于了解元素位置，Agent需要判断自行使用合适的布局而不是照抄定位style
+元素的`transform: translate`表示相对父节点的定位，用于了解元素位置，Agent需要判断自行使用合适的布局而不是照抄定位style
 
 富文本（同一 `text` 节点内多段样式）会按段拆成嵌套的 `text` 元素，每段只携带自身文本样式；原 `text` 元素保留首段字体样式与布局。
