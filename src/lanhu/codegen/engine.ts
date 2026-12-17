@@ -4,13 +4,15 @@
  * 第一层是结构树，只描述标签、属性和样式类引用；
  * 第二层是样式规则，与结构解耦。渲染层可以把规则输出成 CSS，也可以内联回结构。
  */
+import type { Options as TwirlOptions } from 'twirlwind';
+import { twirl } from 'twirlwind';
 import type { CodeMetadataNode } from './model';
 
-export type CodeStyleFormat = 'css' | 'inline';
+export type CodeStyleFormat = 'css' | 'inline' | 'tailwind';
 
-/** 结构层节点；className 只引用样式层，不携带具体样式 */
+/** 结构层节点；css/inline 使用 className，tailwind 渲染时由样式层生成工具类 */
 export interface CodeStructureNode {
-  tag: 'div' | 'p' | 'img';
+  tag: 'div' | 'span' | 'img';
   /** 稳定节点标识，来自 layerId 或 id */
   key: string;
   className?: string;
@@ -30,6 +32,7 @@ export interface GenerateCodeOptions {
   /**
    * css：结构和样式分开输出；
    * inline：渲染时把样式层写回节点的 style 属性。
+   * tailwind：把样式声明转换成精确的 Tailwind 工具类。
    */
   format?: CodeStyleFormat;
   /** 生成的样式类前缀 */
@@ -72,6 +75,16 @@ const UNITLESS_CSS_PROPERTIES = new Set([
   'order',
   'z-index',
 ]);
+
+const TAILWIND_OPTIONS = {
+  allowArbitraryValues: true,
+  allowArbitraryProperties: true,
+  compression: 'safe',
+  sort: 'grouped',
+  // 调色板名称会随 Tailwind 版本或主题配置变化，保留精确颜色值比匹配 token 更可靠。
+  colorMatch: 'none',
+  numericMultipliers: 'integer',
+} satisfies TwirlOptions;
 
 function slugifyClassName(value: string): string {
   const slug = value.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
@@ -125,49 +138,23 @@ function normalizeDeclarationValue(key: string, value: string | number): string 
 }
 
 function normalizeDeclarations(node: CodeMetadataNode): Record<string, string> {
-  // Lanhu 尺寸通常包含 border；metadata 只写非零 margin。
-  // 显式归零可避免 p 等标签的浏览器默认 margin 干扰布局。
-  const declarations: Record<string, string> = {
-    margin: '0',
-    'box-sizing': 'border-box',
-  };
+  // props.style 是面向生成 DOM 的样式；外层 style 混有图层定位信息，不适合直接写入 CSS。
+  const declarations: Record<string, string> = {};
 
-  if (node.type === 'lanhuimage') {
-    // img 默认 inline，会产生基线空隙，也会影响固定尺寸容器。
-    declarations.display = 'block';
-  }
-
-  const position = typeof node.style.position === 'string' ? node.style.position : 'static';
-  const positioned = position !== 'static';
-
-  // node.style 是图层级样式，补齐 props.style 漏掉的显示类型；
-  // props.style 是实际 DOM CSS，字段冲突时以后者为准。
-  for (const source of [node.style, node.alignJustify, node.props.style]) {
-    for (const [key, value] of Object.entries(source ?? {})) {
-      const property = cssPropertyName(key);
-      // 静态元素不消费偏移和 z-index，保留会掩盖真实的定位语义。
-      if (!positioned && ['bottom', 'left', 'right', 'top', 'z-index'].includes(property)) continue;
-      if (value === undefined || value === null || value === false) continue;
-      if (typeof value !== 'string' && typeof value !== 'number') continue;
-      const normalizedValue =
-        typeof value === 'number'
-          ? normalizeDeclarationValue(key, value)
-          : cssPropertyValue(property, value.trim());
-      if (!normalizedValue) continue;
-      if (property === 'font-family') {
-        declarations[property] = cssFontFamily(normalizedValue);
-        continue;
-      }
-      declarations[property] = normalizedValue;
+  for (const [key, value] of Object.entries(node.props.style ?? {})) {
+    if (value === undefined || value === null || value === false) continue;
+    if (typeof value !== 'string' && typeof value !== 'number') continue;
+    const property = cssPropertyName(key);
+    const normalizedValue =
+      typeof value === 'number'
+        ? normalizeDeclarationValue(key, value)
+        : cssPropertyValue(property, value.trim());
+    if (!normalizedValue) continue;
+    if (property === 'font-family') {
+      declarations[property] = cssFontFamily(normalizedValue);
+      continue;
     }
-  }
-
-  if (positioned) declarations.position = position;
-
-  // alignJustify 是蓝湖的行布局意图；两者都没写 display 时才补 flex，
-  // 否则左右卡片会被浏览器按普通 block 纵向堆叠并溢出到后续内容上。
-  if (node.alignJustify && Object.keys(node.alignJustify).length > 0 && !declarations.display) {
-    declarations.display = 'flex';
+    declarations[property] = normalizedValue;
   }
 
   return declarations;
@@ -175,7 +162,7 @@ function normalizeDeclarations(node: CodeMetadataNode): Record<string, string> {
 
 function textElement(node: CodeMetadataNode, className: string): CodeStructureNode {
   return {
-    tag: 'p',
+    tag: 'span',
     key: node.layerId || node.id,
     className,
     attributes: {},
@@ -243,13 +230,34 @@ function inlineStyle(declarations: Record<string, string>): string {
     .join('; ');
 }
 
+function tailwindClassName(declarations: Record<string, string> | undefined): string {
+  if (!declarations || Object.keys(declarations).length === 0) return '';
+
+  const result = twirl.convert(declarations, TAILWIND_OPTIONS);
+  if (result.unmatched.length > 0) {
+    const declarationsText = result.unmatched
+      .map(({ property, value }) => `${property}: ${value}`)
+      .join('; ');
+    throw new Error(`Tailwind 无法无损转换样式：${declarationsText}`);
+  }
+  return result.className;
+}
+
 function renderAttributes(
   element: CodeStructureNode,
   declarationsBySelector: Map<string, Record<string, string>>,
   format: CodeStyleFormat,
 ): string {
   const attributes: Array<[string, string]> = [];
-  if (element.className) attributes.push(['class', element.className]);
+  if (format === 'tailwind') {
+    const declarations = element.className
+      ? declarationsBySelector.get(`.${element.className}`)
+      : undefined;
+    const className = tailwindClassName(declarations);
+    if (className) attributes.push(['class', className]);
+  } else if (format === 'css' && element.className) {
+    attributes.push(['class', element.className]);
+  }
 
   for (const [key, value] of Object.entries(element.attributes)) {
     attributes.push([key, value]);

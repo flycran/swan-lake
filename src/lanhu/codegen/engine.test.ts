@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateDesignCode } from './engine';
 import type { CodeMetadataNode } from './model';
 
-const node = (partial: Partial<CodeMetadataNode>): CodeMetadataNode => ({
+const node = ({ style, props, ...partial }: Partial<CodeMetadataNode>): CodeMetadataNode => ({
   style: {},
   rowDims: { left: 0, top: 0, width: 0, height: 0 },
   eleName: 'node',
@@ -13,7 +13,7 @@ const node = (partial: Partial<CodeMetadataNode>): CodeMetadataNode => ({
   uiType: '',
   uiTypeProb: {},
   componentName: 'lanhublock',
-  props: { className: 'node' },
+  props: { className: 'node', style, ...props },
   children: [],
   ...partial,
 });
@@ -47,42 +47,28 @@ describe('generateDesignCode', () => {
       tag: 'div',
       className: 'lanhu-root',
       children: [
-        { tag: 'p', className: 'lanhu-2-602' },
+        { tag: 'span', className: 'lanhu-2-602' },
         { tag: 'img', className: 'lanhu-2-603' },
       ],
     });
     expect(result.styles).toEqual([
       {
         selector: '.lanhu-root',
-        declarations: {
-          margin: '0',
-          'box-sizing': 'border-box',
-          display: 'flex',
-          'background-color': 'rgba(0,0,0,1)',
-          'justify-content': 'space-between',
-        },
+        declarations: { 'background-color': 'rgba(0,0,0,1)', 'z-index': '1' },
       },
       {
         selector: '.lanhu-2-602',
-        declarations: { margin: '0', 'box-sizing': 'border-box', 'font-size': '13px' },
+        declarations: { 'font-size': '13px' },
       },
       {
         selector: '.lanhu-2-603',
-        declarations: {
-          margin: '0',
-          'box-sizing': 'border-box',
-          display: 'block',
-          width: '35px',
-          height: '32px',
-        },
+        declarations: { width: '35px', height: '32px' },
       },
     ]);
     expect(result.html).not.toContain('style=');
     expect(result.html).toContain('标题&nbsp;A<br/>B');
     expect(result.html).toContain('src="https://example.com/icon.png"');
     expect(result.css).toContain('.lanhu-root {');
-    expect(result.css).toContain('display: flex;');
-    expect(result.css).toContain('justify-content: space-between;');
   });
 
   it('inline 格式把样式规则写回结构，但不修改样式层', () => {
@@ -94,16 +80,58 @@ describe('generateDesignCode', () => {
 
     const result = generateDesignCode(metadata, { format: 'inline' });
 
-    expect(result.html).toBe(
-      '<div class="lanhu-root" style="margin: 0; box-sizing: border-box; width: 100px; height: 20px"></div>',
-    );
+    expect(result.html).toBe('<div style="width: 100px; height: 20px"></div>');
+    expect(result.html).not.toContain('class=');
     expect(result.css).toBeUndefined();
     expect(result.styles).toEqual([
       {
         selector: '.lanhu-root',
-        declarations: { margin: '0', 'box-sizing': 'border-box', width: '100px', height: '20px' },
+        declarations: { width: '100px', height: '20px' },
       },
     ]);
+  });
+
+  it('tailwind 格式使用精确工具类，不保留 CSS 规则和旧 class', () => {
+    const metadata = node({
+      layerId: 'root',
+      type: 'lanhupage',
+      props: {
+        className: 'page',
+        style: {
+          width: 37,
+          height: 19,
+          display: 'flex',
+          flexDirection: 'column',
+          backgroundColor: '#ef4444',
+        },
+      },
+      children: [
+        node({
+          layerId: 'title',
+          type: 'lanhutext',
+          props: {
+            className: 'title',
+            style: { fontSize: 13, lineHeight: 145, color: '#123456' },
+            text: '标题',
+          },
+        }),
+      ],
+    });
+
+    const result = generateDesignCode(metadata, { format: 'tailwind' });
+
+    expect(result.css).toBeUndefined();
+    expect(result.structure.className).toBe('lanhu-root');
+    expect(result.html).not.toContain('lanhu-');
+    expect(result.html).not.toContain('style=');
+    expect(result.html).toContain('flex');
+    expect(result.html).toContain('flex-col');
+    expect(result.html).toContain('w-[37px]');
+    expect(result.html).toContain('h-[19px]');
+    expect(result.html).toContain('bg-[#ef4444]');
+    expect(result.html).toContain('text-[#123456]');
+    expect(result.html).toContain('text-[13px]');
+    expect(result.html).toContain('leading-[145%]');
   });
 
   it('layerId 重复时生成唯一 class，避免样式互相覆盖', () => {

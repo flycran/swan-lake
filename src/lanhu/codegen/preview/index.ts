@@ -5,11 +5,11 @@
  * - `/api/image` 复用项目内已有图片代理；
  * - `/artboard` 返回 codegen 生成的固定尺寸 HTML。
  */
-import { getDesignImageInfo, storeSchemaRevise } from '../../../api';
-import { fetchCodeMetadata } from '../../api/fetch';
 import { handleImage } from '../../preview/image-proxy';
 import { generateDesignCode } from '../engine';
+import { loadCodeMetadata } from '../load';
 import index from './index.html';
+import { compileTailwindCss } from './tailwind';
 
 const projectId = process.env.CONTRACT_CHECK_PROJECT_ID;
 const port = Number(process.env.CODEGEN_PREVIEW_PORT ?? 6273);
@@ -30,36 +30,6 @@ function proxyArtboardImages(html: string): string {
     /src="(https:\/\/[^"]+)"/g,
     (_, url: string) => `src="/api/image?url=${encodeURIComponent(url)}"`,
   );
-}
-
-async function loadCodeMetadata(imageId: string) {
-  if (!projectId) throw new Error('缺少 CONTRACT_CHECK_PROJECT_ID');
-
-  const imageResponse = await getDesignImageInfo({
-    query: { project_id: projectId, image_id: imageId },
-  });
-  const imageBody = imageResponse.data;
-  if (imageResponse.error) throw new Error(String(imageResponse.error));
-  if (imageBody?.code !== '00000') throw new Error(imageBody?.msg ?? '获取 image 元数据失败');
-
-  const image = imageBody.result;
-  const versionId = image?.latest_version;
-  if (!versionId) throw new Error('image 缺少 latest_version');
-
-  const reviseResponse = await storeSchemaRevise({ query: { version_id: versionId } });
-  const reviseBody = reviseResponse.data;
-  if (reviseResponse.error) throw new Error(String(reviseResponse.error));
-  if (reviseBody?.code !== '00000') throw new Error(reviseBody?.msg ?? '获取 code schema 失败');
-
-  const resourceUrl = reviseBody.data?.data_resource_url;
-  if (!resourceUrl) throw new Error('code schema 缺少 data_resource_url');
-
-  const metadataResponse = await fetchCodeMetadata(resourceUrl);
-  if (metadataResponse.error || !metadataResponse.data) {
-    throw new Error(`获取 code metadata 失败：${String(metadataResponse.error)}`);
-  }
-
-  return { image, metadata: metadataResponse.data };
 }
 
 function artboardHtml(html: string, css: string): string {
@@ -86,11 +56,11 @@ const server = Bun.serve({
     '/': index,
     async '/api/code'(request) {
       try {
+        if (!projectId) return errorResponse('缺少 CONTRACT_CHECK_PROJECT_ID');
         const imageId = new URL(request.url).searchParams.get('image_id')?.trim();
         if (!imageId) return errorResponse('缺少 image_id');
 
-        const { image, metadata } = await loadCodeMetadata(imageId);
-        const code = generateDesignCode(metadata, { format: 'css' });
+        const { image, metadata } = await loadCodeMetadata(projectId, imageId);
         return json({
           width: metadata.rowDims.width ?? image.width ?? 0,
           height: metadata.rowDims.height ?? image.height ?? 0,
@@ -105,12 +75,18 @@ const server = Bun.serve({
     },
     async '/artboard'(request) {
       try {
-        const imageId = new URL(request.url).searchParams.get('image_id')?.trim();
+        if (!projectId) return errorResponse('缺少 CONTRACT_CHECK_PROJECT_ID');
+        const url = new URL(request.url);
+        const imageId = url.searchParams.get('image_id')?.trim();
         if (!imageId) return errorResponse('缺少 image_id');
+        const rawFormat = url.searchParams.get('format');
+        const format = rawFormat === 'inline' || rawFormat === 'tailwind' ? rawFormat : 'css';
 
-        const { metadata } = await loadCodeMetadata(imageId);
-        const { html, css } = generateDesignCode(metadata, { format: 'css' });
-        return new Response(artboardHtml(proxyArtboardImages(html), css ?? ''), {
+        const { metadata } = await loadCodeMetadata(projectId, imageId);
+        const { html, css } = generateDesignCode(metadata, { format });
+        const artboard = proxyArtboardImages(html);
+        const styleCss = format === 'tailwind' ? await compileTailwindCss(artboard) : (css ?? '');
+        return new Response(artboardHtml(artboard, styleCss), {
           headers: { 'Content-Type': 'text/html; charset=utf-8' },
         });
       } catch (error) {
