@@ -214,23 +214,16 @@ function selectGroups(
 function searchableText(item: ImageSummary): string {
   const texts = [decodeText(item.name)];
 
-  if (item.layout_data.trim()) {
-    try {
-      const parsed: unknown = JSON.parse(item.layout_data);
-      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-        const data = parsed as Record<string, unknown>;
-        // 文字卡片匹配文字内容；链接卡片匹配 URL / 标题 / 描述。
-        const keys =
-          item.type === 'card'
-            ? (['content', 'text', 'title', 'desc'] as const)
-            : (['url', 'title', 'desc'] as const);
-        for (const key of keys) {
-          const value = data[key];
-          if (typeof value === 'string') texts.push(decodeText(value));
-        }
-      }
-    } catch {
-      // layout_data 不合法时不让它阻断总看板；至少仍能匹配 image.name。
+  const data = parseLayoutData(item.layout_data);
+  if (data) {
+    // 文字卡片匹配文字内容；链接卡片匹配 URL / 标题 / 描述。
+    const keys =
+      item.type === 'card'
+        ? (['content', 'text', 'title', 'desc'] as const)
+        : (['url', 'title', 'desc'] as const);
+    for (const key of keys) {
+      const value = data[key];
+      if (typeof value === 'string') texts.push(decodeText(value));
     }
   }
 
@@ -238,6 +231,19 @@ function searchableText(item: ImageSummary): string {
     .filter((text) => text.trim().length > 0)
     .map((text) => text.toLowerCase())
     .join('\n');
+}
+
+function parseLayoutData(raw: string): Record<string, unknown> | undefined {
+  if (!raw.trim()) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : undefined;
+  } catch {
+    // 不合法 layout_data 不阻断总看板，至少仍能匹配 image.name。
+    return undefined;
+  }
 }
 
 function filterLinks(
@@ -292,8 +298,8 @@ function filterComments(
     comments.push({
       id: text(ext.comment_id) ?? anchor.anchor_id,
       imageId: imageIdValue,
-      x,
-      y,
+      x: Math.round(x),
+      y: Math.round(y),
       name: commentator(ext, anchor),
       content,
     });
@@ -390,7 +396,8 @@ function nearbyGroups(
     });
   }
 
-  return result.sort((a, b) => a.distance - b.distance || a.label.localeCompare(b.label));
+  result.sort((a, b) => a.distance - b.distance || a.label.localeCompare(b.label));
+  return result.map((nearby) => ({ ...nearby, distance: Math.round(nearby.distance) }));
 }
 
 function formatMarkdown(
@@ -477,14 +484,28 @@ function formatRows(group: GroupedImages): string[] {
 }
 
 function rowItem(item: ImageSummary) {
+  const type = cardType(item);
+  const data = type === 'link' ? parseLayoutData(item.layout_data) : undefined;
+  const url = text(data?.url);
+  const desc = text(data?.desc);
+
   return {
     name: decodeText(item.name),
+    ...(type ? { type } : {}),
     id: item.id,
-    x: item.position_x,
-    y: item.position_y,
+    x: Math.round(item.position_x),
+    y: Math.round(item.position_y),
     width: item.width,
     height: item.height,
+    ...(url ? { url: decodeText(url) } : {}),
+    ...(desc ? { desc: decodeText(desc) } : {}),
   };
+}
+
+function cardType(item: ImageSummary): 'link' | 'text' | undefined {
+  if (item.sub_type === 'card_link') return 'link';
+  if (item.type === 'card') return 'text';
+  return undefined;
 }
 
 function decodeText(text: string): string {
