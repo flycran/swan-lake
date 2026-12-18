@@ -78,10 +78,10 @@ describe('listTeamsTool', () => {
     });
   });
 
-  it('search 只保留名称命中的团队，total 仍为总数', async () => {
+  it('search 只保留名称命中的团队，total 为过滤后的数量', async () => {
     const payload = payloadOf(await callTool({ search: '前端' }));
 
-    expect(payload.total).toBe(rawTeams.length);
+    expect(payload.total).toBe(1);
     expect(payload.teams).toEqual(allTeams.slice(1));
   });
 

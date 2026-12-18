@@ -122,7 +122,7 @@ describe('listProjectImagesTool', () => {
     expect(payload.images).toEqual(allImages.slice(1, 3));
   });
 
-  it('search 只保留名称命中的画板，total 仍为总数', async () => {
+  it('search 只保留名称命中的画板，total 为过滤后的数量', async () => {
     const payload = payloadOf(
       await callTool({
         project_id: projectImages.data.id,
@@ -130,7 +130,7 @@ describe('listProjectImagesTool', () => {
       }),
     );
 
-    expect(payload.total).toBe(projectImages.data.images.length);
+    expect(payload.total).toBe(2);
     expect(payload.images.map((e: any) => e.name)).toEqual([
       'Typography (desktop)',
       'Typography (mobile)',

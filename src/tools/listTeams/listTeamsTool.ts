@@ -29,7 +29,7 @@ export function listTeamsTool(server: McpServer) {
       const matched = search ? teams.filter((e) => e.name.includes(search)) : teams;
 
       return {
-        total: teams.length,
+        total: matched.length,
         teams: paginateSlice(matched, limit, offset).map((e) => ({
           id: e.id,
           name: e.name,

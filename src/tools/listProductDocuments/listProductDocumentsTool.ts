@@ -46,7 +46,7 @@ export function listProductDocumentsTool(server: McpServer) {
       const matched = search ? documents.filter((doc) => doc.name.includes(search)) : documents;
 
       return {
-        total: documents.length,
+        total: matched.length,
         documents: paginateSlice(matched, limit, offset).map((doc) => ({
           doc_id: doc.id,
           name: doc.name,

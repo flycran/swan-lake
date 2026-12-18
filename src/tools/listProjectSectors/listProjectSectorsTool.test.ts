@@ -88,13 +88,14 @@ describe('listProjectSectorsTool', () => {
     expect(payload.sectors).toEqual(allSectors.slice(0, 1));
   });
 
-  it('search 只保留名称命中的分组，total 仍为总数', async () => {
+  it('search 只保留名称命中的分组，total 为过滤后的数量', async () => {
     const payload = payloadOf(await callTool({ project_id, search: 'Typography' }));
 
-    expect(payload.total).toBe(projectSectors.data.sectors.length);
+    expect(payload.total).toBe(1);
     expect(payload.sectors.map((e: any) => e.name)).toEqual(['Typography']);
 
     const missed = payloadOf(await callTool({ project_id, search: '不存在的名字' }));
+    expect(missed.total).toBe(0);
     expect(missed.sectors).toEqual([]);
   });
 

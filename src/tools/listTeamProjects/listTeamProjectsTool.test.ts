@@ -124,10 +124,10 @@ describe('listTeamProjectsTool', () => {
     });
   });
 
-  it('search 只保留名称命中的项目，total 仍为总数', async () => {
+  it('search 只保留名称命中的项目，total 为过滤后的数量', async () => {
     const payload = payloadOf(await callTool({ team_id, search: 'swan' }));
 
-    expect(payload.total).toBe(rawFiles.length);
+    expect(payload.total).toBe(1);
     expect(payload.projects).toEqual(allProjects.slice(0, 1));
   });
 
