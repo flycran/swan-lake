@@ -16,7 +16,7 @@
 - 小修复和文档改动可以直接提 PR。
 - 新增工具、修改工具参数或返回结构、改变转换语义、做较大重构时，请先开 issue 说明使用场景、方案和影响范围，确认方向后再动手。
 - 一个 PR 只做一件事，避免把无关格式化、重命名和功能改动混在一起。
-- 保持向后兼容；确实需要破坏性变更时，在 PR 中说明理由和迁移方式。
+- 保持向后兼容；MCP 工具参数和返回结构的更新会随工具描述同步给 LLM，通常不需要使用者迁移。破坏性变更只指使用者需要自行调整的使用方式，例如环境变量、安装方式、运行入口或鉴权流程。这类变更要在 PR 中说明理由和迁移方式。
 
 ## 本地开发
 
@@ -155,22 +155,24 @@ bun run test -- src/lanhu/render/runtime.test.ts
 ## 提交与 PR
 
 1. 从最新的 `main` 创建分支，例如 `feat/team-projects`、`fix/vdom-layout`、`docs/contributing`。
-2. 提交信息遵循 [Conventional Commits](https://www.conventionalcommits.org/)，例如：
+2. 提交信息遵循 [Conventional Commits](https://www.conventionalcommits.org/)；`type(scope)` 保持英文，描述优先使用中文，例如：
    - `feat(tools): 新增团队项目查询`
    - `fix(render): 修正嵌套图层坐标`
    - `docs: 补充贡献指南`
-3. PR 标题保持与主要提交相同的语义，描述至少包含：
+   - 使用者需要自行调整的破坏性变更使用 `!` 或在提交正文中写 `BREAKING CHANGE: <影响与迁移方式>`。
+3. 合并 PR 使用 Squash merge，并以 PR 标题作为合入 `main` 的唯一提交信息；Release Please 只解析合入 `main` 的这个提交。
+4. PR 标题和正文优先使用中文；标题保持与 Squash 提交相同的语义，描述视情况包含：
    - 改了什么、为什么改
-   - 对用户或公开工具的影响；是否有破坏性变更
-   - 执行过的验证命令和结果
-   - 相关 issue；视觉或输出变化时附脱敏后的截图 / 对比结果
-4. CI 会运行 Biome、测试、类型检查、构建产物冒烟和打包检查。提交前运行 `bun run release:verify` 可以提前覆盖主要检查。
+   - 对用户或公开工具的影响；是否需要使用者自行迁移
+   - CI 已覆盖的检查结果不要重复写在 PR 描述里
+   - 相关 issue
+5. CI 会运行 Biome、测试、类型检查、构建产物冒烟和打包检查。提交前运行 `bun run release:verify` 可以提前覆盖主要检查，结果以 PR checks 为准。
 
 Review 会重点关注行为一致性、测试覆盖、向后兼容和文档同步。合并由维护者完成。
 
 ## 版本与发布
 
-版本使用 SemVer，由维护者负责发布：推送 `v*` tag 后 [release workflow](.github/workflows/release.yml) 会校验 tag 与 `package.json` 版本，发布到 npm 并创建 GitHub Release。普通 PR 不要修改版本号或创建 tag，除非维护者明确要求。
+[Release Please](https://github.com/googleapis/release-please) 会根据合入 `main` 的 Conventional Commits 维护版本号，并在 Release PR 合并后创建 `v*` tag 和 GitHub Release，然后发布到 npm。`feat` 触发 minor、`fix` 触发 patch、`!` 或 `BREAKING CHANGE` 触发 major；CI 会阻止普通 PR 修改版本号。
 
 ## 许可证
 

@@ -42,7 +42,6 @@
     "dev": "bun run src/index.ts",
     "build": "bun build src/index.ts --outdir dist --target node --external sharp --external playwright-core",
     "check:dist": "bun run scripts/check-dist.ts",
-    "prepack": "bun run check:dist",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
