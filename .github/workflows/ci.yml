@@ -12,12 +12,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  version:
+    if: >-
+      !contains(github.event.pull_request.labels.*.name, 'autorelease: pending') &&
+      !contains(github.event.pull_request.labels.*.name, 'autorelease: tagged')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          OLD=$(git show "$BASE_SHA:package.json" | jq -r .version)
+          NEW=$(git show "$HEAD_SHA:package.json" | jq -r .version)
+
+          if [ "$OLD" != "$NEW" ]; then
+            echo "::error::package.json version must only be changed by Release Please"
+            exit 1
+          fi
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - id: bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -32,20 +51,6 @@ jobs:
           key: bun-${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
           restore-keys: |
             bun-${{ runner.os }}-bun-
-
-      - name: 阻止普通 PR 修改版本号
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          OLD=$(git show "$BASE_SHA:package.json" | jq -r .version)
-          NEW=$(git show "$HEAD_SHA:package.json" | jq -r .version)
-
-          if [ "$OLD" != "$NEW" ]; then
-            echo "::error::package.json version must only be changed by Release Please"
-            exit 1
-          fi
 
       - run: bun install --frozen-lockfile
       - name: 代码检查
