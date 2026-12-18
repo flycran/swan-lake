@@ -14,8 +14,7 @@ concurrency:
 jobs:
   version:
     if: >-
-      !contains(github.event.pull_request.labels.*.name, 'autorelease: pending') &&
-      !contains(github.event.pull_request.labels.*.name, 'autorelease: tagged')
+      !contains(github.event.pull_request.labels.*.name, 'autorelease: pending')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
