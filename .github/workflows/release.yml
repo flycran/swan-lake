@@ -1,6 +1,6 @@
 name: release
 
-# 合并到 main 且带有 release 标签的 PR 自动打 tag；
+# Release Please 维护 release PR；合并到 main 且带有 release 标签的 PR 自动打 tag。
 # 推送 v* tag 或手动 dispatch tag ref 时发布到 npm，并创建 GitHub Release。
 # 使用 npm Trusted Publishing（OIDC），不依赖 NPM_TOKEN。
 # publish 与 release 拆成两个 job：权限最小化，且 Release 失败时可单独重跑。
@@ -10,6 +10,7 @@ on:
     branches: [ main ]
   workflow_dispatch:
   push:
+    branches: [ main ]
     tags:
       - "v*"
 
@@ -21,6 +22,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  release-please:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
   create-tag:
     if: >-
       github.event_name == 'pull_request' &&

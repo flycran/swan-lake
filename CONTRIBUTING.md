@@ -159,18 +159,20 @@ bun run test -- src/lanhu/render/runtime.test.ts
    - `feat(tools): 新增团队项目查询`
    - `fix(render): 修正嵌套图层坐标`
    - `docs: 补充贡献指南`
-3. PR 标题保持与主要提交相同的语义，描述至少包含：
+   - 破坏性变更使用 `!` 或在提交正文中写 `BREAKING CHANGE: <影响与迁移方式>`。
+3. 合并 PR 使用 Squash merge，并以 PR 标题作为合入 `main` 的唯一提交信息；Release Please 只解析合入 `main` 的这个提交。
+4. PR 标题保持与 Squash 提交相同的语义，描述至少包含：
    - 改了什么、为什么改
    - 对用户或公开工具的影响；是否有破坏性变更
    - 执行过的验证命令和结果
    - 相关 issue；视觉或输出变化时附脱敏后的截图 / 对比结果
-4. CI 会运行 Biome、测试、类型检查、构建产物冒烟和打包检查。提交前运行 `bun run release:verify` 可以提前覆盖主要检查。
+5. CI 会运行 Biome、测试、类型检查、构建产物冒烟和打包检查。提交前运行 `bun run release:verify` 可以提前覆盖主要检查。
 
 Review 会重点关注行为一致性、测试覆盖、向后兼容和文档同步。合并由维护者完成。
 
 ## 版本与发布
 
-版本使用 SemVer，由维护者负责发布：推送 `v*` tag 后 [release workflow](.github/workflows/release.yml) 会校验 tag 与 `package.json` 版本，发布到 npm 并创建 GitHub Release。普通 PR 不要修改版本号或创建 tag，除非维护者明确要求。
+[Release Please](https://github.com/googleapis/release-please) 会根据合入 `main` 的 Conventional Commits 维护 `CHANGELOG.md` 和版本号，并创建带 `release` 标签的 Release PR。维护者合并这个 PR 后，[release workflow](.github/workflows/release.yml) 会自动打 tag、校验版本、发布到 npm 并创建 GitHub Release。`feat` 触发 minor、`fix` 触发 patch、`!` 或 `BREAKING CHANGE` 触发 major；普通 PR 不要手动修改版本号或创建 tag。
 
 ## 许可证
 
