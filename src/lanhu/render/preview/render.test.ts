@@ -18,15 +18,16 @@ describe('预览占位渲染', () => {
     expect(html).toContain('background-image:url(cover.png)');
   });
 
-  it('子层定位与虚拟 DOM 的 layout / css 一致', () => {
+  it('子层从 position 属性还原为预览渲染样式', () => {
     const html = renderPreviewContainer(root, 'cover.png');
     const child = root.children[0] as LanhuElement;
     const layout = child.layout;
-    if (!layout) throw new Error('子层应有图层级布局');
-    if (layout.position !== 'absolute') throw new Error('子层应为绝对定位');
-    const transform = `translate(${layout.left}px, ${layout.top}px)`;
-    expect(child.style.transform).toBe(transform);
-    expect(html).toContain(`transform:${transform}`);
+    if (!layout || layout.position !== 'absolute') throw new Error('子层应为绝对定位布局');
+    const left = child.getAttribute('position-x');
+    const top = child.getAttribute('position-y');
+    expect(left).toBe(String(Math.round(layout.left)));
+    expect(top).toBe(String(Math.round(layout.top)));
+    expect(html).toContain(`style="position:absolute;transform:translate(${left}px, ${top}px);`);
     expect(html).toContain('data-level="1"');
   });
 });

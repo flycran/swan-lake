@@ -204,15 +204,13 @@ const emptyEngineRecord = (): EngineRecord => ({
 });
 
 function engineRecord(el: LanhuElement, origin: { left: number; top: number }): EngineRecord {
-  const style = convertNodeStyle(el.info, { layout: el.layout }).style;
+  const style = convertNodeStyle(el.info).style;
   const rect = el.getBoundingClientRect();
   return {
     name: el.info.name ?? null,
     position: `${formatPx(rect.left - origin.left)} ${formatPx(rect.top - origin.top)}`,
     size: `${style.width ?? ''} ${style.height ?? ''}`,
-    // 官方代码块不含定位；position / transform 由「位置」对比覆盖
     code: Object.entries(style)
-      .filter(([key]) => key !== 'position' && key !== 'transform')
       .map(([key, value]) => `${key}: ${value};`)
       .join('\n'),
   };

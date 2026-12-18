@@ -44,9 +44,7 @@ describe('虚拟 DOM 层', () => {
     const target = views[1]!;
     const node = target.info;
     if (!node) throw new Error('WeakMap 数据挂载丢失');
-    const layout = target.layout;
-    if (!layout) throw new Error('view 图层应携带布局');
-    const expected = convertNodeStyle(node, { layout }).style;
+    const expected = convertNodeStyle(node).style;
     const keys = Object.keys(expected);
 
     const style = target.style;
@@ -381,8 +379,39 @@ describe('虚拟 DOM 层', () => {
       top: (child.top ?? 0) - (parent.top ?? 0),
     } as const;
     expect(childEl.layout).toEqual(expected);
-    expect(childEl.style.position).toBe('absolute');
-    expect(childEl.style.transform).toBe(`translate(${expected.left}px, ${expected.top}px)`);
+    expect(childEl.getAttribute('position-x')).toBe(String(Math.round(expected.left)));
+    expect(childEl.getAttribute('position-y')).toBe(String(Math.round(expected.top)));
+    expect(childEl.style.position).toBe('');
+    expect(childEl.style.transform).toBe('');
+  });
+
+  it('position-x / position-y 为相对父级的整数偏移', () => {
+    const tree: SketchLayerNode = {
+      id: 'parent',
+      parentID: null,
+      type: 'frame',
+      left: 10.4,
+      top: 20.5,
+      width: 100,
+      height: 50,
+      level: 0,
+      children: [
+        {
+          id: 'child',
+          parentID: 'parent',
+          type: 'shape',
+          left: 20.4,
+          top: 33.6,
+          width: 20,
+          height: 10,
+          level: 1,
+          children: [],
+        },
+      ],
+    };
+    const child = buildVirtualDOM(tree).artboardElement.children[0] as LanhuElementView;
+    expect(child.getAttribute('position-x')).toBe('10');
+    expect(child.getAttribute('position-y')).toBe('13');
   });
 
   it('getBoundingClientRect 返回画板坐标系中的图层包围盒', () => {

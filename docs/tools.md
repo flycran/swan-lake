@@ -40,7 +40,7 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 - `view` 是图层，带 `lid`（图层 id）、`name`（图层名，没有就不写）、位置尺寸和计算后的 `style`。
 - `text` 是文本内容节点，只承载文字和文本样式，没有几何信息。富文本按样式段拆成多个 `text`。
 - `slice="png | svg | png svg"` 标记可切图层。
-- `style` 里的 `transform: translate` 表示相对父节点的定位，用于理解位置，不是让 Agent 照抄的布局方案。
+- 子元素的 `position-x` / `position-y` 属性表示相对父节点的整数偏移，用于理解位置，不是让 Agent 照抄的布局方案。
 - `css_vars` 开启时，设计 token 以 `:root { --token: 值 }` 输出，元素样式里写 `var(--token)`，Agent 可以直接得到一套设计变量。
 
 归一化是 Swan Lake 的核心价值：LLM 按 DOM 语义理解布局，和它在蓝湖面板看到的一致；Figma、MasterGo 等不同来源的差异在这一层被吸收。

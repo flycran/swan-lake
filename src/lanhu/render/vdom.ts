@@ -9,7 +9,7 @@ import { ToolResult } from '../../tool-result';
 import type { SketchNodeInfo, SketchTextStyle } from '../design/model';
 import type { SketchLayerNode } from '../design/tree';
 import { issueReason } from '../issue';
-import { convertNodeStyle, convertTextRunStyles, type NodeLayout, tokenFormatters } from './style';
+import { convertNodeStyle, convertTextRunStyles, tokenFormatters } from './style';
 import { collectTokenVariables } from './tokens';
 
 /** 画板坐标系中的矩形；toJSON 兜底 vm 跨 realm 输出 */
@@ -78,6 +78,11 @@ export interface LayerFindOptions {
   /** false（默认）为子串匹配，true 为完全相等 */
   exact?: boolean;
 }
+
+/** 虚拟 DOM 布局：相对最近父级原点的定位结果；子层另用 position-x/position-y 属性暴露 */
+export type NodeLayout =
+  | { position: 'relative' }
+  | { position: 'absolute'; left: number; top: number };
 
 export class LanhuElementView extends HTMLElement {
   constructor(
@@ -239,16 +244,20 @@ export type LanhuDocument = Omit<Document, 'elementFromPoint' | 'elementsFromPoi
 interface Engine {
   document: Document;
   cssVars: boolean;
+  includeName: boolean;
+  includeStyle: boolean;
 }
 
 /** 每个画板独立创建文档，避免跨画板共享 registry 或状态 */
-function createEngine(cssVars: boolean): Engine {
+function createEngine(cssVars: boolean, includeName: boolean, includeStyle: boolean): Engine {
   const { document } = parseHTML('<!DOCTYPE html><html><head></head><body></body></html>');
   const engineDocument = document;
 
   return {
     document: engineDocument,
     cssVars,
+    includeName,
+    includeStyle,
   };
 }
 
@@ -321,14 +330,21 @@ function splitTextRuns(node: SketchLayerNode, engine: Engine): TextRunSegment[] 
   return contents.map((content, index) => ({ content, style: styles[index] ?? {} }));
 }
 
-/** 文本内容元素：只带文本样式，不带布局声明；图层级样式与布局由外层 view 承载 */
+/** 图层偏移只作为查询数据输出，预览再还原为渲染样式；统一四舍五入为整数 */
+function setLayerPosition(el: LanhuElementView, layout: NodeLayout): void {
+  if (layout.position !== 'absolute') return;
+  el.setAttribute('position-x', String(Math.round(layout.left)));
+  el.setAttribute('position-y', String(Math.round(layout.top)));
+}
+
+/** 文本内容元素：只带可选文本样式，不带布局声明；图层级样式与布局由外层 view 承载 */
 function buildTextElement(
   engine: Engine,
   content: string,
   style: Record<string, string | number> = {},
 ): HTMLElement {
   const el = new LanhuElementText(engine.document);
-  applyStyle(el, style);
+  if (engine.includeStyle) applyStyle(el, style);
   el.textContent = content;
   return el;
 }
@@ -352,26 +368,31 @@ function buildElement(
   // 所有层节点统一用 view；<text> 只表达文本内容
   const el = new LanhuElementView(nodeInfo(node), layout, document);
   if (node.id !== undefined) el.setAttribute('lid', node.id);
+  setLayerPosition(el, layout);
   // 图层名作为普通 name 属性暴露；属性值转义交给 linkedom 的序列化
-  if (node.name !== undefined) el.setAttribute('name', node.name);
+  if (engine.includeName && node.name !== undefined) el.setAttribute('name', node.name);
   /** slice 标记可用导出格式，切图下载按 lids 与 format 取图 */
   const formats: string[] = [];
   if (node.image?.imageUrl) formats.push('png');
   if (node.image?.svgUrl) formats.push('svg');
   if (formats.length > 0) el.setAttribute('slice', formats.join(' '));
 
-  // 布局已解算，构建时直接把样式写进 style 属性
-  applyStyle(el, convertNodeStyle(node, { layout, cssVars: engine.cssVars }).style);
-  // 富文本按 run 拆成独立 text 节点：每段只带文本样式；父元素保留首段样式与布局
-  if (node.type === 'text') {
-    const segments = splitTextRuns(node, engine);
-    if (segments) {
-      for (const segment of segments) {
-        el.appendChild(buildTextElement(engine, segment.content, segment.style));
+  // 精简模式只保留层级、id 和定位，不计算无用的视觉样式
+  if (engine.includeStyle) {
+    applyStyle(el, convertNodeStyle(node, { cssVars: engine.cssVars }).style);
+    // 富文本按 run 拆成独立 text 节点：每段只带文本样式；父元素保留首段样式与布局
+    if (node.type === 'text') {
+      const segments = splitTextRuns(node, engine);
+      if (segments) {
+        for (const segment of segments) {
+          el.appendChild(buildTextElement(engine, segment.content, segment.style));
+        }
+      } else {
+        el.appendChild(buildTextElement(engine, node.font?.content ?? ''));
       }
-    } else {
-      el.appendChild(buildTextElement(engine, node.font?.content ?? ''));
     }
+  } else if (node.type === 'text') {
+    el.appendChild(buildTextElement(engine, node.font?.content ?? ''));
   }
   const self = { left: node.left ?? 0, top: node.top ?? 0 };
   for (const child of node.children) el.appendChild(buildElement(engine, child, self));
@@ -384,6 +405,10 @@ export interface BuildOptions {
    * 挂到文档 body 首位（与画板根元素并列），同时暴露为 `document.styleElement`。
    */
   cssVars?: boolean;
+  /** 是否输出 name 属性；关闭后只保留元素自身数据中的图层名 */
+  includeName?: boolean;
+  /** 是否输出元素 style 与 token 样式声明；关闭后适合粗略查看层级结构 */
+  includeStyle?: boolean;
 }
 
 /** CSS 变量声明 → `:root` 规则文本；空表返回空串 */
@@ -410,7 +435,9 @@ function attachTokenStyle(doc: Document, variables: Record<string, string>): voi
 /** 层树 → 画板虚拟文档；根元素与画板级查询 API 都挂载在 document 上 */
 export function buildVirtualDOM(root: SketchLayerNode, options: BuildOptions = {}): LanhuDocument {
   const cssVars = options.cssVars === true;
-  const engine = createEngine(cssVars);
+  const includeName = options.includeName !== false;
+  const includeStyle = options.includeStyle !== false;
+  const engine = createEngine(cssVars, includeName, includeStyle);
   const el = buildElement(engine, root, null);
   const lanhuDocument: LanhuDocument = Object.assign(engine.document, {
     artboardElement: el,
@@ -419,7 +446,9 @@ export function buildVirtualDOM(root: SketchLayerNode, options: BuildOptions = {
     findByText: (text: string, options: LayerFindOptions = {}) =>
       findTextMatches(el, text, options, true),
   });
-  if (cssVars) attachTokenStyle(engine.document, collectTokenVariables(root, tokenFormatters()));
+  if (cssVars && includeStyle) {
+    attachTokenStyle(engine.document, collectTokenVariables(root, tokenFormatters()));
+  }
   // @ts-expect-error 第三方类型缺陷
   lanhuDocument.body.appendChild(el);
   return lanhuDocument;

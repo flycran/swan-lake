@@ -141,6 +141,43 @@ describe('getDesignVdomTool', () => {
     );
   });
 
+  it('include_name / include_style 可关闭对应 VDOM 输出', async () => {
+    const tree: SketchLayerNode = {
+      id: 'root',
+      name: '画板',
+      parentID: null,
+      type: 'frame',
+      width: 100,
+      height: 50,
+      level: 0,
+      children: [
+        {
+          id: 'child',
+          name: '按钮',
+          parentID: 'root',
+          type: 'shape',
+          left: 10,
+          top: 10,
+          width: 20,
+          height: 10,
+          level: 1,
+          children: [],
+          fills: [{ type: 'color', color: fill, _varColorName: 'color/base' }],
+        },
+      ],
+    };
+    mockedLoad.mockResolvedValue({ info: {}, version: {}, tree } as never);
+
+    const withoutName = await callGetDesignVdom(client, { include_name: false });
+    expect(withoutName.content[0].text).not.toContain('name=');
+    expect(withoutName.content[0].text).toContain('width: 20px');
+
+    const withoutStyle = await callGetDesignVdom(client, { include_style: false });
+    expect(withoutStyle.content[0].text).toContain('name="按钮"');
+    expect(withoutStyle.content[0].text).not.toContain('style=');
+    expect(withoutStyle.content[0].text).toContain('position-x="10"');
+  });
+
   it('富文本分段无法还原整段文本时，输出末尾给出带 issue 入口的提示', async () => {
     mockedLoad.mockResolvedValue({
       info: {},

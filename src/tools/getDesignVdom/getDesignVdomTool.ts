@@ -19,6 +19,18 @@ const inputSchema = z.object({
     .boolean()
     .default(true)
     .describe('是否同时返回设计图底图（默认返回；关闭后只返回 vdom）'),
+  include_name: z
+    .boolean()
+    .default(true)
+    .describe(
+      '是否输出 VDOM 的 name 属性（默认输出）；关闭可减少上下文，仅适合粗略查看结构，不适合还原 UI',
+    ),
+  include_style: z
+    .boolean()
+    .default(true)
+    .describe(
+      '是否输出 VDOM 的 style 属性和 token 样式声明（默认输出）；关闭可减少上下文，仅适合粗略查看结构，不适合还原 UI',
+    ),
   comments: z
     .enum(['none', 'unread', 'read', 'all'])
     .default('unread')
@@ -105,30 +117,43 @@ export function getDesignVdomTool(server: McpServer) {
       description: getDesignVdomDescription,
       inputSchema,
     },
-    toolWrap(async ({ project_id, image_id, name, include_image, comments, css_vars }) => {
-      const target = await resolveImageTarget({ project_id, image_id, name });
-      const { info, version, tree } = await loadDesignTree(project_id, target.imageId);
-      const document = buildVirtualDOM(tree, {
-        cssVars: css_vars,
-      });
-      const root = document.artboardElement;
-      if (include_image && version.url) {
-        const asset = await downloadDesignImage(version.url, { designWidth: tree.width }, 1);
-        ToolResult.image(asset.data, asset.mimeType);
-      }
-      ToolResult.code(formatHtml(document.body), 'html');
-      const board = { width: tree.width ?? 0, height: tree.height ?? 0 };
-      if (comments !== 'none') {
-        const vdomComments = selectComments(version.comments ?? [], comments).map((comment) =>
-          toVdomComment(comment, document, board, comments === 'all'),
-        );
-        ToolResult.code(JSON.stringify(vdomComments, null, 2), 'json');
-      }
-      if (supportsCodegen(info)) {
-        ToolResult.notice(
-          '当前画板已开启设计图转代码，需要直接生成 HTML / CSS / Tailwind 代码时可调用 `generateDesignCode`。',
-        );
-      }
-    }),
+    toolWrap(
+      async ({
+        project_id,
+        image_id,
+        name,
+        include_image,
+        include_name,
+        include_style,
+        comments,
+        css_vars,
+      }) => {
+        const target = await resolveImageTarget({ project_id, image_id, name });
+        const { info, version, tree } = await loadDesignTree(project_id, target.imageId);
+        const document = buildVirtualDOM(tree, {
+          cssVars: css_vars && include_style,
+          includeName: include_name,
+          includeStyle: include_style,
+        });
+        const root = document.artboardElement;
+        if (include_image && version.url) {
+          const asset = await downloadDesignImage(version.url, { designWidth: tree.width }, 1);
+          ToolResult.image(asset.data, asset.mimeType);
+        }
+        ToolResult.code(formatHtml(document.body), 'html');
+        const board = { width: tree.width ?? 0, height: tree.height ?? 0 };
+        if (comments !== 'none') {
+          const vdomComments = selectComments(version.comments ?? [], comments).map((comment) =>
+            toVdomComment(comment, document, board, comments === 'all'),
+          );
+          ToolResult.code(JSON.stringify(vdomComments, null, 2), 'json');
+        }
+        if (supportsCodegen(info)) {
+          ToolResult.notice(
+            '当前画板已开启设计图转代码，需要直接生成 HTML / CSS / Tailwind 代码时可调用 `generateDesignCode`。',
+          );
+        }
+      },
+    ),
   );
 }
