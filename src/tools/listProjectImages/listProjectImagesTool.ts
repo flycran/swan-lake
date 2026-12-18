@@ -40,15 +40,12 @@ export function listProjectImagesTool(server: McpServer) {
         const ids = new Set(sector.images);
         images = images.filter((e) => ids.has(e.id));
       }
+      const matched = search ? images.filter((e) => e.name.includes(search)) : images;
 
       return {
         name: data.name,
-        total: images.length,
-        images: paginateSlice(
-          search ? images.filter((e) => e.name.includes(search)) : images,
-          limit,
-          offset,
-        ).map((e) => ({
+        total: matched.length,
+        images: paginateSlice(matched, limit, offset).map((e) => ({
           name: e.name,
           id: e.id,
           url: e.url,

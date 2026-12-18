@@ -41,7 +41,7 @@ export function listTeamProjectsTool(server: McpServer) {
       const matched = search ? files.filter((e) => e.sourceName.includes(search)) : files;
 
       return {
-        total: files.length,
+        total: matched.length,
         projects: paginateSlice(matched, limit, offset).map((e) => ({
           id: e.id,
           name: e.sourceName,
