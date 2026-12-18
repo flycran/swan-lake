@@ -36,7 +36,8 @@ jobs:
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
 
-      - uses: oven-sh/setup-bun@v2
+      - id: bun
+        uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.2
 
@@ -48,9 +49,9 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-1.4.2-${{ hashFiles('bun.lock') }}
+          key: bun-${{ runner.os }}-${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock') }}
           restore-keys: |
-            bun-${{ runner.os }}-1.4.2-
+            bun-${{ runner.os }}-${{ steps.bun.outputs.bun-version }}-
 
       - run: bun install --frozen-lockfile
 
