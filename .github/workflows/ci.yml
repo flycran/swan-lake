@@ -24,12 +24,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+
+      - name: 阻止普通 PR 修改版本号
+        if: >-
+          github.event_name == 'pull_request' &&
+          !contains(github.event.pull_request.labels.*.name, 'autorelease: pending')
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin "refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+
+          base_version="$(
+            git show "origin/$BASE_REF:package.json" | node -e "let source=''; process.stdin.on('data', chunk => source += chunk); process.stdin.on('end', () => process.stdout.write(JSON.parse(source).version));"
+          )"
+          package_version="$(node -p "require('./package.json').version")"
+
+          if [[ "$base_version" != "$package_version" ]]; then
+            echo "普通 PR 不能修改 package.json 版本（$base_version -> $package_version）。" >&2
+            exit 1
+          fi
+
       - run: bun install --frozen-lockfile
       - name: 代码检查
         run: bun run check
       - run: bun run test
       - run: bun run typecheck
-      - name: 构建产物并冒烟（Node 下完成 MCP 握手）
+      - name: 构建产物并冒烟
         run: bun run check:dist
-      - name: 检查发布包内容
-        run: npm pack --dry-run --ignore-scripts

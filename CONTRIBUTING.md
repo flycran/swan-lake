@@ -161,18 +161,18 @@ bun run test -- src/lanhu/render/runtime.test.ts
    - `docs: 补充贡献指南`
    - 使用者需要自行调整的破坏性变更使用 `!` 或在提交正文中写 `BREAKING CHANGE: <影响与迁移方式>`。
 3. 合并 PR 使用 Squash merge，并以 PR 标题作为合入 `main` 的唯一提交信息；Release Please 只解析合入 `main` 的这个提交。
-4. PR 标题保持与 Squash 提交相同的语义，描述至少包含：
+4. PR 标题保持与 Squash 提交相同的语义，描述视情况包含：
    - 改了什么、为什么改
    - 对用户或公开工具的影响；是否需要使用者自行迁移
-   - 需要注意的风险或使用方式；CI 已覆盖的检查结果不要重复写在 PR 描述里
-   - 相关 issue；视觉或输出变化时附脱敏后的截图 / 对比结果
+   - CI 已覆盖的检查结果不要重复写在 PR 描述里
+   - 相关 issue
 5. CI 会运行 Biome、测试、类型检查、构建产物冒烟和打包检查。提交前运行 `bun run release:verify` 可以提前覆盖主要检查，结果以 PR checks 为准。
 
 Review 会重点关注行为一致性、测试覆盖、向后兼容和文档同步。合并由维护者完成。
 
 ## 版本与发布
 
-[Release Please](https://github.com/googleapis/release-please) 会根据合入 `main` 的 Conventional Commits 维护 `CHANGELOG.md` 和版本号，并在 Release PR 合并后创建 `v*` tag 和 GitHub Release，然后发布到 npm。`feat` 触发 minor、`fix` 触发 patch、`!` 或 `BREAKING CHANGE` 触发 major；普通 PR 不要手动修改版本号或创建 tag。
+[Release Please](https://github.com/googleapis/release-please) 会根据合入 `main` 的 Conventional Commits 维护版本号，并在 Release PR 合并后创建 `v*` tag 和 GitHub Release，然后发布到 npm。`feat` 触发 minor、`fix` 触发 patch、`!` 或 `BREAKING CHANGE` 触发 major；CI 会阻止普通 PR 修改版本号。
 
 ## 许可证
 
