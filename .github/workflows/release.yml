@@ -1,9 +1,14 @@
 name: release
 
-# 推送 v* tag 时发布到 npm，并创建 GitHub Release。
+# 合并到 main 且带有 release 标签的 PR 自动打 tag；
+# 推送 v* tag 或手动 dispatch tag ref 时发布到 npm，并创建 GitHub Release。
 # 使用 npm Trusted Publishing（OIDC），不依赖 NPM_TOKEN。
 # publish 与 release 拆成两个 job：权限最小化，且 Release 失败时可单独重跑。
 on:
+  pull_request:
+    types: [ closed ]
+    branches: [ main ]
+  workflow_dispatch:
   push:
     tags:
       - "v*"
@@ -16,7 +21,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  create-tag:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      contains(github.event.pull_request.labels.*.name, 'release')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: 创建并推送 release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MERGE_COMMIT_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+          tag="v$(node -p "require('./package.json').version")"
+
+          if git ls-remote --exit-code origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "tag $tag 已存在，跳过"
+            exit 0
+          fi
+
+          git tag "$tag" "$MERGE_COMMIT_SHA"
+          git push origin "$tag"
+          # GITHUB_TOKEN 推送的 tag 不会触发 workflow，这里桥接到发布 job。
+          gh workflow run release.yml --ref "$tag"
+
   publish:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -98,6 +138,7 @@ jobs:
           npm publish "${publish_args[@]}"
 
   release:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 5
