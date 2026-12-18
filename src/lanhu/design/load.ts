@@ -3,15 +3,17 @@
  *
  * 工具层复用这里的组合，避免各工具重复拼接口调用与解析步骤。
  */
-import type { EnvelopeOfDesignInfo } from '../../api';
+import type { DesignInfo } from '../../api';
 import { getDesignImageInfo } from '../../api';
+
+export type { DesignInfo } from '../../api';
+
 import { isSuccessResult } from '../../utils/request-result-helpers';
 import { fetchDesignSource } from '../api/fetch';
 import { convertDesignSource, resolveSourceKind } from './convert';
 import type { SketchDocument } from './model';
 import { buildLayerTree, type SketchLayerNode } from './tree';
 
-export type DesignInfo = NonNullable<EnvelopeOfDesignInfo['result']>;
 export type DesignVersion = DesignInfo['versions'][number];
 
 export interface LoadedDesign {
@@ -22,7 +24,7 @@ export interface LoadedDesign {
 
 export async function loadDesignTree(projectId: string, imageId: string): Promise<LoadedDesign> {
   const infoRes = await getDesignImageInfo({
-    query: { project_id: projectId, image_id: imageId },
+    query: { project_id: projectId, image_id: imageId, dds_status: '1' },
   });
   if (infoRes.error) throw new Error(`拉取设计图信息失败：${String(infoRes.error)}`);
 

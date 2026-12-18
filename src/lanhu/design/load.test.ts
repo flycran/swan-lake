@@ -43,12 +43,15 @@ const sourceDoc = {
   type: 'sketchPlugin',
 };
 
-function mockDesignInfo(version: Record<string, unknown>): void {
+function mockDesignInfo(
+  version: Record<string, unknown>,
+  resultOverrides: Record<string, unknown> = {},
+): void {
   getDesignImageInfoMock.mockResolvedValue({
     data: {
       code: '00000',
       msg: 'success',
-      result: { versions: [version] },
+      result: { versions: [version], ...resultOverrides },
     },
   });
 }
@@ -81,5 +84,21 @@ describe('loadDesignTree', () => {
     expect(fetchDesignSourceMock).toHaveBeenCalledWith(jsonUrl);
     expect(loaded.version.json_url).toBe(jsonUrl);
     expect(loaded.tree).toMatchObject({ id: 'board', level: 0 });
+  });
+
+  it('请求 dds_status=1 并保留设计图转代码可用状态', async () => {
+    const jsonUrl = 'https://example.com/DesignJSON.json?Expires=1&Signature=x';
+    mockDesignInfo(
+      { id: 'v1', json_url: jsonUrl, url: 'https://example.com/board.png' },
+      { dds_jump_status: 1 },
+    );
+    fetchDesignSourceMock.mockResolvedValue({ data: sourceDoc });
+
+    const loaded = await loadDesignTree(projectId, imageId);
+
+    expect(getDesignImageInfoMock).toHaveBeenCalledWith({
+      query: { project_id: projectId, image_id: imageId, dds_status: '1' },
+    });
+    expect(loaded.info.dds_jump_status).toBe(1);
   });
 });

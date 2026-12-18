@@ -148,4 +148,20 @@ describe('buildBoardMap', () => {
     expect(result.markdown).not.toContain('"type":"design"');
     expect(result.markdown).not.toContain('card_link_bg1.png');
   });
+
+  it('支持设计图转代码的画板输出 codegen 标志', () => {
+    const images = [
+      image('supported', '支持', 0, 0, 100, 100, { dds_jump_status: 1 }),
+      image('unsupported', '不支持', 200, 0, 100, 100, { dds_jump_status: 4 }),
+    ];
+
+    const result = buildBoardMap(images, { links: [], comments: [] });
+
+    expect(result.markdown).toContain(
+      '{"name":"支持","id":"supported","x":0,"y":0,"width":100,"height":100,"codegen":true}',
+    );
+    expect(result.markdown).not.toContain(
+      '{"name":"不支持","id":"unsupported","x":200,"y":0,"width":100,"height":100,"codegen"',
+    );
+  });
 });

@@ -1,3 +1,10 @@
+import type { DesignInfo, ImageSummary } from '../../api';
+
+/** dds_jump_status=1 是当前唯一确认的“已开启设计图转代码”状态。 */
+export function supportsCodegen(target: ImageSummary | DesignInfo): boolean {
+  return target.dds_jump_status === 1;
+}
+
 /** code 元数据节点在画布中的位置和尺寸 */
 export interface CodeMetadataRowDims {
   left: number;

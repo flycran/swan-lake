@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import type { ImageSummary } from '../../api';
 import { listProjectImages, listProjectSectors } from '../../api';
+import { supportsCodegen } from '../../lanhu/codegen/model';
 import { toolWrap } from '../../tool-result';
 import { paginateSlice } from '../../utils';
 import { unwrap } from '../../utils/request-result-helpers';
@@ -27,8 +28,10 @@ export function listProjectImagesTool(server: McpServer) {
       inputSchema,
     },
     toolWrap(async ({ project_id, sector_id, limit, offset, search }) => {
-      const { data } = unwrap(await listProjectImages({ query: { project_id } }));
-      let images = data.images;
+      const { data } = unwrap(await listProjectImages({ query: { project_id, dds_status: '1' } }));
+      let images = data.images.filter(
+        (image) => image.type !== 'card' && image.sub_type !== 'card_link',
+      );
 
       if (sector_id) {
         const sectors = unwrap(await listProjectSectors({ query: { project_id } })).data.sectors;
@@ -52,6 +55,7 @@ export function listProjectImagesTool(server: McpServer) {
           width: e.width,
           height: e.height,
           update_time: e.update_time,
+          ...(supportsCodegen(e) ? { codegen: true } : {}),
         })),
       };
     }),
