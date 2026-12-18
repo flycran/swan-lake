@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.2
@@ -26,22 +28,16 @@ jobs:
           node-version: 24
 
       - name: 阻止普通 PR 修改版本号
-        if: >-
-          github.event_name == 'pull_request' &&
-          !contains(github.event.pull_request.labels.*.name, 'autorelease: pending')
+        if: github.event_name == 'pull_request'
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          set -euo pipefail
-          git fetch --depth=1 origin "refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          OLD=$(git show "$BASE_SHA:package.json" | jq -r .version)
+          NEW=$(git show "$HEAD_SHA:package.json" | jq -r .version)
 
-          base_version="$(
-            git show "origin/$BASE_REF:package.json" | node -e "let source=''; process.stdin.on('data', chunk => source += chunk); process.stdin.on('end', () => process.stdout.write(JSON.parse(source).version));"
-          )"
-          package_version="$(node -p "require('./package.json').version")"
-
-          if [[ "$base_version" != "$package_version" ]]; then
-            echo "普通 PR 不能修改 package.json 版本（$base_version -> $package_version）。" >&2
+          if [ "$OLD" != "$NEW" ]; then
+            echo "::error::package.json version must only be changed by Release Please"
             exit 1
           fi
 
