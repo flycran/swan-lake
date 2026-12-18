@@ -4,6 +4,8 @@
 
 `css_vars` 递归收集设计中的 token，把 `<style>:root{--token: 值}</style>` 挂到文档上并随 vdom 输出，同时把元素样式中的 token 绑定值写成 `var(--token)`；传 `css_vars=false` 关闭。
 
+`include_name` / `include_style` 默认都输出。传 `include_name=false` 省略 `name` 属性；传 `include_style=false` 省略元素 `style` 和 token 样式声明。这些选项可减少上下文，仅适合粗略查看层级结构；还原 UI 时保持默认，否则缺少命名和视觉样式。
+
 `comments` 额外返回画板评论：`none` 不返回；`unread`（默认）只返回未读；`read` 只返回已读；`all` 返回全部并额外输出 `read`。评论包含评论人、内容、画板坐标和日期。`x`/`y` 由画板相对百分比换算成画板坐标并取整，`lid` 是该坐标命中的最近节点。回复 `replies` 只输出评论信息和回复结构，不带坐标与 `lid`。
 
 元素携带 `lid` 属性标记图层 id，`name` 属性标记图层名（没有名称时不写该属性）；切图元素额外携带 `slice` 属性，值为 `png`、`svg` 或 `png svg`。可用 `downloadDesignSlice` 按 `lid` 取图；在 `runDesignRuntime` 中用 `document.querySelectorAll('[slice]')` 列出全部可切图层，`[slice~="svg"]` 列出含 SVG 的图层。
