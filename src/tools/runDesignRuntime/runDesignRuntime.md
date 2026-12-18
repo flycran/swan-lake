@@ -23,6 +23,8 @@
 
 `slice` 属性值为 `png`、`svg` 或 `png svg`（空格分隔）。优先用 `[slice~="svg"]` / `[slice~="png"]`，不要用 `[slice="svg"]`，因为它不会匹配同时含两种格式的图层。
 
+子元素的 `position-x` / `position-y` 属性是相对父节点左上角的整数偏移（px）。它们是定位查询数据，不是 CSS 样式；可用 `[position-x="24"]` 查询，但不要照抄进生产代码。
+
 `:has-text()` 不是标准 CSS，linkedom 不支持，会抛 `Unknown pseudo-class`；文本查找请用 `document.findByText` / `element.findByText`。图层名中如果包含双引号，写选择器时需要用反斜杠转义（例如 `[name="A \\"quoted\\""]`）。
 
 ## view 与 text
@@ -54,11 +56,11 @@
 
 ### element.style
 
-标准 `CSSStyleDeclaration`，构建时已写入完整内联样式。常用属性：`width`、`height`、`transform`、`position`、`background`、`border`、`box-shadow`、`font-*`、`color`。
+标准 `CSSStyleDeclaration`，构建时已写入完整内联样式。常用属性：`width`、`height`、`background`、`border`、`box-shadow`、`font-*`、`color`；定位在 `position-x` / `position-y` 属性上。
 
 ### element.layout
 
-`{ position: 'relative' | 'absolute', left?: number, top?: number }`，相对最近父级原点。
+`{ position: 'relative' | 'absolute', left?: number, top?: number }`，相对最近父级原点；序列化 HTML 中对应子元素的 `position-x` / `position-y` 整数属性。
 
 ### element.getBoundingClientRect
 

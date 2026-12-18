@@ -39,24 +39,11 @@ export interface StyleOptions {
    */
   scale?: number;
   /**
-   * 预览布局：虚拟 DOM 层沿层树解算好的相对定位。
-   * 官方 Web 代码面板不输出定位，缺省时不计入 style。
-   */
-  layout?: NodeLayout;
-  /**
    * 将 token 绑定值输出为 `var(--token)` 引用，并省略节点内的 token 声明。
    * 变量声明由 `buildVirtualDOM` 收集后挂到文档的 `<style>` 上。
    */
   cssVars?: boolean;
 }
-
-/**
- * 预览布局：相对最近父级原点的定位结果。
- * 根节点（画板）为 relative 包含块，其余节点以 absolute + 相对偏移落位。
- */
-export type NodeLayout =
-  | { position: 'relative' }
-  | { position: 'absolute'; left: number; top: number };
 
 type StyleMap = Record<string, string | number>;
 
@@ -491,15 +478,7 @@ export function convertNodeStyle(
     style['height'] = ctx.value(`${ctx.model(node.height)}${ctx.dem}`, node._varHeightName);
   }
 
-  // 定位由虚拟 DOM 层解算后传入，偏移保持设计稿原值（与预览底图同一坐标系）
-  const { layout } = options;
-  if (layout) {
-    style['position'] = layout.position;
-    if (layout.position === 'absolute') {
-      style['transform'] = `translate(${layout.left}px, ${layout.top}px)`;
-    }
-  }
-
+  // 定位由虚拟 DOM 的 position-x / position-y 属性承载，样式保持官方代码面板语义
   const radius = convertBorderRadius(node, ctx, result.unrepresented);
   if (radius) style['border-radius'] = radius;
 

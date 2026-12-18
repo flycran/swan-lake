@@ -5,9 +5,9 @@
  * 元素只输出占位——绝对定位 + 尺寸，用于 hover 命中、选中标注、尺寸与距离计算。
  * 因此这里不输出任何视觉样式（背景/边框/阴影/字体）与文本内容。
  *
- * 定位直接取虚拟 DOM 层解算好的 `layout`（相对父级原点），本层不做坐标运算；
- * 元素以 `position:absolute` + `transform:translate` 相对父级落位。画板容器为
- * relative 包含块并 overflow 裁切。
+ * VDOM 用 position-x/position-y 描述相对父级偏移，预览还原为可渲染的
+ * `position:absolute` + `transform:translate`。画板容器为 relative 包含块并
+ * overflow 裁切。
  */
 import type { LanhuElement } from '../vdom';
 
@@ -19,13 +19,14 @@ function renderNode(el: LanhuElement, level: number): string {
   const info = el.info;
   if (!info) return '';
   const tag = info.type === 'text' ? 'span' : 'div';
-  const layout = el.layout;
-  if (!layout) return '';
-  const style = [`position:${layout.position}`];
-  if (layout.position === 'absolute') {
-    style.push(`transform:translate(${layout.left}px, ${layout.top}px)`);
-  }
-  style.push(`width:${info.width ?? 0}px`, `height:${info.height ?? 0}px`);
+  const left = el.getAttribute('position-x') ?? '0';
+  const top = el.getAttribute('position-y') ?? '0';
+  const style = [
+    'position:absolute',
+    `transform:translate(${left}px, ${top}px)`,
+    `width:${info.width ?? 0}px`,
+    `height:${info.height ?? 0}px`,
+  ];
   const lid = info.id !== undefined ? ` data-lid="${escapeHtml(info.id)}"` : '';
   const name = info.name !== undefined ? ` title="${escapeHtml(info.name)}"` : '';
   const inner = (Array.from(el.children) as LanhuElement[])
