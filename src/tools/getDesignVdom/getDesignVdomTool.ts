@@ -20,10 +20,10 @@ const inputSchema = z.object({
     .default(true)
     .describe('是否同时返回设计图底图（默认返回；关闭后只返回 vdom）'),
   comments: z
-    .union([z.literal(false), z.enum(['unread', 'read', 'all'])])
+    .enum(['none', 'unread', 'read', 'all'])
     .default('unread')
     .describe(
-      '评论返回模式：false 不返回评论；unread（默认）只返回未读，read 只返回已读，all 返回全部并额外输出 read',
+      '评论返回模式：none 不返回评论；unread（默认）只返回未读，read 只返回已读，all 返回全部并额外输出 read',
     ),
   css_vars,
 });
@@ -118,7 +118,7 @@ export function getDesignVdomTool(server: McpServer) {
       }
       ToolResult.code(formatHtml(document.body), 'html');
       const board = { width: tree.width ?? 0, height: tree.height ?? 0 };
-      if (comments !== false) {
+      if (comments !== 'none') {
         const vdomComments = selectComments(version.comments ?? [], comments).map((comment) =>
           toVdomComment(comment, document, board, comments === 'all'),
         );

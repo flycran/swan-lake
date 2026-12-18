@@ -12,7 +12,9 @@ const parent_id = z
   .int()
   .min(0)
   .default(0)
-  .describe('父文件夹的工作台条目 id；顶层为 0，传返回项的 id 可查看子文件夹内容');
+  .describe(
+    '父文件夹的数字工作台条目 id；顶层为 0，传 listTeamProjects 返回项的 id 可查看子文件夹内容',
+  );
 
 const inputSchema = z.object({
   team_id: team_id_required,
