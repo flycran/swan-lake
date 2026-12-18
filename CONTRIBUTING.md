@@ -155,13 +155,13 @@ bun run test -- src/lanhu/render/runtime.test.ts
 ## 提交与 PR
 
 1. 从最新的 `main` 创建分支，例如 `feat/team-projects`、`fix/vdom-layout`、`docs/contributing`。
-2. 提交信息遵循 [Conventional Commits](https://www.conventionalcommits.org/)，例如：
+2. 提交信息遵循 [Conventional Commits](https://www.conventionalcommits.org/)；`type(scope)` 保持英文，描述优先使用中文，例如：
    - `feat(tools): 新增团队项目查询`
    - `fix(render): 修正嵌套图层坐标`
    - `docs: 补充贡献指南`
    - 使用者需要自行调整的破坏性变更使用 `!` 或在提交正文中写 `BREAKING CHANGE: <影响与迁移方式>`。
 3. 合并 PR 使用 Squash merge，并以 PR 标题作为合入 `main` 的唯一提交信息；Release Please 只解析合入 `main` 的这个提交。
-4. PR 标题保持与 Squash 提交相同的语义，描述视情况包含：
+4. PR 标题和正文优先使用中文；标题保持与 Squash 提交相同的语义，描述视情况包含：
    - 改了什么、为什么改
    - 对用户或公开工具的影响；是否需要使用者自行迁移
    - CI 已覆盖的检查结果不要重复写在 PR 描述里
