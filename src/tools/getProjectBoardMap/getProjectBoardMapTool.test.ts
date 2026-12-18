@@ -265,6 +265,31 @@ describe('getProjectBoardMapTool', () => {
     });
   });
 
+  it('在总看板行中给支持设计图转代码的画板添加 codegen 标志', async () => {
+    mockedApi.listProjectImages.mockResolvedValue({
+      data: {
+        code: '00000',
+        msg: 'success',
+        data: {
+          id: project_id,
+          name: '测试项目',
+          images: imagesWithTwoGroups().map((item, index) =>
+            index === 0 ? { ...item, dds_jump_status: 1 } : item,
+          ),
+        },
+      },
+    } as never);
+
+    const text = textOf(await callTool({ project_id }));
+
+    expect(text).toContain(
+      '{"name":"登录页","id":"login","x":0,"y":0,"width":100,"height":100,"codegen":true}',
+    );
+    expect(text).not.toContain(
+      '{"name":"首页","id":"home","x":110,"y":0,"width":100,"height":100,"codegen"',
+    );
+  });
+
   it('可以关闭连线和评论', async () => {
     const text = textOf(
       await callTool({ project_id, include_links: false, include_annotations: false }),

@@ -291,4 +291,32 @@ describe('getDesignVdomTool', () => {
     expect(blocks).toHaveLength(1);
     expect(blocks[0].text).not.toContain('```json');
   });
+
+  it('画板支持设计图转代码时追加 generateDesignCode 提示', async () => {
+    mockedLoad.mockResolvedValue({
+      info: { dds_jump_status: 1 },
+      version: {},
+      tree: textNode([]),
+    } as never);
+
+    const result = await callGetDesignVdom(client, { comments: false });
+    const noticeText = result.content[result.content.length - 1].text as string;
+
+    expect(noticeText).toContain('## 提示');
+    expect(noticeText).toContain('generateDesignCode');
+  });
+
+  it('画板未开启设计图转代码时不追加提示', async () => {
+    mockedLoad.mockResolvedValue({
+      info: { dds_jump_status: 4 },
+      version: {},
+      tree: textNode([]),
+    } as never);
+
+    const result = await callGetDesignVdom(client, { comments: false });
+
+    expect(
+      result.content.some((block: { text?: string }) => block.text?.includes('generateDesignCode')),
+    ).toBe(false);
+  });
 });

@@ -12,33 +12,35 @@ export type Envelope = {
     msg: string;
 };
 
+export type ProjectImages = {
+    /**
+     * 项目 id。
+     */
+    id?: string;
+    /**
+     * 项目名称。
+     */
+    name: string;
+    /**
+     * 排序方式；观察样本为空字符串。
+     */
+    order_type?: string;
+    /**
+     * 项目是否锁定。
+     */
+    is_locked?: boolean;
+    /**
+     * 项目全部画板与卡片。每项的 position_x/position_y 是其在总看板中的坐标。
+     */
+    images: Array<ImageSummary>;
+    /**
+     * 是否还有下一页；该接口为全量返回，观察样本为 false。
+     */
+    has_next?: boolean;
+};
+
 export type EnvelopeOfProjectImages = Envelope & {
-    data?: {
-        /**
-         * 项目 id。
-         */
-        id?: string;
-        /**
-         * 项目名称。
-         */
-        name: string;
-        /**
-         * 排序方式；观察样本为空字符串。
-         */
-        order_type?: string;
-        /**
-         * 项目是否锁定。
-         */
-        is_locked?: boolean;
-        /**
-         * 项目全部画板与卡片。每项的 position_x/position_y 是其在总看板中的坐标。
-         */
-        images: Array<ImageSummary>;
-        /**
-         * 是否还有下一页；该接口为全量返回，观察样本为 false。
-         */
-        has_next?: boolean;
-    };
+    data?: ProjectImages;
 };
 
 export type ImageSummary = {
@@ -82,9 +84,7 @@ export type ImageSummary = {
      */
     type: string;
     /**
-     * 资源子类型；设计画板（含 `set` / `setChild`）和文字卡片观察到空字符串，链接卡片为 `card_link`，其他取值 UNVERIFIED。
-     *
-     * @deprecated
+     * 资源子类型；设计画板（含 `set` / `setChild`）和文字卡片为空字符串，链接卡片为 `card_link`。
      */
     sub_type: string;
     /**
@@ -100,7 +100,7 @@ export type ImageSummary = {
      */
     last_version_num?: number;
     /**
-     * 设计图转代码（DDS）可用状态；仅当请求携带 dds_status=1 时返回。观察到 1 表示已开启/可用，4 表示未开启/不可用；0 和 3 也观察到过，语义未确认。
+     * 设计图转代码（DDS）可用状态；仅当请求携带 dds_status=1 时返回，此时必定存在；未携带 dds_status 时不返回。观察到 1 表示已开启/可用，4 表示未开启/不可用；0 和 3 也观察到过，语义未确认。
      */
     dds_jump_status?: number;
     /**
@@ -170,180 +170,194 @@ export type ImageSummary = {
     layout_data: string;
 };
 
+export type ProjectSectors = {
+    sectors: Array<{
+        id: string;
+        parent_id?: string | null;
+        name: string;
+        order?: number;
+        /**
+         * 属于该分组的画板 id。
+         */
+        images: Array<string>;
+    }>;
+};
+
 export type EnvelopeOfSectors = Envelope & {
-    data?: {
-        sectors: Array<{
-            id: string;
-            parent_id?: string | null;
-            name: string;
-            order?: number;
-            /**
-             * 属于该分组的画板 id。
-             */
-            images: Array<string>;
-        }>;
-    };
+    data?: ProjectSectors;
+};
+
+export type DesignInfo = {
+    id?: string;
+    name?: string;
+    /**
+     * "axure"|"pdf"|"word"|"ppt"|"excel" 观察为非设计文档类型； UI 设计画板携带其他取值（设计画板的具体取值 UNVERIFIED）。
+     *
+     *
+     * @deprecated
+     */
+    type?: string;
+    width?: number;
+    height?: number;
+    latest_version?: string;
+    /**
+     * 设计图转代码（DDS）可用状态；仅当请求携带 dds_status=1 时返回，此时必定存在；未携带 dds_status 时不返回。观察到 1 表示已开启/可用，4 表示未开启/不可用；0 和 3 也观察到过，语义未确认。
+     */
+    dds_jump_status?: number;
+    /**
+     * index 0 为最新版本（观察到的排序）。
+     */
+    versions: Array<{
+        id: string;
+        /**
+         * 设计源数据 JSON 的绝对签名 URL。
+         */
+        json_url: string;
+        /**
+         * 引用光栅（PNG）。可能携带 OSS 的 `x-oss-process` 变换查询参数；取原始图需剥离该参数。 观察到为逻辑画布的 2 倍尺寸。
+         *
+         */
+        url?: string;
+        /**
+         * 版本展示名；样本为 `版本1`。
+         */
+        version_info?: string;
+        /**
+         * 该版本的评论树；根评论和 replies 中的回复均使用同一结构。
+         */
+        comments?: Array<DesignComment>;
+    }>;
 };
 
 export type EnvelopeOfDesignInfo = Envelope & {
-    result?: {
+    result?: DesignInfo;
+};
+
+export type ProjectMultiInfo = {
+    images?: Array<{
         id?: string;
-        name?: string;
         /**
-         * "axure"|"pdf"|"word"|"ppt"|"excel" 观察为非设计文档类型； UI 设计画板携带其他取值（设计画板的具体取值 UNVERIFIED）。
-         *
-         *
-         * @deprecated
+         * 版本 id；流量中唯一被消费的字段。
          */
-        type?: string;
-        width?: number;
-        height?: number;
         latest_version?: string;
+    }>;
+    /**
+     * 画板间的有向连线；`links=1` 时额外返回。
+     */
+    links?: Array<{
         /**
-         * index 0 为最新版本（观察到的排序）。
+         * 连线 id。
          */
-        versions: Array<{
-            id: string;
-            /**
-             * 设计源数据 JSON 的绝对签名 URL。
-             */
-            json_url: string;
-            /**
-             * 引用光栅（PNG）。可能携带 OSS 的 `x-oss-process` 变换查询参数；取原始图需剥离该参数。 观察到为逻辑画布的 2 倍尺寸。
-             *
-             */
-            url?: string;
-            /**
-             * 版本展示名；样本为 `版本1`。
-             */
-            version_info?: string;
-            /**
-             * 该版本的评论树；根评论和 replies 中的回复均使用同一结构。
-             */
-            comments?: Array<DesignComment>;
-        }>;
-    };
+        id: string;
+        /**
+         * 起点画板 id。
+         */
+        parent: string;
+        /**
+         * 终点画板 id。
+         */
+        son: string;
+        /**
+         * 连线说明；样本为空字符串。
+         */
+        explain: string;
+    }>;
 };
 
 export type EnvelopeOfMultiInfo = Envelope & {
-    result?: {
-        images?: Array<{
-            id?: string;
-            /**
-             * 版本 id；流量中唯一被消费的字段。
-             */
-            latest_version?: string;
-        }>;
+    result?: ProjectMultiInfo;
+};
+
+export type ProductDocuments = {
+    default_group_id?: string;
+    doc_can_download?: boolean;
+    need_group?: boolean;
+    resources?: Array<{
         /**
-         * 画板间的有向连线；`links=1` 时额外返回。
+         * 用于 product URL 的 docId。
          */
-        links?: Array<{
-            /**
-             * 连线 id。
-             */
-            id: string;
-            /**
-             * 起点画板 id。
-             */
-            parent: string;
-            /**
-             * 终点画板 id。
-             */
-            son: string;
-            /**
-             * 连线说明；样本为空字符串。
-             */
-            explain: string;
-        }>;
-    };
+        id: string;
+        name: string;
+        type?: string;
+        last_version_num?: number;
+        latest_version?: string;
+        /**
+         * RFC 2822 GMT，如 Fri, 09 Jan 2026 10:07:29 GMT
+         */
+        create_time?: string;
+        /**
+         * RFC 2822 GMT
+         */
+        update_time?: string;
+        /**
+         * 噪声字段，观察到空字符串。
+         */
+        url?: string;
+    }>;
 };
 
 export type EnvelopeOfProductDocuments = Envelope & {
-    result?: {
-        default_group_id?: string;
-        doc_can_download?: boolean;
-        need_group?: boolean;
-        resources?: Array<{
-            /**
-             * 用于 product URL 的 docId。
-             */
-            id: string;
-            name: string;
-            type?: string;
-            last_version_num?: number;
-            latest_version?: string;
-            /**
-             * RFC 2822 GMT，如 Fri, 09 Jan 2026 10:07:29 GMT
-             */
-            create_time?: string;
-            /**
-             * RFC 2822 GMT
-             */
-            update_time?: string;
-            /**
-             * 噪声字段，观察到空字符串。
-             */
-            url?: string;
-        }>;
-    };
+    result?: ProductDocuments;
+};
+
+export type SchemaRevise = {
+    /**
+     * schema 修订作者。
+     */
+    author?: string;
+    /**
+     * 设计图转代码 schema JSON 的 URL，位于受批准 OSS 主机。
+     */
+    data_resource_url?: string;
+    /**
+     * 修订时间；观察到 "YYYY-MM-DD HH:mm:ss"。
+     */
+    datetime?: string;
+    /**
+     * 修订描述。
+     */
+    desc?: string;
+    /**
+     * 画板 id。
+     */
+    image_id?: string;
+    /**
+     * 画板封面或引用光栅 URL。
+     */
+    image_url?: string;
+    /**
+     * 项目 id。
+     */
+    project_id?: string;
+    /**
+     * D2C schema 修订 id。
+     */
+    schema_version_id?: string;
+    /**
+     * 修订来源；观察到 "user_change"。
+     */
+    source?: string;
+    /**
+     * D2C 支持的框架；观察到 HTML、Vue.js、React、微信小程序和 uni-app。
+     */
+    support_frameworks?: Array<{
+        /**
+         * 框架展示名。
+         */
+        desc: string;
+        /**
+         * 框架标识；观察到 "h5"、"vue2"、"react"、"wxmp"、"uniapp"。
+         */
+        value: string;
+    }>;
+    /**
+     * 画板版本 id。
+     */
+    version_id?: string;
 };
 
 export type EnvelopeOfSchemaRevise = Envelope & {
-    data?: {
-        /**
-         * schema 修订作者。
-         */
-        author?: string;
-        /**
-         * 设计图转代码 schema JSON 的 URL，位于受批准 OSS 主机。
-         */
-        data_resource_url?: string;
-        /**
-         * 修订时间；观察到 "YYYY-MM-DD HH:mm:ss"。
-         */
-        datetime?: string;
-        /**
-         * 修订描述。
-         */
-        desc?: string;
-        /**
-         * 画板 id。
-         */
-        image_id?: string;
-        /**
-         * 画板封面或引用光栅 URL。
-         */
-        image_url?: string;
-        /**
-         * 项目 id。
-         */
-        project_id?: string;
-        /**
-         * D2C schema 修订 id。
-         */
-        schema_version_id?: string;
-        /**
-         * 修订来源；观察到 "user_change"。
-         */
-        source?: string;
-        /**
-         * D2C 支持的框架；观察到 HTML、Vue.js、React、微信小程序和 uni-app。
-         */
-        support_frameworks?: Array<{
-            /**
-             * 框架展示名。
-             */
-            desc: string;
-            /**
-             * 框架标识；观察到 "h5"、"vue2"、"react"、"wxmp"、"uniapp"。
-             */
-            value: string;
-        }>;
-        /**
-         * 画板版本 id。
-         */
-        version_id?: string;
-    };
+    data?: SchemaRevise;
 };
 
 export type AbstractFile = {
@@ -426,13 +440,15 @@ export type AbstractFile = {
     permissionType?: number;
 };
 
+export type AbstractFileList = Array<AbstractFile>;
+
 export type EnvelopeOfAbstractFileList = {
     /**
      * 成功为数字 0（与 /api/project* 的字符串 "00000" 不同）。
      */
     code: number;
     msg: string;
-    data: Array<AbstractFile>;
+    data: AbstractFileList;
 };
 
 export type TeamSummary = {
@@ -559,8 +575,10 @@ export type TeamSummary = {
     package_level?: number;
 };
 
+export type UserTeams = Array<TeamSummary>;
+
 export type EnvelopeOfUserTeams = Envelope & {
-    result?: Array<TeamSummary>;
+    result?: UserTeams;
 };
 
 export type CommentAnchor = {
@@ -626,21 +644,23 @@ export type CommentAnchor = {
     resource_type: number;
 };
 
+export type CommentAnchorMulti = {
+    anchors: Array<CommentAnchor>;
+    /**
+     * 返回或命中的锚点数量；分页语义 UNVERIFIED。
+     *
+     * @deprecated
+     */
+    count: number;
+};
+
 export type EnvelopeOfCommentAnchorMulti = {
     /**
      * 成功为数字 0（与 /api/project* 的字符串 "00000" 不同）。
      */
     code: number;
     msg: string;
-    result: {
-        anchors: Array<CommentAnchor>;
-        /**
-         * 返回或命中的锚点数量；分页语义 UNVERIFIED。
-         *
-         * @deprecated
-         */
-        count: number;
-    };
+    result: CommentAnchorMulti;
 };
 
 export type DesignCommentUser = {

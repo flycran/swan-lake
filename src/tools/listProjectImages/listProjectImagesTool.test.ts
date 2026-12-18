@@ -63,8 +63,50 @@ describe('listProjectImagesTool', () => {
     expect(payload.total).toBe(projectImages.data.images.length);
     expect(payload.images).toEqual(allImages);
     expect(mockedApi.listProjectImages).toHaveBeenCalledWith({
-      query: { project_id: projectImages.data.id },
+      query: { project_id: projectImages.data.id, dds_status: '1' },
     });
+  });
+
+  it('给支持设计图转代码的画板添加 codegen 标志', async () => {
+    mockedApi.listProjectImages.mockResolvedValue({
+      data: {
+        ...projectImages,
+        data: {
+          ...projectImages.data,
+          images: projectImages.data.images.map((item, index) =>
+            index === 0 ? { ...item, dds_jump_status: 1 } : item,
+          ),
+        },
+      },
+    } as never);
+
+    const payload = payloadOf(await callTool({ project_id: projectImages.data.id }));
+
+    expect(payload.images[0].codegen).toBe(true);
+    expect(payload.images[1].codegen).toBeUndefined();
+  });
+
+  it('过滤文字卡片和链接卡片，只返回设计画板', async () => {
+    mockedApi.listProjectImages.mockResolvedValue({
+      data: {
+        ...projectImages,
+        data: {
+          ...projectImages.data,
+          images: projectImages.data.images.map((item, index) => {
+            if (index === 0) return { ...item, type: 'card' };
+            if (index === 1) return { ...item, sub_type: 'card_link' };
+            return item;
+          }),
+        },
+      },
+    } as never);
+
+    const payload = payloadOf(await callTool({ project_id: projectImages.data.id }));
+
+    expect(payload.total).toBe(projectImages.data.images.length - 2);
+    expect(payload.images.map((e: any) => e.id)).toEqual(
+      projectImages.data.images.slice(2).map((e) => e.id),
+    );
   });
 
   it('按 limit/offset 分页', async () => {

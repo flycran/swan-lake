@@ -1220,6 +1220,51 @@
         "x-apifox-ignore-properties": [],
         "x-apifox-folder": ""
       },
+      "ProjectImages": {
+        "type": "object",
+        "required": [
+          "name",
+          "images"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "项目 id。"
+          },
+          "name": {
+            "type": "string",
+            "description": "项目名称。"
+          },
+          "order_type": {
+            "type": "string",
+            "description": "排序方式；观察样本为空字符串。"
+          },
+          "is_locked": {
+            "type": "boolean",
+            "description": "项目是否锁定。"
+          },
+          "images": {
+            "type": "array",
+            "description": "项目全部画板与卡片。每项的 position_x/position_y 是其在总看板中的坐标。",
+            "items": {
+              "$ref": "#/components/schemas/ImageSummary"
+            }
+          },
+          "has_next": {
+            "type": "boolean",
+            "description": "是否还有下一页；该接口为全量返回，观察样本为 false。"
+          }
+        },
+        "x-apifox-orders": [
+          "id",
+          "name",
+          "order_type",
+          "is_locked",
+          "images",
+          "has_next"
+        ],
+        "x-apifox-ignore-properties": []
+      },
       "EnvelopeOfProjectImages": {
         "allOf": [
           {
@@ -1229,49 +1274,7 @@
             "type": "object",
             "properties": {
               "data": {
-                "type": "object",
-                "required": [
-                  "name",
-                  "images"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "description": "项目 id。"
-                  },
-                  "name": {
-                    "type": "string",
-                    "description": "项目名称。"
-                  },
-                  "order_type": {
-                    "type": "string",
-                    "description": "排序方式；观察样本为空字符串。"
-                  },
-                  "is_locked": {
-                    "type": "boolean",
-                    "description": "项目是否锁定。"
-                  },
-                  "images": {
-                    "type": "array",
-                    "description": "项目全部画板与卡片。每项的 position_x/position_y 是其在总看板中的坐标。",
-                    "items": {
-                      "$ref": "#/components/schemas/ImageSummary"
-                    }
-                  },
-                  "has_next": {
-                    "type": "boolean",
-                    "description": "是否还有下一页；该接口为全量返回，观察样本为 false。"
-                  }
-                },
-                "x-apifox-orders": [
-                  "id",
-                  "name",
-                  "order_type",
-                  "is_locked",
-                  "images",
-                  "has_next"
-                ],
-                "x-apifox-ignore-properties": []
+                "$ref": "#/components/schemas/ProjectImages"
               }
             },
             "x-apifox-orders": [
@@ -1343,7 +1346,7 @@
           },
           "sub_type": {
             "type": "string",
-            "description": "资源子类型；设计画板（含 `set` / `setChild`）和文字卡片观察到空字符串，链接卡片为 `card_link`，其他取值 UNVERIFIED。"
+            "description": "资源子类型；设计画板（含 `set` / `setChild`）和文字卡片为空字符串，链接卡片为 `card_link`。"
           },
           "batch": {
             "type": "string",
@@ -1359,7 +1362,7 @@
           },
           "dds_jump_status": {
             "type": "integer",
-            "description": "设计图转代码（DDS）可用状态；仅当请求携带 dds_status=1 时返回。观察到 1 表示已开启/可用，4 表示未开启/不可用；0 和 3 也观察到过，语义未确认。"
+            "description": "设计图转代码（DDS）可用状态；仅当请求携带 dds_status=1 时返回，此时必定存在；未携带 dds_status 时不返回。观察到 1 表示已开启/可用，4 表示未开启/不可用；0 和 3 也观察到过，语义未确认。"
           },
           "create_time": {
             "type": "string",
@@ -1469,6 +1472,61 @@
         "x-apifox-ignore-properties": [],
         "x-apifox-folder": ""
       },
+      "ProjectSectors": {
+        "type": "object",
+        "required": [
+          "sectors"
+        ],
+        "properties": {
+          "sectors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "images"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "parent_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "integer"
+                },
+                "images": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "属于该分组的画板 id。"
+                }
+              },
+              "x-apifox-orders": [
+                "id",
+                "parent_id",
+                "name",
+                "order",
+                "images"
+              ],
+              "x-apifox-ignore-properties": []
+            }
+          }
+        },
+        "x-apifox-orders": [
+          "sectors"
+        ],
+        "x-apifox-ignore-properties": []
+      },
       "EnvelopeOfSectors": {
         "allOf": [
           {
@@ -1478,59 +1536,7 @@
             "type": "object",
             "properties": {
               "data": {
-                "type": "object",
-                "required": [
-                  "sectors"
-                ],
-                "properties": {
-                  "sectors": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "id",
-                        "name",
-                        "images"
-                      ],
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "parent_id": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "order": {
-                          "type": "integer"
-                        },
-                        "images": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          },
-                          "description": "属于该分组的画板 id。"
-                        }
-                      },
-                      "x-apifox-orders": [
-                        "id",
-                        "parent_id",
-                        "name",
-                        "order",
-                        "images"
-                      ],
-                      "x-apifox-ignore-properties": []
-                    }
-                  }
-                },
-                "x-apifox-orders": [
-                  "sectors"
-                ],
-                "x-apifox-ignore-properties": []
+                "$ref": "#/components/schemas/ProjectSectors"
               }
             },
             "x-apifox-orders": [
@@ -1541,6 +1547,91 @@
         ],
         "x-apifox-folder": ""
       },
+      "DesignInfo": {
+        "type": "object",
+        "required": [
+          "versions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "\"axure\"|\"pdf\"|\"word\"|\"ppt\"|\"excel\" 观察为非设计文档类型； UI 设计画板携带其他取值（设计画板的具体取值 UNVERIFIED）。\n"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "latest_version": {
+            "type": "string"
+          },
+          "dds_jump_status": {
+            "type": "integer",
+            "description": "设计图转代码（DDS）可用状态；仅当请求携带 dds_status=1 时返回，此时必定存在；未携带 dds_status 时不返回。观察到 1 表示已开启/可用，4 表示未开启/不可用；0 和 3 也观察到过，语义未确认。"
+          },
+          "versions": {
+            "type": "array",
+            "description": "index 0 为最新版本（观察到的排序）。",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "json_url"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "json_url": {
+                  "type": "string",
+                  "description": "设计源数据 JSON 的绝对签名 URL。"
+                },
+                "url": {
+                  "type": "string",
+                  "description": "引用光栅（PNG）。可能携带 OSS 的 `x-oss-process` 变换查询参数；取原始图需剥离该参数。 观察到为逻辑画布的 2 倍尺寸。\n"
+                },
+                "version_info": {
+                  "type": "string",
+                  "description": "版本展示名；样本为 `版本1`。"
+                },
+                "comments": {
+                  "type": "array",
+                  "description": "该版本的评论树；根评论和 replies 中的回复均使用同一结构。",
+                  "items": {
+                    "$ref": "#/components/schemas/DesignComment"
+                  }
+                }
+              },
+              "x-apifox-orders": [
+                "id",
+                "json_url",
+                "url",
+                "version_info",
+                "comments"
+              ],
+              "x-apifox-ignore-properties": []
+            }
+          }
+        },
+        "x-apifox-orders": [
+          "id",
+          "name",
+          "type",
+          "width",
+          "height",
+          "latest_version",
+          "dds_jump_status",
+          "versions"
+        ],
+        "x-apifox-ignore-properties": []
+      },
       "EnvelopeOfDesignInfo": {
         "allOf": [
           {
@@ -1550,84 +1641,7 @@
             "type": "object",
             "properties": {
               "result": {
-                "type": "object",
-                "required": [
-                  "versions"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "type": {
-                    "type": "string",
-                    "description": "\"axure\"|\"pdf\"|\"word\"|\"ppt\"|\"excel\" 观察为非设计文档类型； UI 设计画板携带其他取值（设计画板的具体取值 UNVERIFIED）。\n"
-                  },
-                  "width": {
-                    "type": "number"
-                  },
-                  "height": {
-                    "type": "number"
-                  },
-                  "latest_version": {
-                    "type": "string"
-                  },
-                  "versions": {
-                    "type": "array",
-                    "description": "index 0 为最新版本（观察到的排序）。",
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "id",
-                        "json_url"
-                      ],
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "json_url": {
-                          "type": "string",
-                          "description": "设计源数据 JSON 的绝对签名 URL。"
-                        },
-                        "url": {
-                          "type": "string",
-                          "description": "引用光栅（PNG）。可能携带 OSS 的 `x-oss-process` 变换查询参数；取原始图需剥离该参数。 观察到为逻辑画布的 2 倍尺寸。\n"
-                        },
-                        "version_info": {
-                          "type": "string",
-                          "description": "版本展示名；样本为 `版本1`。"
-                        },
-                        "comments": {
-                          "type": "array",
-                          "description": "该版本的评论树；根评论和 replies 中的回复均使用同一结构。",
-                          "items": {
-                            "$ref": "#/components/schemas/DesignComment"
-                          }
-                        }
-                      },
-                      "x-apifox-orders": [
-                        "id",
-                        "json_url",
-                        "url",
-                        "version_info",
-                        "comments"
-                      ],
-                      "x-apifox-ignore-properties": []
-                    }
-                  }
-                },
-                "x-apifox-orders": [
-                  "id",
-                  "name",
-                  "type",
-                  "width",
-                  "height",
-                  "latest_version",
-                  "versions"
-                ],
-                "x-apifox-ignore-properties": []
+                "$ref": "#/components/schemas/DesignInfo"
               }
             },
             "x-apifox-orders": [
@@ -1637,6 +1651,74 @@
           }
         ],
         "x-apifox-folder": ""
+      },
+      "ProjectMultiInfo": {
+        "type": "object",
+        "properties": {
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "latest_version": {
+                  "type": "string",
+                  "description": "版本 id；流量中唯一被消费的字段。"
+                }
+              },
+              "x-apifox-orders": [
+                "id",
+                "latest_version"
+              ],
+              "x-apifox-ignore-properties": []
+            }
+          },
+          "links": {
+            "type": "array",
+            "description": "画板间的有向连线；`links=1` 时额外返回。",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "parent",
+                "son",
+                "explain"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "连线 id。"
+                },
+                "parent": {
+                  "type": "string",
+                  "description": "起点画板 id。"
+                },
+                "son": {
+                  "type": "string",
+                  "description": "终点画板 id。"
+                },
+                "explain": {
+                  "type": "string",
+                  "description": "连线说明；样本为空字符串。"
+                }
+              },
+              "x-apifox-orders": [
+                "id",
+                "parent",
+                "son",
+                "explain"
+              ],
+              "x-apifox-ignore-properties": []
+            }
+          }
+        },
+        "x-apifox-orders": [
+          "images",
+          "links"
+        ],
+        "x-apifox-ignore-properties": []
       },
       "EnvelopeOfMultiInfo": {
         "allOf": [
@@ -1647,72 +1729,7 @@
             "type": "object",
             "properties": {
               "result": {
-                "type": "object",
-                "properties": {
-                  "images": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "latest_version": {
-                          "type": "string",
-                          "description": "版本 id；流量中唯一被消费的字段。"
-                        }
-                      },
-                      "x-apifox-orders": [
-                        "id",
-                        "latest_version"
-                      ],
-                      "x-apifox-ignore-properties": []
-                    }
-                  },
-                  "links": {
-                    "type": "array",
-                    "description": "画板间的有向连线；`links=1` 时额外返回。",
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "id",
-                        "parent",
-                        "son",
-                        "explain"
-                      ],
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "description": "连线 id。"
-                        },
-                        "parent": {
-                          "type": "string",
-                          "description": "起点画板 id。"
-                        },
-                        "son": {
-                          "type": "string",
-                          "description": "终点画板 id。"
-                        },
-                        "explain": {
-                          "type": "string",
-                          "description": "连线说明；样本为空字符串。"
-                        }
-                      },
-                      "x-apifox-orders": [
-                        "id",
-                        "parent",
-                        "son",
-                        "explain"
-                      ],
-                      "x-apifox-ignore-properties": []
-                    }
-                  }
-                },
-                "x-apifox-orders": [
-                  "images",
-                  "links"
-                ],
-                "x-apifox-ignore-properties": []
+                "$ref": "#/components/schemas/ProjectMultiInfo"
               }
             },
             "x-apifox-orders": [
@@ -1722,6 +1739,81 @@
           }
         ],
         "x-apifox-folder": ""
+      },
+      "ProductDocuments": {
+        "type": "object",
+        "properties": {
+          "default_group_id": {
+            "type": "string"
+          },
+          "doc_can_download": {
+            "type": "boolean"
+          },
+          "need_group": {
+            "type": "boolean"
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "用于 product URL 的 docId。"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "examples": [
+                    "axure"
+                  ]
+                },
+                "last_version_num": {
+                  "type": "integer"
+                },
+                "latest_version": {
+                  "type": "string"
+                },
+                "create_time": {
+                  "type": "string",
+                  "description": "RFC 2822 GMT，如 Fri, 09 Jan 2026 10:07:29 GMT"
+                },
+                "update_time": {
+                  "type": "string",
+                  "description": "RFC 2822 GMT"
+                },
+                "url": {
+                  "type": "string",
+                  "description": "噪声字段，观察到空字符串。"
+                }
+              },
+              "x-apifox-orders": [
+                "id",
+                "name",
+                "type",
+                "last_version_num",
+                "latest_version",
+                "create_time",
+                "update_time",
+                "url"
+              ],
+              "x-apifox-ignore-properties": []
+            }
+          }
+        },
+        "x-apifox-orders": [
+          "default_group_id",
+          "doc_can_download",
+          "need_group",
+          "resources"
+        ],
+        "x-apifox-ignore-properties": []
       },
       "EnvelopeOfProductDocuments": {
         "allOf": [
@@ -1732,79 +1824,7 @@
             "type": "object",
             "properties": {
               "result": {
-                "type": "object",
-                "properties": {
-                  "default_group_id": {
-                    "type": "string"
-                  },
-                  "doc_can_download": {
-                    "type": "boolean"
-                  },
-                  "need_group": {
-                    "type": "boolean"
-                  },
-                  "resources": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "id",
-                        "name"
-                      ],
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "description": "用于 product URL 的 docId。"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "type": {
-                          "type": "string",
-                          "examples": [
-                            "axure"
-                          ]
-                        },
-                        "last_version_num": {
-                          "type": "integer"
-                        },
-                        "latest_version": {
-                          "type": "string"
-                        },
-                        "create_time": {
-                          "type": "string",
-                          "description": "RFC 2822 GMT，如 Fri, 09 Jan 2026 10:07:29 GMT"
-                        },
-                        "update_time": {
-                          "type": "string",
-                          "description": "RFC 2822 GMT"
-                        },
-                        "url": {
-                          "type": "string",
-                          "description": "噪声字段，观察到空字符串。"
-                        }
-                      },
-                      "x-apifox-orders": [
-                        "id",
-                        "name",
-                        "type",
-                        "last_version_num",
-                        "latest_version",
-                        "create_time",
-                        "update_time",
-                        "url"
-                      ],
-                      "x-apifox-ignore-properties": []
-                    }
-                  }
-                },
-                "x-apifox-orders": [
-                  "default_group_id",
-                  "doc_can_download",
-                  "need_group",
-                  "resources"
-                ],
-                "x-apifox-ignore-properties": []
+                "$ref": "#/components/schemas/ProductDocuments"
               }
             },
             "x-apifox-orders": [
@@ -1815,6 +1835,91 @@
         ],
         "x-apifox-folder": ""
       },
+      "SchemaRevise": {
+        "type": "object",
+        "properties": {
+          "author": {
+            "type": "string",
+            "description": "schema 修订作者。"
+          },
+          "data_resource_url": {
+            "type": "string",
+            "description": "设计图转代码 schema JSON 的 URL，位于受批准 OSS 主机。"
+          },
+          "datetime": {
+            "type": "string",
+            "description": "修订时间；观察到 \"YYYY-MM-DD HH:mm:ss\"。"
+          },
+          "desc": {
+            "type": "string",
+            "description": "修订描述。"
+          },
+          "image_id": {
+            "type": "string",
+            "description": "画板 id。"
+          },
+          "image_url": {
+            "type": "string",
+            "description": "画板封面或引用光栅 URL。"
+          },
+          "project_id": {
+            "type": "string",
+            "description": "项目 id。"
+          },
+          "schema_version_id": {
+            "type": "string",
+            "description": "D2C schema 修订 id。"
+          },
+          "source": {
+            "type": "string",
+            "description": "修订来源；观察到 \"user_change\"。"
+          },
+          "support_frameworks": {
+            "type": "array",
+            "description": "D2C 支持的框架；观察到 HTML、Vue.js、React、微信小程序和 uni-app。",
+            "items": {
+              "type": "object",
+              "required": [
+                "desc",
+                "value"
+              ],
+              "properties": {
+                "desc": {
+                  "type": "string",
+                  "description": "框架展示名。"
+                },
+                "value": {
+                  "type": "string",
+                  "description": "框架标识；观察到 \"h5\"、\"vue2\"、\"react\"、\"wxmp\"、\"uniapp\"。"
+                }
+              },
+              "x-apifox-orders": [
+                "desc",
+                "value"
+              ],
+              "x-apifox-ignore-properties": []
+            }
+          },
+          "version_id": {
+            "type": "string",
+            "description": "画板版本 id。"
+          }
+        },
+        "x-apifox-orders": [
+          "author",
+          "data_resource_url",
+          "datetime",
+          "desc",
+          "image_id",
+          "image_url",
+          "project_id",
+          "schema_version_id",
+          "source",
+          "support_frameworks",
+          "version_id"
+        ],
+        "x-apifox-ignore-properties": []
+      },
       "EnvelopeOfSchemaRevise": {
         "allOf": [
           {
@@ -1824,89 +1929,7 @@
             "type": "object",
             "properties": {
               "data": {
-                "type": "object",
-                "properties": {
-                  "author": {
-                    "type": "string",
-                    "description": "schema 修订作者。"
-                  },
-                  "data_resource_url": {
-                    "type": "string",
-                    "description": "设计图转代码 schema JSON 的 URL，位于受批准 OSS 主机。"
-                  },
-                  "datetime": {
-                    "type": "string",
-                    "description": "修订时间；观察到 \"YYYY-MM-DD HH:mm:ss\"。"
-                  },
-                  "desc": {
-                    "type": "string",
-                    "description": "修订描述。"
-                  },
-                  "image_id": {
-                    "type": "string",
-                    "description": "画板 id。"
-                  },
-                  "image_url": {
-                    "type": "string",
-                    "description": "画板封面或引用光栅 URL。"
-                  },
-                  "project_id": {
-                    "type": "string",
-                    "description": "项目 id。"
-                  },
-                  "schema_version_id": {
-                    "type": "string",
-                    "description": "D2C schema 修订 id。"
-                  },
-                  "source": {
-                    "type": "string",
-                    "description": "修订来源；观察到 \"user_change\"。"
-                  },
-                  "support_frameworks": {
-                    "type": "array",
-                    "description": "D2C 支持的框架；观察到 HTML、Vue.js、React、微信小程序和 uni-app。",
-                    "items": {
-                      "type": "object",
-                      "required": [
-                        "desc",
-                        "value"
-                      ],
-                      "properties": {
-                        "desc": {
-                          "type": "string",
-                          "description": "框架展示名。"
-                        },
-                        "value": {
-                          "type": "string",
-                          "description": "框架标识；观察到 \"h5\"、\"vue2\"、\"react\"、\"wxmp\"、\"uniapp\"。"
-                        }
-                      },
-                      "x-apifox-orders": [
-                        "desc",
-                        "value"
-                      ],
-                      "x-apifox-ignore-properties": []
-                    }
-                  },
-                  "version_id": {
-                    "type": "string",
-                    "description": "画板版本 id。"
-                  }
-                },
-                "x-apifox-orders": [
-                  "author",
-                  "data_resource_url",
-                  "datetime",
-                  "desc",
-                  "image_id",
-                  "image_url",
-                  "project_id",
-                  "schema_version_id",
-                  "source",
-                  "support_frameworks",
-                  "version_id"
-                ],
-                "x-apifox-ignore-properties": []
+                "$ref": "#/components/schemas/SchemaRevise"
               }
             },
             "x-apifox-orders": [
@@ -2041,6 +2064,12 @@
         "x-apifox-folder": "",
         "x-apifox-ignore-properties": []
       },
+      "AbstractFileList": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/AbstractFile"
+        }
+      },
       "EnvelopeOfAbstractFileList": {
         "type": "object",
         "required": [
@@ -2057,10 +2086,7 @@
             "type": "string"
           },
           "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AbstractFile"
-            }
+            "$ref": "#/components/schemas/AbstractFileList"
           }
         },
         "x-apifox-orders": [
@@ -2251,6 +2277,12 @@
         "x-apifox-folder": "",
         "x-apifox-ignore-properties": []
       },
+      "UserTeams": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/TeamSummary"
+        }
+      },
       "EnvelopeOfUserTeams": {
         "allOf": [
           {
@@ -2260,10 +2292,7 @@
             "type": "object",
             "properties": {
               "result": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/TeamSummary"
-                }
+                "$ref": "#/components/schemas/UserTeams"
               }
             },
             "x-apifox-orders": [
@@ -2363,6 +2392,30 @@
         "x-apifox-folder": "",
         "x-apifox-ignore-properties": []
       },
+      "CommentAnchorMulti": {
+        "type": "object",
+        "required": [
+          "anchors",
+          "count"
+        ],
+        "properties": {
+          "anchors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentAnchor"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "description": "返回或命中的锚点数量；分页语义 UNVERIFIED。"
+          }
+        },
+        "x-apifox-orders": [
+          "anchors",
+          "count"
+        ],
+        "x-apifox-ignore-properties": []
+      },
       "EnvelopeOfCommentAnchorMulti": {
         "type": "object",
         "required": [
@@ -2379,28 +2432,7 @@
             "type": "string"
           },
           "result": {
-            "type": "object",
-            "required": [
-              "anchors",
-              "count"
-            ],
-            "properties": {
-              "anchors": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/CommentAnchor"
-                }
-              },
-              "count": {
-                "type": "integer",
-                "description": "返回或命中的锚点数量；分页语义 UNVERIFIED。"
-              }
-            },
-            "x-apifox-orders": [
-              "anchors",
-              "count"
-            ],
-            "x-apifox-ignore-properties": []
+            "$ref": "#/components/schemas/CommentAnchorMulti"
           }
         },
         "x-apifox-orders": [

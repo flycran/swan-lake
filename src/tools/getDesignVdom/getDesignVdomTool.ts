@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import type { DesignComment } from '../../api';
 import { downloadDesignImage } from '../../lanhu/asset/download';
+import { supportsCodegen } from '../../lanhu/codegen/model';
 import { loadDesignTree } from '../../lanhu/design/load';
 import { formatHtml } from '../../lanhu/render/format';
 import { buildVirtualDOM, type LanhuDocument } from '../../lanhu/render/vdom';
@@ -106,7 +107,7 @@ export function getDesignVdomTool(server: McpServer) {
     },
     toolWrap(async ({ project_id, image_id, name, include_image, comments, css_vars }) => {
       const target = await resolveImageTarget({ project_id, image_id, name });
-      const { version, tree } = await loadDesignTree(project_id, target.imageId);
+      const { info, version, tree } = await loadDesignTree(project_id, target.imageId);
       const document = buildVirtualDOM(tree, {
         cssVars: css_vars,
       });
@@ -122,6 +123,11 @@ export function getDesignVdomTool(server: McpServer) {
           toVdomComment(comment, document, board, comments === 'all'),
         );
         ToolResult.code(JSON.stringify(vdomComments, null, 2), 'json');
+      }
+      if (supportsCodegen(info)) {
+        ToolResult.notice(
+          '当前画板已开启设计图转代码，需要直接生成 HTML / CSS / Tailwind 代码时可调用 `generateDesignCode`。',
+        );
       }
     }),
   );

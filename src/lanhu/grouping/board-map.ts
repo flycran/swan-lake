@@ -1,9 +1,5 @@
-import type {
-  CommentAnchor,
-  EnvelopeOfMultiInfo,
-  EnvelopeOfSectors,
-  ImageSummary,
-} from '../../api';
+import type { CommentAnchor, ImageSummary, ProjectMultiInfo, ProjectSectors } from '../../api';
+import { supportsCodegen } from '../codegen/model';
 import { type GroupedImages, groupItemsByGrid } from './group';
 
 export interface BoardMapLink {
@@ -28,7 +24,7 @@ export interface BoardMapFilter {
   group?: string;
 }
 
-export type BoardMapSectorInput = NonNullable<EnvelopeOfSectors['data']>['sectors'][number];
+export type BoardMapSectorInput = ProjectSectors['sectors'][number];
 
 export interface BoardMapOptions extends BoardMapFilter {
   links?: readonly BoardMapLinkInput[];
@@ -37,9 +33,7 @@ export interface BoardMapOptions extends BoardMapFilter {
   sectors?: readonly BoardMapSectorInput[];
 }
 
-export type BoardMapLinkInput = NonNullable<
-  NonNullable<EnvelopeOfMultiInfo['result']>['links']
->[number];
+export type BoardMapLinkInput = NonNullable<ProjectMultiInfo['links']>[number];
 
 export interface BoardMapBounds {
   minX: number;
@@ -497,6 +491,7 @@ function rowItem(item: ImageSummary) {
     y: Math.round(item.position_y),
     width: item.width,
     height: item.height,
+    ...(supportsCodegen(item) ? { codegen: true } : {}),
     ...(url ? { url: decodeText(url) } : {}),
     ...(desc ? { desc: decodeText(desc) } : {}),
   };
