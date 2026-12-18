@@ -244,7 +244,7 @@ describe('getDesignVdomTool', () => {
     });
   });
 
-  it('read 和 all 按已读状态筛选评论，all 额外输出 read', async () => {
+  it('unread/read/all 按已读状态筛选评论，all 额外输出 read', async () => {
     const comments = [
       designComment({
         id: 'unread',
@@ -257,6 +257,11 @@ describe('getDesignVdomTool', () => {
     const readResult = await callGetDesignVdom(client, { comments: 'read' });
     expect(JSON.parse(jsonBlock(readResult))).toEqual([
       expect.objectContaining({ id: 'read', content: '已读' }),
+    ]);
+
+    const unreadResult = await callGetDesignVdom(client, { comments: 'unread' });
+    expect(JSON.parse(jsonBlock(unreadResult))).toEqual([
+      expect.objectContaining({ id: 'unread' }),
     ]);
 
     const allResult = await callGetDesignVdom(client, { comments: 'all' });
@@ -278,14 +283,14 @@ describe('getDesignVdomTool', () => {
     ]);
   });
 
-  it('comments=false 不输出评论块', async () => {
+  it('comments=none 不输出评论块', async () => {
     mockedLoad.mockResolvedValue({
       info: {},
       version: { comments: [designComment({ id: 'unread' })] },
       tree: textNode([]),
     } as never);
 
-    const result = await callGetDesignVdom(client, { comments: false });
+    const result = await callGetDesignVdom(client, { comments: 'none' });
     const blocks = result.content.filter((block: { type: string }) => block.type === 'text');
 
     expect(blocks).toHaveLength(1);
@@ -299,7 +304,7 @@ describe('getDesignVdomTool', () => {
       tree: textNode([]),
     } as never);
 
-    const result = await callGetDesignVdom(client, { comments: false });
+    const result = await callGetDesignVdom(client, { comments: 'none' });
     const noticeText = result.content[result.content.length - 1].text as string;
 
     expect(noticeText).toContain('## 提示');
@@ -313,7 +318,7 @@ describe('getDesignVdomTool', () => {
       tree: textNode([]),
     } as never);
 
-    const result = await callGetDesignVdom(client, { comments: false });
+    const result = await callGetDesignVdom(client, { comments: 'none' });
 
     expect(
       result.content.some((block: { text?: string }) => block.text?.includes('generateDesignCode')),
