@@ -172,7 +172,7 @@ Review 会重点关注行为一致性、测试覆盖、向后兼容和文档同�
 
 ## 版本与发布
 
-[Release Please](https://github.com/googleapis/release-please) 会根据合入 `main` 的 Conventional Commits 维护 `CHANGELOG.md` 和版本号，并创建带 `release` 标签的 Release PR。维护者合并这个 PR 后，[release workflow](.github/workflows/release.yml) 会自动打 tag、校验版本、发布到 npm 并创建 GitHub Release。`feat` 触发 minor、`fix` 触发 patch、`!` 或 `BREAKING CHANGE` 触发 major；普通 PR 不要手动修改版本号或创建 tag。
+[Release Please](https://github.com/googleapis/release-please) 会根据合入 `main` 的 Conventional Commits 维护 `CHANGELOG.md` 和版本号，并在 Release PR 合并后创建 `v*` tag 和 GitHub Release。`feat` 触发 minor、`fix` 触发 patch、`!` 或 `BREAKING CHANGE` 触发 major；普通 PR 不要手动修改版本号或创建 tag。
 
 ## 许可证
 

@@ -1,9 +1,0 @@
-{
-  "packages": {
-    ".": {
-      "release-type": "node",
-      "label": "release",
-      "skip-github-release": true
-    }
-  }
-}
