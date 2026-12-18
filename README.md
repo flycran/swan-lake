@@ -41,13 +41,13 @@
 | 能力         | 说明                                                                                   |
 | ------------ | -------------------------------------------------------------------------------------- |
 | 团队与项目   | 列出账号下的团队、团队下的项目、项目里的分组和画板，不需要用户手动找 ID                |
+| 总看板       | 按位置整理页面分区、文字卡片、连线和评论，帮助理解产品流程与页面关系                   |
 | 产品文档     | 列出 PRD / 原型等文档；Axure 可读页面目录、页面 HTML 或截图；PDF / Office 可下载源文件 |
-| 总看板       | 按位置生成「区域 → 邻近组 → 行」大纲，带画板连线和评论位置                             |
 | 设计图       | 底图 + 带计算样式的虚拟 DOM，可按 `lid` / 名称 / 文本 / 坐标定位图层                   |
 | 脚本查询     | 在虚拟 DOM 上执行 JS，筛选、计算、批量读取，不必把整棵图层树塞进上下文                 |
 | 资产导出     | 整图、切图（PNG / SVG）、任意图层截图                                                  |
-| 设计走查     | 设计图与实现截图逐像素对比，给出差异区域和候选图层                                     |
 | 设计图转代码 | 将画板生成 HTML + CSS 或 Tailwind 代码（需在蓝湖开启该功能）                           |
+| 设计走查     | 设计图与实现截图逐像素对比，给出差异区域和候选图层                                     |
 
 ## ✨为什么是 Swan Lake
 
@@ -83,18 +83,21 @@ Swan Lake 会把自身输出与蓝湖标注面板对同一份设计稿的结果�
 
 ### 与主流方案的对比
 
-| 项目             | Swan Lake                                                   | [dsphper/lanhu-mcp](https://github.com/dsphper/lanhu-mcp) | [MrDgbot/lanhu-mcp](https://github.com/MrDgbot/lanhu-mcp) |
-| ---------------- | ----------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
-| 实现             | TypeScript                                                  | Python + Playwright                                       | TypeScript                                                |
-| 定位             | 蓝湖产品工具：项目、文档、总看板、设计图、转代码            | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
-| 设计数据形态     | 带计算样式的虚拟 DOM                                        | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
-| 任意脚本查询     | ✅ `runDesignRuntime`                                       | —                                                         | —                                                         |
-| 依赖真实浏览器   | 否，可选                                                    | 是，需要 Chromium                                         | 否                                                        |
-| 设计图与截图对比 | ✅ `compareDesignImage`（实验性）                           | —                                                         | —                                                         |
-| 产品文档         | ✅ Axure 页面 HTML / 截图；PDF、Office 源文件下载（实验性） | Axure 页面文本与截图                                      | 未确认                                                    |
-| 总看板           | ✅ 分组大纲、连线、评论位置                                 | —                                                         | —                                                         |
+| 项目           | Swan Lake                                         | [dsphper/lanhu-mcp](https://github.com/dsphper/lanhu-mcp) | [MrDgbot/lanhu-mcp](https://github.com/MrDgbot/lanhu-mcp) |
+| -------------- | ------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
+| 实现           | TypeScript                                        | Python + Playwright                                       | TypeScript                                                |
+| 定位           | 蓝湖产品工具：项目、文档、总看板、设计图、转代码  | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
+| 设计数据形态   | 带计算样式的虚拟 DOM                              | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
+| 设计图转代码   | ✅ HTML / CSS / Tailwind                          | ✅ DDS Schema 生成 HTML + CSS                             | ✅ DDS Schema 生成 HTML + CSS                             |
+| 任意脚本查询   | ✅ `runDesignRuntime`                             | 不支持                                                    | 不支持                                                    |
+| 依赖真实浏览器 | 否，可选                                          | 是，需要 Chromium                                         | 否                                                        |
+| 产品文档       | ✅ Axure 页面 HTML / 截图；PDF、Office 源文件下载 | Axure 页面文本与截图（不含 PDF / Office）                 | Axure 页面目录、文本和样式提取（不含截图 / PDF / Office） |
+| 总看板         | ✅ 分区、文字卡片、连线和评论位置                 | 不支持                                                    | 不支持                                                    |
+| 评论           | ✅ 读取评论正文、位置和回复                       | 仅显示是否有评论                                          | 仅显示是否有评论                                          |
 
-以上对比依据各项目公开文档整理，能力范围以其最新说明为准。
+以上对比依据各项目公开文档和源码整理，能力范围以其最新说明为准。
+
+「评论」指蓝湖画板评论；dsphper 的团队留言板是它自己实现的本地留言，不是蓝湖评论。
 
 ## 👥多项目、多团队和多账户
 
@@ -173,24 +176,85 @@ Agent 会根据任务自行选择工具。蓝湖 URL 里的 `pid` / `project_id`
 
 ## 🧰工具
 
-| 分类         | 工具                                 | 用途                                           |
-| ------------ | ------------------------------------ | ---------------------------------------------- |
-| 团队与项目   | `listTeams`                          | 列出当前账号加入的全部团队                     |
-|              | `listTeamProjects`                   | 列出指定团队下的全部项目                       |
-|              | `listProjectSectors`                 | 列出项目下的分组                               |
-|              | `listProjectImages`                  | 列出项目下的画板（可按分组过滤、搜索、分页）   |
-| 总看板       | `getProjectBoardMap`                 | 生成分组报告（分组、行、附近、连线、评论）     |
-| 设计图       | `getDesignVdom`                      | 获取画板底图、虚拟 DOM（HTML）和画板评论       |
-|              | `runDesignRuntime`                   | 在画板虚拟 DOM 上执行 JS，读取布局与计算样式   |
-|              | `downloadDesignImage`                | 下载整张画板原图                               |
-|              | `downloadDesignSlice`                | 按 `lid` 导出切图（PNG / SVG）                 |
-|              | `getDesignNodeImage`                 | 按 `lid` 从底图裁剪截图                        |
-| 设计图转代码 | `generateDesignCode`                 | 生成 HTML + CSS 或 Tailwind 代码（需画板开启） |
-| 设计走查     | `compareDesignImage`（实验性）       | 设计图与实现截图对比，返回差异区域与候选图层   |
-| 产品文档     | `listProductDocuments`（实验性）     | 列出项目下的产品文档                           |
-|              | `getProductDocumentPages`（实验性）  | 读取 Axure 文档的页面目录                      |
-|              | `getProductDocumentPage`（实验性）   | 读取 Axure 单个页面的 HTML 或截图              |
-|              | `downloadProductDocuments`（实验性） | 下载 PDF / Word / PPT / Excel 源文件           |
+<table>
+  <thead>
+    <tr>
+      <th>分类</th>
+      <th>工具</th>
+      <th>用途</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td rowspan="4">团队与项目</td>
+      <td><code>listTeams</code></td>
+      <td>列出当前账号加入的全部团队</td>
+    </tr>
+    <tr>
+      <td><code>listTeamProjects</code></td>
+      <td>列出指定团队下的全部项目</td>
+    </tr>
+    <tr>
+      <td><code>listProjectSectors</code></td>
+      <td>列出项目下的分组</td>
+    </tr>
+    <tr>
+      <td><code>listProjectImages</code></td>
+      <td>列出项目下的画板（可按分组过滤、搜索、分页）</td>
+    </tr>
+    <tr>
+      <td rowspan="5">产品资料</td>
+      <td><code>getProjectBoardMap</code></td>
+      <td>按位置整理页面分区、文字卡片、连线与评论，帮助理解产品流程和页面关系</td>
+    </tr>
+    <tr>
+      <td><code>listProductDocuments</code>（实验性）</td>
+      <td>列出项目下的产品文档</td>
+    </tr>
+    <tr>
+      <td><code>getProductDocumentPages</code>（实验性）</td>
+      <td>读取 Axure 文档的页面目录</td>
+    </tr>
+    <tr>
+      <td><code>getProductDocumentPage</code>（实验性）</td>
+      <td>读取 Axure 单个页面的 HTML 或截图</td>
+    </tr>
+    <tr>
+      <td><code>downloadProductDocuments</code>（实验性）</td>
+      <td>下载 PDF / Word / PPT / Excel 源文件</td>
+    </tr>
+    <tr>
+      <td rowspan="6">设计图</td>
+      <td><code>getDesignVdom</code></td>
+      <td>获取画板底图、虚拟 DOM（HTML）和画板评论</td>
+    </tr>
+    <tr>
+      <td><code>runDesignRuntime</code></td>
+      <td>在画板虚拟 DOM 上执行 JS，读取布局与计算样式</td>
+    </tr>
+    <tr>
+      <td><code>downloadDesignImage</code></td>
+      <td>下载整张画板原图</td>
+    </tr>
+    <tr>
+      <td><code>downloadDesignSlice</code></td>
+      <td>按 <code>lid</code> 导出切图（PNG / SVG）</td>
+    </tr>
+    <tr>
+      <td><code>getDesignNodeImage</code></td>
+      <td>按 <code>lid</code> 从底图裁剪截图</td>
+    </tr>
+    <tr>
+      <td><code>generateDesignCode</code></td>
+      <td>生成 HTML + CSS 或 Tailwind 代码（需画板开启）</td>
+    </tr>
+    <tr>
+      <td>设计走查</td>
+      <td><code>compareDesignImage</code>（实验性）</td>
+      <td>设计图与实现截图对比，返回差异区域与候选图层</td>
+    </tr>
+  </tbody>
+</table>
 
 参数和返回值的说明由工具定义直接提供给 Agent，不需要单独查阅。想了解这些工具为什么这样设计，见[工具设计](docs/tools.md)。
 

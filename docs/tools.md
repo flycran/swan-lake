@@ -13,21 +13,16 @@ Swan Lake 是蓝湖产品工具，而不只是设计图读取器。团队、项�
 Agent 根据任务选择其中一组工具，组内按需深入：
 
 - **定位项目**：`listTeams` → `listTeamProjects` → `listProjectSectors` / `listProjectImages`。用户没给 ID 时从这里开始，产出 `project_id` 和 `image_id`，其余所有工具都用这两个 ID。
-- **理解总看板**：`getProjectBoardMap`。回答「项目有哪些页面、怎么组织、哪里有连线或评论」。
+- **理解产品**：`getProjectBoardMap` 看页面分区、文字卡片、连线与评论，理解产品流程和页面关系；需要需求细节或原型时再读 `listProductDocuments` → `getProductDocumentPages` / `getProductDocumentPage`，PDF / Office 用 `downloadProductDocuments`。总看板和产品文档可能互补，总看板也可能直接承担流程说明。
 - **读设计图**：`getDesignVdom` 拿底图、虚拟 DOM 和评论；要精确数值时 `runDesignRuntime`；要资产时 `downloadDesignImage` / `downloadDesignSlice` / `getDesignNodeImage`。后两类工具依赖 `getDesignVdom` 输出的 `lid`。
 - **设计图转代码**：`generateDesignCode` 直接按蓝湖的转代码元数据生成 HTML / CSS / Tailwind；画板需已开启该能力。
 - **走查**：`compareDesignImage`。输入是设计图和实现截图，输出的候选 `lid` 可以回到 `getDesignVdom` / `runDesignRuntime` 看样式。
-- **读产品文档**：`listProductDocuments` → `getProductDocumentPages` / `getProductDocumentPage`，PDF / Office 用 `downloadProductDocuments`。
 
-定位项目是多数任务的前置；总看板、设计图、产品文档是并列的三类内容，共用定位阶段拿到的 `project_id`；走查和设计图转代码都以具体画板为起点。
+定位项目是多数任务的前置；总看板和产品文档共同构成产品资料，设计图用于查看具体页面；设计图转代码和走查都以具体画板为起点。
 
-### 浏览：列表工具与总看板
+### 浏览：列表工具
 
 列表工具只返回定位所需的字段（`id` + `name`），不暴露角色、席位等对后续操作无用的账号字段。它们共用分页、搜索和 `text_offset` 参数。`listProjectImages` 只返回设计画板，过滤文字卡片和链接卡片；总看板报告仍保留卡片用于还原完整页面关系。
-
-`getProjectBoardMap` 回答的是「这个项目有哪些页面、它们怎么组织」这类问题。它按画板在总看板上的位置聚类：区域 → 邻近组 → 行，并附加画板间连线和评论位置。输出是 Markdown 而不是 JSON，因为它主要是给 LLM 理解的结构化文本，筛选后也不会重新编号，`G1` 在全量和筛选结果里是同一个组。
-
-聚类依赖设计师按视觉关系摆放画板，所以工具标注为实验性：摆放随意时自动分组不一定准确。
 
 ### 设计：先看图，再读结构，最后精确查询
 
@@ -79,7 +74,19 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 - 批量导出时单个图层失败不影响其它图层，失败项以文本列出。
 - 响应超长被客户端拒绝时，`text_offset` 可以跳过开头 N 个字符重试；JSON 结构会被破坏，所以只作为兜底。
 
-## 产品文档
+## 产品资料
+
+### 总看板
+
+`getProjectBoardMap` 把总看板上的画板、文字卡片与链接卡片按位置组织成「区域 → 邻近组 → 行」，并附带画板间连线和评论，回答「产品由哪些页面组成、流程怎么推进、页面之间有什么关联」。
+
+有些项目会直接用文字卡片和连线在总看板上描述流程，这时它能替代或补充产品文档。没有文档时以总看板为主，有文档时再用文档补足规则和原型细节。
+
+输出是 Markdown 而不是 JSON，因为它主要是给 LLM 和人直接阅读的结构化文本，筛选后也不会重新编号，`G1` 在全量和筛选结果里是同一个组。
+
+聚类依赖设计师按视觉关系摆放画板，摆放随意时自动分组不一定准确。
+
+### 产品文档
 
 项目里的 PRD / 原型分两类：
 
@@ -88,12 +95,6 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 
 页面截图需要 Chromium。Swan Lake 不自动探测系统浏览器，只使用 Playwright 管理的 Chromium 或用户显式指定的浏览器：自动探测带来的版本和行为不确定性，比省下的一次配置更麻烦。浏览器不可用时，`output: "html"` 是无浏览器路径。
 
-## 设计走查
-
-`compareDesignImage` 用 pixelmatch 比较设计图和实现截图，返回差异比例、差异包围盒、3×3 分布、Top 差异区域及候选 `lid`，并附差异图。Agent 拿到 `lid` 后回到 `getDesignVdom` / `runDesignRuntime` 看该图层的样式，形成走查闭环。
-
-默认忽略抗锯齿，文本渲染差异可能误报，用 `ignore_regions` 排除动态内容。
-
 ## 设计图转代码
 
 `generateDesignCode` 直接读取蓝湖为画板生成的转代码元数据，转换成 HTML 与样式。它不从虚拟 DOM 反推布局，虚拟 DOM 与转代码是两条独立路径：前者用于理解设计，后者用于直接产出代码。因此只有已在蓝湖开启设计图转代码的画板可以使用该工具。
@@ -101,3 +102,9 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 画板是否支持转代码可以提前识别：`listProjectImages` 和 `getProjectBoardMap` 会请求 `dds_status=1`，对已开启该功能的画板输出 `codegen: true`；`getDesignVdom` 遇到支持转代码的画板也会在结果末尾追加提示。Agent 不需要先试错调用 `generateDesignCode`。
 
 转换结果分成结构层和样式层：结构层决定标签层级，样式层保存归一化后的 CSS 声明；`format` 决定如何组合两者。`tailwind` 使用精确值转换，颜色不做近似匹配，必要时回退到任意值或任意属性，仍无法无损表达时直接报错。
+
+## 设计走查
+
+`compareDesignImage` 用 pixelmatch 比较设计图和实现截图，返回差异比例、差异包围盒、3×3 分布、Top 差异区域及候选 `lid`，并附差异图。Agent 拿到 `lid` 后回到 `getDesignVdom` / `runDesignRuntime` 看该图层的样式，形成走查闭环。
+
+默认忽略抗锯齿，文本渲染差异可能误报，用 `ignore_regions` 排除动态内容。
