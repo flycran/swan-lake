@@ -29,9 +29,9 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock') }}
+          key: bun-${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
           restore-keys: |
-            bun-${{ runner.os }}-${{ steps.bun.outputs.bun-version }}-
+            bun-${{ runner.os }}-bun-
 
       - name: 阻止普通 PR 修改版本号
         if: github.event_name == 'pull_request'
