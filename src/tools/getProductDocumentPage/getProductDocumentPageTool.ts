@@ -76,7 +76,6 @@ export function getProductDocumentPageTool(server: McpServer) {
             new TextEncoder().encode(pageHtml),
             'text/html',
             false,
-            path.resolve('.cache/product-documents'),
           );
           ToolResult.text(filePath);
           return;
