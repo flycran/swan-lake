@@ -40,7 +40,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.ttf': 'font/ttf',
 };
 
-function contentTypeOf(src: string): string {
+export function contentTypeOf(src: string): string {
   return CONTENT_TYPES[path.extname(src).toLowerCase()] ?? 'application/octet-stream';
 }
 

@@ -216,8 +216,8 @@ Agent 会根据任务自行选择工具。蓝湖 URL 里的 `pid` / `project_id`
       <td>读取 Axure 文档的页面目录</td>
     </tr>
     <tr>
-      <td><code>getProductDocumentPage</code>（实验性）</td>
-      <td>读取 Axure 单个页面的 HTML 或截图</td>
+      <td><code>getProductDocumentPage</code></td>
+      <td>读取 Axure 单个页面</td>
     </tr>
     <tr>
       <td><code>downloadProductDocuments</code></td>

@@ -8,8 +8,15 @@ import { renderDocumentPage } from '../../lanhu/document/browser/render';
 import { documentStoreDir } from '../../lanhu/document/store';
 import { ToolResult, toolWrap } from '../../tool-result';
 import { BrowserMissingError } from '../../utils/browser';
-import { doc_id, output, page_file, page_format, project_id, textOutput } from '../../utils/schema';
+import { doc_id, output, page_file, project_id, textOutput } from '../../utils/schema';
 import getProductDocumentPageDescription from './getProductDocumentPage.md' with { type: 'text' };
+
+export const page_format = z
+  .enum(['screenshot', 'html', 'preview'])
+  .default('screenshot')
+  .describe(
+    '页面返回格式：preview 返回页面 mapping JSON 路径，可用于启动交互预览；screenshot 渲染整页截图；html 返回样式内联后的页面 HTML，不需要浏览器',
+  );
 
 const inputSchema = z.object({
   project_id,
@@ -40,6 +47,11 @@ export function getProductDocumentPageTool(server: McpServer) {
       const loaded = await loadAxurePage(project, page, storeDir);
       for (const issue of loaded.resourceIssues) {
         ToolResult.notice(issue);
+      }
+
+      if (format === 'preview') {
+        ToolResult.text(loaded.mappingPath);
+        return;
       }
 
       if (format === 'html') {
