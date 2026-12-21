@@ -2,13 +2,8 @@ import { isSuccessResult } from '../../../utils/request-result-helpers';
 import { fetchAxureMapping, fetchAxurePageMapping } from '../../api/fetch';
 import { loadProductDocument, type ProductDocumentMeta } from '../meta';
 import { buildAssetIndex, downloadPageAssets } from './download';
-import { type AxurePageMapping, parseAxurePageMapping } from './model';
-import {
-  type AxurePageRef,
-  type AxureProjectMapping,
-  listPages,
-  parseProjectMapping,
-} from './project';
+import type { AxurePageMapping } from './model';
+import { type AxurePageRef, type AxureProjectMapping, listPages } from './project';
 
 export interface LoadedAxureProject {
   meta: ProductDocumentMeta;
@@ -28,14 +23,16 @@ export async function loadAxureProject(
   const res = await fetchAxureMapping(meta.mappingUrl);
   if (!isSuccessResult(res)) throw new Error(`拉取工程 mapping 失败：${String(res.error)}`);
 
-  const { mapping, rootNodes } = parseProjectMapping(res.data);
-  return { meta, mapping, pages: listPages(rootNodes) };
+  const mapping = res.data;
+  return { meta, mapping, pages: listPages(mapping.sitemap.rootNodes) };
 }
 
 export interface LoadedAxurePage {
   page: AxurePageMapping;
   /** src → sign_md5 */
   index: Map<string, string>;
+  /** 无法下载或不符合 mapping 形状的资源 */
+  resourceIssues: string[];
 }
 
 /** 读取单页 mapping 并把该页资源下载到本地 */
@@ -50,7 +47,11 @@ export async function loadAxurePage(
   const res = await fetchAxurePageMapping(entry.mapping_md5);
   if (!isSuccessResult(res)) throw new Error(`拉取页面 mapping 失败：${String(res.error)}`);
 
-  const page = parseAxurePageMapping(res.data);
-  await downloadPageAssets(page, { destDir: storeDir });
-  return { page, index: buildAssetIndex(page) };
+  const page = res.data;
+  const stats = await downloadPageAssets(page, { destDir: storeDir });
+  return {
+    page,
+    index: buildAssetIndex(page),
+    resourceIssues: [...stats.invalid, ...stats.failed.map(({ src, error }) => `${src}：${error}`)],
+  };
 }

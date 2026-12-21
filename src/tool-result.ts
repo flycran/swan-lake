@@ -86,8 +86,12 @@ function resource(data: ArrayBuffer | Uint8Array, mimeType: AppMimeType) {
  *
  * 默认不会自动插入上下文，返回文件路径
  */
-async function file(data: ArrayBuffer | Uint8Array, mimeType: AppMimeType, insert = false) {
-  const dir = path.join(tmpdir(), TEMP_NAMESPACE, 'file');
+async function file(
+  data: ArrayBuffer | Uint8Array,
+  mimeType: AppMimeType,
+  insert = false,
+  dir = path.join(tmpdir(), TEMP_NAMESPACE, 'file'),
+) {
   await mkdir(dir, { recursive: true });
   const filePath = path.join(dir, `${v4()}.${extractExt(mimeType)}`);
   await writeFile(filePath, toBuffer(data));

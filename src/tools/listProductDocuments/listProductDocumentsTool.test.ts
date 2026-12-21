@@ -25,6 +25,12 @@ function mockSuccess(): void {
   } as unknown as EnvelopeOfProductDocuments as never);
 }
 
+function mockMissingPayload(): void {
+  mockedApi.listProductDocuments.mockResolvedValue({
+    data: { code: 0, msg: 'success' },
+  } as unknown as EnvelopeOfProductDocuments as never);
+}
+
 /** 通过内存传输把 client 连到被测 server */
 async function connectClient(): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -61,6 +67,15 @@ describe('listProductDocumentsTool', () => {
     expect(mockedApi.listProductDocuments).toHaveBeenCalledWith({
       query: { team_id, project_id },
     });
+  });
+
+  it('result 缺失时不返回空列表，而是报接口结构异常', async () => {
+    mockMissingPayload();
+    const result = await callTool({ team_id, project_id });
+
+    expect(result.isError).toBe(true);
+    expect(result.content).toHaveLength(1);
+    expect(result.content[0].text).toContain('接口未返回文档列表');
   });
 
   it('search 只保留名称命中的文档，total 为过滤后的数量', async () => {

@@ -112,11 +112,11 @@ export const page_file = z
   .max(300)
   .describe('页面文件名，取自 getProductDocumentPages 返回的 file');
 
-export const page_output = z
-  .enum(['html', 'image', 'path'])
-  .default('image')
+export const page_format = z
+  .enum(['screenshot', 'html'])
+  .default('screenshot')
   .describe(
-    '返回形式：image 返回整页截图（默认）；html 返回页面 HTML，不需要浏览器；path 保存截图到系统临时目录并返回本地路径',
+    '页面返回格式：screenshot 渲染整页截图（默认）；html 返回样式内联后的页面 HTML，不需要浏览器',
   );
 
 export const with_screenshots = z

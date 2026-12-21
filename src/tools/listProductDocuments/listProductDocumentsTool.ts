@@ -35,14 +35,17 @@ export function listProductDocumentsTool(server: McpServer) {
   server.registerTool(
     'listProductDocuments',
     {
-      title: 'listProductDocuments（实验性）',
+      title: 'listProductDocuments',
       description: listProductDocumentsDescription,
       inputSchema,
-      _meta: { 'swan-lake/experimental': true },
     },
     toolWrap(async ({ team_id, project_id, limit, offset, search }) => {
       const body = unwrap(await listProductDocuments({ query: { team_id, project_id } }));
-      const documents = body.result?.resources ?? [];
+      if (!body.result) throw new Error('接口未返回文档列表');
+      if (!Array.isArray(body.result.resources)) {
+        throw new Error('接口未返回文档资源列表');
+      }
+      const documents = body.result.resources;
       const matched = search ? documents.filter((doc) => doc.name.includes(search)) : documents;
 
       return {

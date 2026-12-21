@@ -8,14 +8,16 @@ import { renderDocumentPage } from '../../lanhu/document/browser/render';
 import { documentStoreDir } from '../../lanhu/document/store';
 import { ToolResult, toolWrap } from '../../tool-result';
 import { BrowserMissingError } from '../../utils/browser';
-import { doc_id, page_file, page_output, project_id } from '../../utils/schema';
+import { doc_id, output, page_file, page_format, project_id, textOutput } from '../../utils/schema';
 import getProductDocumentPageDescription from './getProductDocumentPage.md' with { type: 'text' };
 
 const inputSchema = z.object({
   project_id,
   doc_id,
   page: page_file,
-  output: page_output,
+  format: page_format,
+  output,
+  textOutput,
 });
 
 export type getProductDocumentPageParams = z.output<typeof inputSchema>;
@@ -24,12 +26,11 @@ export function getProductDocumentPageTool(server: McpServer) {
   server.registerTool(
     'getProductDocumentPage',
     {
-      title: 'getProductDocumentPage（实验性）',
+      title: 'getProductDocumentPage',
       description: getProductDocumentPageDescription,
       inputSchema,
-      _meta: { 'swan-lake/experimental': true },
     },
-    toolWrap(async ({ project_id, doc_id, page, output }) => {
+    toolWrap(async ({ project_id, doc_id, page, format, output, textOutput }) => {
       const project = await loadAxureProject(project_id, doc_id);
       if (!project.pages.some((item) => item.file === page)) {
         throw new Error(`页面不存在：${page}`);
@@ -37,9 +38,13 @@ export function getProductDocumentPageTool(server: McpServer) {
 
       const storeDir = documentStoreDir();
       const loaded = await loadAxurePage(project, page, storeDir);
+      for (const issue of loaded.resourceIssues) {
+        ToolResult.notice(issue);
+      }
 
-      if (output === 'html') {
-        const htmlKey = loaded.page.html?.src ?? page;
+      if (format === 'html') {
+        const htmlKey = loaded.page.html?.src;
+        if (!htmlKey) throw Error('找不到html入口');
         const htmlMd5 = loaded.index.get(htmlKey);
         if (!htmlMd5) throw new Error('页面缺少 HTML 地址');
 
@@ -50,7 +55,21 @@ export function getProductDocumentPageTool(server: McpServer) {
           if (!md5) continue;
           styles.push(await readFile(path.join(storeDir, md5), 'utf8'));
         }
-        ToolResult.code(buildPageHtml(html, { index: loaded.index, styles }), 'html');
+        const pageHtml = buildPageHtml(html, {
+          index: loaded.index,
+          styles,
+        });
+        if (textOutput === 'file') {
+          const filePath = await ToolResult.file(
+            new TextEncoder().encode(pageHtml),
+            'text/html',
+            false,
+            path.resolve('.cache/product-documents'),
+          );
+          ToolResult.text(filePath);
+          return;
+        }
+        ToolResult.code(pageHtml, 'html');
         return;
       }
 
@@ -64,7 +83,7 @@ export function getProductDocumentPageTool(server: McpServer) {
       }).catch((error: unknown) => {
         if (error instanceof BrowserMissingError) {
           throw new Error(
-            `${error.message}\n\n可以改用 output="html" 读取页面内容；需要截图时按上面的方式安装或指定浏览器。`,
+            `${error.message}\n\n可以改用 format="html" 读取页面内容；需要截图时按上面的方式安装或指定浏览器。`,
           );
         }
         throw error;
