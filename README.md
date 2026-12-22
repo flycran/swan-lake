@@ -12,8 +12,8 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 ![MCP](https://img.shields.io/badge/MCP-Compatible-green.svg)
-![version](https://img.shields.io/npm/v/@swan-lake/mcp.svg)
-![Release](https://img.shields.io/github/v/release/flycran/swan-lake)
+![Downloads](https://img.shields.io/npm/d18m/%40swan-lake%2Fmcp)
+![Version](https://img.shields.io/npm/v/%40swan-lake%2Fmcp)
 ![CI](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)
 
 </div>
