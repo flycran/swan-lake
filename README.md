@@ -108,6 +108,25 @@ Swan Lake 内置项目和团队查询能力，需要的时候 Agent 可以自主
 1. 项目级 MCP Config（推荐）：在项目根目录创建 `.mcp.json` 文件（具体支持查阅你所使用的 Agent），配置独立的账户（注意[安全性](#安全提示)）。
 2. 多 MCP name：用多个 name 分别为不同的账户设置独立的 MCP 配置。
 
+部分 Agent 会用 MCP `initialize` 响应里的 `serverInfo.name`（而不是配置里的实例名）给工具加命名空间。默认名称是 `swan-lake`，同时启动多个实例时可用 `SWAN_LAKE_SERVER_NAME` 为每个实例指定不同名称：
+
+```json
+{
+  "mcpServers": {
+    "swan-lake-account-a": {
+      "command": "npx",
+      "args": ["-y", "@swan-lake/mcp@latest"],
+      "env": {
+        "LANHU_COOKIE": "<account-a-cookie>",
+        "SWAN_LAKE_SERVER_NAME": "swan-lake-account-a"
+      }
+    }
+  }
+}
+```
+
+用 Claude Code 注册时，用 `-e SWAN_LAKE_SERVER_NAME=swan-lake-account-a` 传入即可。不配置时保持默认名称 `swan-lake`。
+
 ## 📋要求
 
 - 使用：Node.js 20+
