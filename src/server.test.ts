@@ -1,20 +1,16 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createServer } from './server';
 
 /** 通过内存传输把 client 连到被测 server */
-async function connectClient(): Promise<Client> {
+async function connectClient(nameSuffix?: string): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const server = createServer();
+  const server = createServer(nameSuffix);
   const client = new Client({ name: 'test-client', version: '0.0.0' });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
   return client;
 }
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
 
 describe('server 服务端', () => {
   it('暴露已注册的工具', async () => {
@@ -45,9 +41,8 @@ describe('server 服务端', () => {
     expect(client.getServerVersion()?.name).toBe('swan-lake');
   });
 
-  it('读取 SWAN_LAKE_SERVER_NAME 作为 serverInfo.name', async () => {
-    vi.stubEnv('SWAN_LAKE_SERVER_NAME', 'swan-lake-account-a');
-    const client = await connectClient();
+  it('指定后缀时 serverInfo.name 为 swan-lake-<后缀>', async () => {
+    const client = await connectClient('account-a');
     expect(client.getServerVersion()?.name).toBe('swan-lake-account-a');
   });
 });

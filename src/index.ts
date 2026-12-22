@@ -7,10 +7,13 @@ import { createServer } from './server';
 
 const cli = cac('swan-lake');
 
-cli.command('').action(() => {
-  void serveStdio(createServer);
-  console.error('swan-lake MCP server running on stdio');
-});
+cli
+  .command('')
+  .option('--name-suffix <suffix>', 'serverInfo.name 后缀，最终名称为 swan-lake-<suffix>')
+  .action((options: { nameSuffix?: string }) => {
+    void serveStdio(() => createServer(options.nameSuffix));
+    console.error('swan-lake MCP server running on stdio');
+  });
 
 cli
   .command('axure serve <mapping>', '启动 Axure 页面交互预览服务')

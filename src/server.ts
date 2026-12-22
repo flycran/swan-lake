@@ -3,16 +3,12 @@ import packageJson from '../package.json';
 import description from './description.md' with { type: 'text' };
 import { registerTools } from './tools';
 
-/**
- * 创建 MCP server
- *
- * `serverInfo.name` 默认是 swan-lake；多账户共存时可用 `SWAN_LAKE_SERVER_NAME`
- * 指定不同名称，让 Agent 生成独立的工具命名空间。
- */
-export function createServer(): McpServer {
+/** 创建 MCP server；`nameSuffix` 非空时 serverInfo.name 为 `swan-lake-<nameSuffix>` */
+export function createServer(nameSuffix?: string): McpServer {
+  const suffix = nameSuffix?.trim();
   const server = new McpServer(
     {
-      name: process.env.SWAN_LAKE_SERVER_NAME || 'swan-lake',
+      name: suffix ? `swan-lake-${suffix}` : 'swan-lake',
       version: packageJson.version,
     },
     { instructions: description },
