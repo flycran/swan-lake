@@ -12,7 +12,6 @@ import index from './index.html';
 import { compileTailwindCss } from './tailwind';
 
 const projectId = process.env.CONTRACT_CHECK_PROJECT_ID;
-const port = Number(process.env.CODEGEN_PREVIEW_PORT ?? 6273);
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -50,7 +49,7 @@ ${html}
 }
 
 const server = Bun.serve({
-  port,
+  port: 6175,
   development: true,
   routes: {
     '/': index,

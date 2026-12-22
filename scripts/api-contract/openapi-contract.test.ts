@@ -12,6 +12,22 @@ describe('validateResponse', () => {
 });
 
 describe('injectDeprecatedMarkers', () => {
+  it('取值未穷举不等于字段未验证', () => {
+    const spec = injectDeprecatedMarkers({
+      components: {
+        schemas: {
+          First: {
+            type: 'object',
+            properties: {
+              type: { type: 'string', description: '设计画板携带其他取值，不在此枚举' },
+            },
+          },
+        },
+      },
+    });
+    expect(spec.components.schemas.First.properties.type.deprecated).toBeUndefined();
+  });
+
   it('把 UNVERIFIED 属性标记为 deprecated，供代码生成使用', () => {
     const spec = injectDeprecatedMarkers({
       components: {

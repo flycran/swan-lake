@@ -12,8 +12,9 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 ![MCP](https://img.shields.io/badge/MCP-Compatible-green.svg)
-![version](https://img.shields.io/npm/v/@swan-lake/mcp.svg)
-![Release](https://img.shields.io/github/v/release/flycran/swan-lake)
+![Downloads](https://img.shields.io/npm/d18m/%40swan-lake%2Fmcp)
+![Version](https://img.shields.io/npm/v/%40swan-lake%2Fmcp)
+[![Coverage](https://img.shields.io/codecov/c/github/flycran/swan-lake/main?label=coverage)](https://codecov.io/gh/flycran/swan-lake)
 ![CI](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)
 
 </div>
@@ -51,9 +52,9 @@
 
 ## ✨为什么是 Swan Lake
 
-### 虚拟 DOM，而不是原始 JSON
+### 虚拟 DOM
 
-蓝湖接口返回的是各设计工具的源 JSON，层级、坐标、颜色、字体分散在源格式各自的字段里；要还原 UI，得先把这些字段翻译成渲染语义。Swan Lake 在读取时完成归一化，直接输出带 `style` 样式的类 HTML 节点，AI 按 DOM 树就能理解布局，就和你在蓝湖面板看到的一样。
+蓝湖接口返回的是各设计工具的源 JSON，层级、坐标、颜色、字体分散在源格式各自的字段里；要还原 UI，得先把这些字段翻译成渲染语义。Swan Lake 在读取时完成归一化，直接输出带 `style` 样式的类 HTML 节点，AI 按 DOM 树就能理解布局，还原UI的准确性得到有效提升。
 
 ```xml
 <view>
@@ -63,10 +64,9 @@
 
 ### VDOM Runtime：即时计算
 
-Swan Lake 通过 `runDesignRuntime` 在虚拟 DOM 上提供了一个轻量 JS 运行时。运行时不启动浏览器，毫秒级启动。LLM 不必把整棵图层树塞进上下文，而是写一段脚本查询、计算，只读取真正需要的信息。底图默认 1x，目测像素可以直接当作画板坐标。
+Swan Lake 通过 `runDesignRuntime` 在虚拟 DOM 上提供了一个轻量 JS 运行时。毫秒级启动，不必依赖 Chromium。LLM 不必把整棵图层树塞进上下文，而是写一段脚本查询、计算，只读取真正需要的信息。上下文占用显著降低。
 
 ```js
-// 定位图层：完整命中栈、按文本、按图层名、可切图层清单
 console.log(document.elementsFromPoint(24, 24));
 console.log(document.findByText('设置'));
 console.log([...document.querySelectorAll('[name*="设置"]')]);
@@ -75,25 +75,25 @@ console.log([...document.querySelectorAll('[slice~="svg"]')]);
 
 ### 多来源支持
 
-Swan Lake 读取蓝湖的源数据并自行归一化，从设计之初就兼容从任何工具导入蓝湖的设计图。目前 Figma 与 MasterGo 已有完整样本，通过脚本检查保证与蓝湖内核结果严格一致。
+Swan Lake 读取蓝湖的源数据并自行归一化，从设计之初就考虑从不同来源的设计图导入蓝湖。本项目将持续兼容 Figma、MasterGo、Sketch 格式的设计图来源，无需担心你的设计图不被支持。
 
 ### 与蓝湖一致
 
-Swan Lake 会把自身输出与蓝湖标注面板对同一份设计稿的结果逐值比对，并检查蓝湖接口的数据结构有没有变化。发现不一致时，修复方案马上就能落地。详细流程见[蓝湖前端逆向](docs/reverse-runbook.md)。
+Swan Lake 会把自身输出与蓝湖标注面板对同一份设计稿的结果逐值比对，并检查蓝湖接口的数据结构有没有变化。如果蓝湖更新了代码，我们立马就能发现。
 
 ### 与主流方案的对比
 
-| 项目           | Swan Lake                                         | [dsphper/lanhu-mcp](https://github.com/dsphper/lanhu-mcp) | [MrDgbot/lanhu-mcp](https://github.com/MrDgbot/lanhu-mcp) |
-| -------------- | ------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
-| 实现           | TypeScript                                        | Python + Playwright                                       | TypeScript                                                |
-| 定位           | 蓝湖产品工具：项目、文档、总看板、设计图、转代码  | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
-| 设计数据形态   | 带计算样式的虚拟 DOM                              | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
-| 设计图转代码   | ✅ HTML / CSS / Tailwind                          | ✅ DDS Schema 生成 HTML + CSS                             | ✅ DDS Schema 生成 HTML + CSS                             |
-| 任意脚本查询   | ✅ `runDesignRuntime`                             | 不支持                                                    | 不支持                                                    |
-| 依赖真实浏览器 | 否，可选                                          | 是，需要 Chromium                                         | 否                                                        |
-| 产品文档       | ✅ Axure 页面 HTML / 截图；PDF、Office 源文件下载 | Axure 页面文本与截图（不含 PDF / Office）                 | Axure 页面目录、文本和样式提取（不含截图 / PDF / Office） |
-| 总看板         | ✅ 分区、文字卡片、连线和评论位置                 | 不支持                                                    | 不支持                                                    |
-| 评论           | ✅ 读取评论正文、位置和回复                       | 仅显示是否有评论                                          | 仅显示是否有评论                                          |
+| 项目           | Swan Lake                           | [dsphper/lanhu-mcp](https://github.com/dsphper/lanhu-mcp) | [MrDgbot/lanhu-mcp](https://github.com/MrDgbot/lanhu-mcp) |
+| -------------- | ----------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
+| 实现           | TypeScript                          | Python + Playwright                                       | TypeScript                                                |
+| 定位           | 蓝湖全功能产品工具                  | 需求分析 + 团队知识库                                     | 设计稿转代码                                              |
+| 设计数据形态   | 带计算样式的虚拟 DOM                | 设计总览、局部裁图、HTML+CSS 参考                         | HTML+CSS、Design Tokens、图层树                           |
+| 设计图转代码   | ✅ DDS: HTML / CSS / Tailwind       | ✅ DDS Schema 生成 HTML + CSS                             | ✅ DDS Schema 生成 HTML + CSS                             |
+| 任意脚本查询   | ✅ `runDesignRuntime`               | 不支持                                                    | 不支持                                                    |
+| 依赖真实浏览器 | 可选 Chromium                       | 需要 Chromium                                             | 否                                                        |
+| 产品文档       | ✅ 多格式多形态支持                 | Axure 页面文本与截图（不含 PDF / Office）                 | Axure 页面目录、文本和样式提取（不含截图 / PDF / Office） |
+| 总看板         | ✅ 视觉形态、文字、链接、连线和评论 | 不支持                                                    | 不支持                                                    |
+| 评论           | ✅ 读取评论正文、位置和回复         | 仅显示是否有评论                                          | 仅显示是否有评论                                          |
 
 以上对比依据各项目公开文档和源码整理，能力范围以其最新说明为准。
 
@@ -116,15 +116,13 @@ Swan Lake 内置项目和团队查询能力，需要的时候 Agent 可以自主
 - 开发与发布：Bun 1.4.2+
 - 浏览器：可选。产品文档的页面截图需要 Chromium，推荐 `npx playwright-core install chromium`；不安装也能使用其它功能
 
-默认只用 Playwright 管理的 Chromium，不会自动探测系统里的浏览器。已经装了 Chrome / Edge，也可以通过环境变量指定，任选一个：
+默认使用 Playwright 管理的 Chromium。如果需要自定义浏览器，也可以通过环境变量指定：
 
 | 变量                           | 说明                                                   |
 | ------------------------------ | ------------------------------------------------------ |
 | `SWAN_LAKE_BROWSER_EXECUTABLE` | 浏览器可执行文件路径                                   |
 | `SWAN_LAKE_BROWSER_CHANNEL`    | Playwright `channel` 值，原样透传给 Playwright         |
 | `SWAN_LAKE_BROWSER_CDP`        | 已开启调试端口的浏览器地址，如 `http://127.0.0.1:9222` |
-
-同时设置多个会报配置冲突。
 
 ## 🚀快速开始
 
@@ -137,8 +135,6 @@ Swan Lake 内置项目和团队查询能力，需要的时候 Agent 可以自主
 3. 复制 Request Headers 中的完整 `Cookie` 值。
 
 - 让 AI 助手自动获取：[LLM 自动获取 Cookie 指南](docs/llm-cookie.md)
-
-Cookie 在 server 启动时读取一次，修改后需要重启 MCP client / server。
 
 ### 2. 配置 MCP client
 
@@ -173,8 +169,6 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 - 「把这个画板生成 HTML 和 Tailwind 代码」
 - 「这是实现截图，和设计稿对比一下哪里不一致」
 - 「读一下这个 Axure 文档的注册页，总结校验规则」
-
-Agent 会根据任务自行选择工具。蓝湖 URL 里的 `pid` / `project_id` / `image_id` / `tid` / `team_id` 都可以直接使用，没有 ID 时 Agent 会先列团队和项目再向你确认。
 
 ## 🧰工具
 
@@ -258,14 +252,7 @@ Agent 会根据任务自行选择工具。蓝湖 URL 里的 `pid` / `project_id`
   </tbody>
 </table>
 
-参数和返回值的说明由工具定义直接提供给 Agent，不需要单独查阅。想了解这些工具为什么这样设计，见[工具设计](docs/tools.md)。
-
-## 📤输出说明
-
-- 图片类工具默认直接返回 MCP image 内容，适合 AI 直接查看。
-- 代码生成默认返回代码块；传 `textOutput: "file"` 时写入系统临时目录的 `swan-lake/file/` 并返回路径。
-- 传 `output: "path"` 时，文件写入系统临时目录的 `swan-lake/file/` 下，并返回绝对路径。
-- 画板底图默认 `1x`：像素与画板设计坐标 1:1，目测的像素坐标可以直接当作设计坐标。切图与节点截图默认 `2x`。
+详见[tools.md](docs/tools.md)。
 
 ## 🔒安全提示
 
@@ -280,7 +267,6 @@ Agent 会根据任务自行选择工具。蓝湖 URL 里的 `pid` / `project_id`
 - [工具设计](docs/tools.md)：工具分层、虚拟 DOM、运行时和输出约定的设计取舍
 - [蓝湖前端逆向](docs/reverse-runbook.md)：与蓝湖官方转换器对拍、接口契约检测
 - [标注文本对比](docs/design-compare.md)：与蓝湖标注面板的本地校验脚本
-- [LLM 自动获取 Cookie 指南](docs/llm-cookie.md)
 - [贡献指南](CONTRIBUTING.md)
 
 ## 📄License
