@@ -133,7 +133,7 @@ function formatRect(rect: { x: number; y: number; width: number; height: number 
 }
 
 function escapeCell(value: string): string {
-  return value.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  return value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 }
 
 function formatHits(hits: LayerHit[]): string {

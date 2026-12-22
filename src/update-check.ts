@@ -53,7 +53,7 @@ function startCheck(): Promise<UpdateCheckResult> {
 
 async function runCheck(): Promise<UpdateCheckResult> {
   try {
-    const url = `https://registry.npmjs.org/${packageJson.name.replace('/', '%2F')}/latest`;
+    const url = `https://registry.npmjs.org/${encodeURIComponent(packageJson.name)}/latest`;
     const res = await fetch(url, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       headers: { accept: 'application/json' },

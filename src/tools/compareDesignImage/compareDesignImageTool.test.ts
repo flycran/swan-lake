@@ -36,7 +36,7 @@ const tree: SketchLayerNode = {
   children: [
     {
       id: 'btn',
-      name: '按钮',
+      name: '按钮\\|图标',
       type: 'shape',
       left: 10,
       top: 10,
@@ -150,7 +150,7 @@ describe('compareDesignImageTool', () => {
     const text = textOf(result);
     expect(text).toContain('## 对比摘要');
     expect(text).toContain('差异区域 Top');
-    expect(text).toContain('按钮');
+    expect(text).toContain('按钮\\\\\\|图标');
     expect(text).toContain('lid=btn');
     expect(
       result.content.find((block: { text?: string }) => block.text?.startsWith('```text')),

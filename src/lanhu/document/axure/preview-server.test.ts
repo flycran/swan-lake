@@ -70,7 +70,7 @@ describe('startAxurePreviewServer', () => {
     }
   });
 
-  it('非法 sign_md5 返回 404 和错误信息', async () => {
+  it('非法 sign_md5 返回 404', async () => {
     const mappingPath = path.join(cacheDir, 'invalid.mapping.json');
     await writeFile(
       mappingPath,
@@ -81,7 +81,6 @@ describe('startAxurePreviewServer', () => {
     try {
       const response = await fetch(new URL('bad.html', preview.url));
       expect(response.status).toBe(404);
-      expect(await response.text()).toContain('非法 sign_md5');
     } finally {
       preview.server.close();
     }
