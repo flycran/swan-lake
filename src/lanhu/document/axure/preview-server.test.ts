@@ -32,6 +32,13 @@ afterEach(async () => {
 });
 
 describe('buildAxurePreviewRoutes', () => {
+  it('空 mapping 不产生路由', () => {
+    expect(buildAxurePreviewRoutes({ url: '' })).toEqual({
+      routes: new Map(),
+      htmlSources: new Set(),
+    });
+  });
+
   it('从单页 mapping 构建原始路径到 md5 文件的路由', () => {
     const { routes, htmlSources } = buildAxurePreviewRoutes(mapping);
     expect(routes.get('首页.html')).toBe('page.html');
@@ -44,6 +51,42 @@ describe('buildAxurePreviewRoutes', () => {
 });
 
 describe('startAxurePreviewServer', () => {
+  it('没有 host/port 时使用默认值，并用 html.src 作为入口', async () => {
+    const mappingPath = path.join(cacheDir, 'fallback.mapping.json');
+    await writeFile(
+      mappingPath,
+      JSON.stringify({ html: { src: '首页.html', sign_md5: 'page.html' } }),
+    );
+    const preview = await startAxurePreviewServer({ mappingPath });
+
+    try {
+      const html = await fetch(preview.url);
+      expect(html.status).toBe(200);
+      expect(preview.host).toBe('127.0.0.1');
+      expect(preview.port).toBeGreaterThan(0);
+      expect(await html.text()).toContain('src="x"');
+    } finally {
+      preview.server.close();
+    }
+  });
+
+  it('非法 sign_md5 返回 404 和错误信息', async () => {
+    const mappingPath = path.join(cacheDir, 'invalid.mapping.json');
+    await writeFile(
+      mappingPath,
+      JSON.stringify({ url: 'bad.html', html: { src: 'bad.html', sign_md5: '../evil' } }),
+    );
+    const preview = await startAxurePreviewServer({ mappingPath, host: '127.0.0.1' });
+
+    try {
+      const response = await fetch(new URL('bad.html', preview.url));
+      expect(response.status).toBe(404);
+      expect(await response.text()).toContain('非法 sign_md5');
+    } finally {
+      preview.server.close();
+    }
+  });
+
   it('动态 prepare HTML 并按原始路径返回 md5 资源', async () => {
     const mappingPath = path.join(cacheDir, 'page.mapping.json');
     await writeFile(mappingPath, JSON.stringify(mapping));
