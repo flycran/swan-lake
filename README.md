@@ -14,6 +14,7 @@
 ![MCP](https://img.shields.io/badge/MCP-Compatible-green.svg)
 ![Downloads](https://img.shields.io/npm/d18m/%40swan-lake%2Fmcp)
 ![Version](https://img.shields.io/npm/v/%40swan-lake%2Fmcp)
+[![Coverage](https://img.shields.io/codecov/c/github/flycran/swan-lake/main?label=coverage)](https://codecov.io/gh/flycran/swan-lake)
 ![CI](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)
 
 </div>
