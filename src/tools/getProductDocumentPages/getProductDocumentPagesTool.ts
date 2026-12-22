@@ -22,10 +22,9 @@ export function getProductDocumentPagesTool(server: McpServer) {
   server.registerTool(
     'getProductDocumentPages',
     {
-      title: 'getProductDocumentPages（实验性）',
+      title: 'getProductDocumentPages',
       description: getProductDocumentPagesDescription,
       inputSchema,
-      _meta: { 'swan-lake/experimental': true },
     },
     toolWrap(async ({ project_id, doc_id, screenshots }) => {
       const project = await loadAxureProject(project_id, doc_id);
@@ -47,9 +46,14 @@ export function getProductDocumentPagesTool(server: McpServer) {
       const storeDir = documentStoreDir();
       const targets = pages.slice(0, MAX_SCREENSHOT_PAGES);
       const loaded: { ref: (typeof targets)[number]; index: Map<string, string> }[] = [];
+      const resourceIssues: string[] = [];
       for (const ref of targets) {
-        const { index } = await loadAxurePage(project, ref.file, storeDir);
-        loaded.push({ ref, index });
+        const page = await loadAxurePage(project, ref.file, storeDir);
+        resourceIssues.push(...page.resourceIssues.map((issue) => `${ref.file}：${issue}`));
+        loaded.push({ ref, index: page.index });
+      }
+      for (const issue of resourceIssues) {
+        ToolResult.notice(issue);
       }
 
       const rendered = await renderDocumentPages({
@@ -62,7 +66,13 @@ export function getProductDocumentPagesTool(server: McpServer) {
       const screenshotPaths = new Map<string, string>();
       for (const result of rendered) {
         const shot = result.screenshots[0];
-        if (!shot) continue;
+        if (!shot) {
+          const diagnostics = result.diagnostics.slice(0, 3).join('；');
+          ToolResult.notice(
+            `页面 ${result.entry} 截图失败${diagnostics ? `：${diagnostics}` : ''}`,
+          );
+          continue;
+        }
         screenshotPaths.set(result.entry, await ToolResult.file(shot, 'image/png'));
       }
 

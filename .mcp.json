@@ -5,6 +5,11 @@
       "command": "codegraph",
       "args": ["serve", "--mcp"],
       "alwaysLoad": true
+    },
+    "swan-lake-dev": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--env-file=.env", "./dist/index.js"]
     }
   }
 }

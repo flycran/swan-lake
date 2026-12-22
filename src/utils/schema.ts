@@ -15,7 +15,6 @@ export const team_id = z
   )
   .optional()
   .describe('团队ID，可以从url query的参数tid或team_id获取');
-
 export const team_id_required = team_id
   .unwrap()
   .describe('团队ID，可通过 listTeams 获取，也可从url query的参数tid或team_id获取');
@@ -68,7 +67,7 @@ export const board_scale = z
 export const output = z
   .enum(['image', 'path'])
   .default('image')
-  .describe('返回形式：image 直接返回图片（默认）；path 保存到系统临时目录并返回本地路径');
+  .describe('图片输出位置：image 直接返回图片（默认）；path 保存到系统临时目录并返回本地路径');
 
 export const textOutput = z
   .enum(['inline', 'file'])
@@ -111,13 +110,6 @@ export const page_file = z
   .min(1)
   .max(300)
   .describe('页面文件名，取自 getProductDocumentPages 返回的 file');
-
-export const page_output = z
-  .enum(['html', 'image', 'path'])
-  .default('image')
-  .describe(
-    '返回形式：image 返回整页截图（默认）；html 返回页面 HTML，不需要浏览器；path 保存截图到系统临时目录并返回本地路径',
-  );
 
 export const with_screenshots = z
   .boolean()

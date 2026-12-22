@@ -1,15 +1,18 @@
-import type { AxureAssetEntry } from './model';
+import type { AxureSourceEntry } from './model';
 
 /** 工程 mapping 里单个页面的资源入口 */
 export interface AxurePageEntry {
   mapping_md5: string;
-  html?: AxureAssetEntry;
-  dataJs?: AxureAssetEntry;
+  html?: AxureSourceEntry;
+  dataJs?: AxureSourceEntry;
 }
 
 /** 工程 mapping：页面资源入口 + 目录树 */
 export interface AxureProjectMapping {
   pages: Record<string, AxurePageEntry>;
+  sitemap: {
+    rootNodes: AxureSitemapNode[];
+  };
 }
 
 export interface AxureSitemapNode {
@@ -29,25 +32,6 @@ export interface AxurePageRef {
   /** 从根到父级的分组名 */
   path: string[];
   depth: number;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** 收窄工程 mapping，只校验取页面所需的最小形状 */
-export function parseProjectMapping(value: unknown): {
-  mapping: AxureProjectMapping;
-  rootNodes: AxureSitemapNode[];
-} {
-  if (!isRecord(value)) throw new Error('工程 mapping 无效：不是对象');
-  if (!isRecord(value.pages)) throw new Error('工程 mapping 无效：缺少 pages');
-  const sitemap = isRecord(value.sitemap) ? value.sitemap : {};
-  const rootNodes = Array.isArray(sitemap.rootNodes)
-    ? (sitemap.rootNodes as AxureSitemapNode[])
-    : [];
-  if (rootNodes.length === 0) throw new Error('工程 mapping 无效：目录为空');
-  return { mapping: value as unknown as AxureProjectMapping, rootNodes };
 }
 
 /** 按目录顺序扁平化页面 */

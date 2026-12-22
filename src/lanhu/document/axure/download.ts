@@ -8,7 +8,7 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { AXURE_CDN } from '../../api/fetch';
 import { fetchFileTo } from '../transfer';
-import { type AxurePageMapping, parseAxurePageMapping } from './model';
+import type { AxurePageMapping } from './model';
 
 export type { AxurePageMapping } from './model';
 
@@ -20,9 +20,19 @@ export interface AssetRef {
   signMd5: string;
 }
 
+export interface AssetCollection {
+  assets: AssetRef[];
+  /** 上游 entry 不完整，无法下载的资源 */
+  invalid: string[];
+}
+
 /** 展开 mapping 里的全部资源，按 src 去重（同 src 以先出现者为准） */
-export function collectAssets(mapping: AxurePageMapping, cdn: string = AXURE_CDN): AssetRef[] {
+export function collectAssetEntries(
+  mapping: AxurePageMapping,
+  cdn: string = AXURE_CDN,
+): AssetCollection {
   const refs = new Map<string, AssetRef>();
+  const invalid: string[] = [];
 
   const push = (src: string | undefined, signMd5: string | undefined) => {
     if (!src || !signMd5) return;
@@ -31,18 +41,38 @@ export function collectAssets(mapping: AxurePageMapping, cdn: string = AXURE_CDN
     refs.set(normalized, { src: normalized, url: `${cdn}/${signMd5}`, signMd5 });
   };
 
-  for (const group of [mapping.styles, mapping.scripts, mapping.images]) {
-    for (const [key, entry] of Object.entries(group ?? {})) push(entry.src ?? key, entry.sign_md5);
+  for (const groupName of ['styles', 'scripts', 'images'] as const) {
+    const group = mapping[groupName];
+    for (const [key, entry] of Object.entries(group ?? {})) {
+      if (!entry?.sign_md5) {
+        invalid.push(`${groupName}["${key}"] 缺少 sign_md5`);
+        continue;
+      }
+      push(key, entry.sign_md5);
+    }
   }
-  push(mapping.html?.src, mapping.html?.sign_md5);
-  push(mapping.dataJs?.src, mapping.dataJs?.sign_md5);
 
-  return [...refs.values()];
+  for (const [name, entry] of [
+    ['html', mapping.html],
+    ['dataJs', mapping.dataJs],
+  ] as const) {
+    if (!entry) continue;
+    if (!entry.src) invalid.push(`${name}.src 缺失`);
+    else if (!entry.sign_md5) invalid.push(`${name} 缺少 sign_md5`);
+    else push(entry.src, entry.sign_md5);
+  }
+
+  return { assets: [...refs.values()], invalid };
+}
+
+/** 只取可下载资源，供索引/测试等不关心降级原因的调用方使用 */
+export function collectAssets(mapping: AxurePageMapping, cdn: string = AXURE_CDN): AssetRef[] {
+  return collectAssetEntries(mapping, cdn).assets;
 }
 
 export type ProgressEvent =
-  | { type: 'done'; src: string; bytes: number }
-  | { type: 'skip'; src: string; bytes: number }
+  | { type: 'done'; src: string }
+  | { type: 'skip'; src: string }
   | { type: 'fail'; src: string; error: string };
 
 export interface DownloadOptions {
@@ -64,9 +94,8 @@ export interface DownloadStats {
   total: number;
   downloaded: number;
   skipped: number;
+  invalid: string[];
   failed: { src: string; error: string }[];
-  bytes: number;
-  elapsedMs: number;
 }
 
 /** sign_md5 必须是纯文件名，不允许带路径分隔符 */
@@ -101,16 +130,14 @@ export async function downloadPageAssets(
   mapping: AxurePageMapping,
   options: DownloadOptions,
 ): Promise<DownloadStats> {
-  const started = Date.now();
   const root = path.resolve(options.destDir);
-  const assets = collectAssets(mapping, options.cdn);
+  const { assets, invalid } = collectAssetEntries(mapping, options.cdn);
   const stats: DownloadStats = {
     total: assets.length,
     downloaded: 0,
     skipped: 0,
+    invalid,
     failed: [],
-    bytes: 0,
-    elapsedMs: 0,
   };
 
   await mapLimit(assets, options.concurrency ?? 6, async (asset) => {
@@ -120,23 +147,19 @@ export async function downloadPageAssets(
         const existing = await stat(dest).catch(() => null);
         if (existing?.isFile() && existing.size > 0) {
           stats.skipped++;
-          stats.bytes += existing.size;
-          options.onProgress?.({ type: 'skip', src: asset.src, bytes: existing.size });
+          options.onProgress?.({ type: 'skip', src: asset.src });
           return;
         }
       }
-      const { bytes } = await fetchFileTo(asset.url, dest, options);
+      await fetchFileTo(asset.url, dest, options);
       stats.downloaded++;
-      stats.bytes += bytes;
-      options.onProgress?.({ type: 'done', src: asset.src, bytes });
+      options.onProgress?.({ type: 'done', src: asset.src });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       stats.failed.push({ src: asset.src, error: message });
       options.onProgress?.({ type: 'fail', src: asset.src, error: message });
     }
   });
-
-  stats.elapsedMs = Date.now() - started;
   return stats;
 }
 

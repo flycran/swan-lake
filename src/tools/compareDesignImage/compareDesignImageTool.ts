@@ -228,10 +228,6 @@ function formatReport(input: ReportInput): ReportParts {
     }
   }
 
-  tail.push('');
-  tail.push(
-    '> 实验性功能：这是像素级对比，无法直接区分颜色/布局/字体属性；文本抗锯齿和动态内容可能误报，可调整 threshold 或用 ignore_regions 排除。',
-  );
   return { header, heatGrid, tail: tail.join('\n') };
 }
 
@@ -358,10 +354,9 @@ export function compareDesignImageTool(server: McpServer) {
   server.registerTool(
     'compareDesignImage',
     {
-      title: 'compareDesignImage（实验性）',
+      title: 'compareDesignImage',
       description: compareDesignImageDescription,
       inputSchema,
-      _meta: { 'swan-lake/experimental': true },
     },
     toolWrap(handle),
   );

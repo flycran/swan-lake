@@ -208,19 +208,19 @@ Agent 会根据任务自行选择工具。蓝湖 URL 里的 `pid` / `project_id`
       <td>按位置整理页面分区、文字卡片、连线与评论，帮助理解产品流程和页面关系</td>
     </tr>
     <tr>
-      <td><code>listProductDocuments</code>（实验性）</td>
+      <td><code>listProductDocuments</code></td>
       <td>列出项目下的产品文档</td>
     </tr>
     <tr>
-      <td><code>getProductDocumentPages</code>（实验性）</td>
+      <td><code>getProductDocumentPages</code></td>
       <td>读取 Axure 文档的页面目录</td>
     </tr>
     <tr>
-      <td><code>getProductDocumentPage</code>（实验性）</td>
-      <td>读取 Axure 单个页面的 HTML 或截图</td>
+      <td><code>getProductDocumentPage</code></td>
+      <td>读取 Axure 单个页面</td>
     </tr>
     <tr>
-      <td><code>downloadProductDocuments</code>（实验性）</td>
+      <td><code>downloadProductDocuments</code></td>
       <td>下载 PDF / Word / PPT / Excel 源文件</td>
     </tr>
     <tr>

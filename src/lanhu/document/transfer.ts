@@ -24,16 +24,11 @@ export async function fetchFile(url: string, options: TransferOptions = {}): Pro
   }
 }
 
-/** 下载 URL 到 dest，先写 .part 再改名；返回字节数 */
-export async function fetchFileTo(
-  url: string,
-  dest: string,
-  options: TransferOptions = {},
-): Promise<{ bytes: number }> {
+/** 下载 URL 到 dest，先写 .part 再改名 */
+export async function fetchFileTo(url: string, dest: string, options: TransferOptions = {}) {
   const buffer = await fetchFile(url, options);
   const temporary = `${dest}.part`;
   await mkdir(path.dirname(dest), { recursive: true });
   await writeFile(temporary, buffer);
   await rename(temporary, dest);
-  return { bytes: buffer.byteLength };
 }
