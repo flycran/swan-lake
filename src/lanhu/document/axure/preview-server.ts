@@ -93,8 +93,9 @@ export async function startAxurePreviewServer(
       response.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
       response.end(await readFile(file));
     } catch (error) {
+      console.error('[axure preview]', error);
       response.statusCode = 404;
-      response.end(error instanceof Error ? error.message : String(error));
+      response.end('Not Found');
     }
   });
 

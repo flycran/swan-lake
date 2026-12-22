@@ -69,7 +69,7 @@ const server = Bun.serve({
         });
       } catch (error) {
         console.error('[codegen preview]', error);
-        return errorResponse(error instanceof Error ? error.message : String(error), 500);
+        return errorResponse('生成失败，详情见服务端日志', 500);
       }
     },
     async '/artboard'(request) {
@@ -90,7 +90,7 @@ const server = Bun.serve({
         });
       } catch (error) {
         console.error('[codegen preview]', error);
-        return new Response(error instanceof Error ? error.message : String(error), {
+        return new Response('生成失败，详情见服务端日志', {
           status: 500,
           headers: { 'Content-Type': 'text/plain; charset=utf-8' },
         });
