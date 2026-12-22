@@ -21,6 +21,19 @@ export default defineConfig({
       enabled: true,
       include: ['src/**/*.test-d.ts'],
     },
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html', 'lcov'],
+      // 生成代码和本地预览不计入覆盖率。
+      exclude: ['src/api/**', 'src/**/preview/**'],
+      reportsDirectory: './coverage',
+      thresholds: {
+        statements: 80,
+        branches: 65,
+        functions: 85,
+        lines: 84,
+      },
+    },
   },
   plugins: [mdText()],
 });

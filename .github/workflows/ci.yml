@@ -30,11 +30,17 @@ jobs:
             bun-${{ runner.os }}-bun-
 
       - run: bun install --frozen-lockfile
-      - name: 代码检查
-        run: bun run check
-      - run: bun run test
+      - run: bun run check
       - run: bun run typecheck
-      - name: API 生成产物检查
-        run: bun run check:api
-      - name: 构建产物并冒烟
-        run: bun run check:dist
+
+      - name: Test
+        run: bun run test
+      - name: Upload coverage reports to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage/lcov.info
+
+      - run: bun run check:api
+      - run: bun run check:dist
+      - run: bun audit --production
