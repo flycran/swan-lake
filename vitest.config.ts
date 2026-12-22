@@ -26,6 +26,7 @@ export default defineConfig({
       reporter: ['text', 'html', 'lcov'],
       // 生成代码、本地预览和对标蓝湖官方行为的模块不纳入单元覆盖率。
       exclude: [
+        '**/*.md',
         'src/api/**',
         'src/**/preview/**',
         'src/lanhu/design/convert.ts',
