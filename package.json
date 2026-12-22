@@ -55,8 +55,7 @@
     "preview:group": "bun run --watch src/lanhu/grouping/preview/index.ts",
     "compare:design": "bun run scripts/compare/design.ts",
     "compare:convert": "bun run scripts/compare/convert.ts",
-    "compare:all": "bun run compare:design && bun run compare:convert",
-    "reverse:prepare": "bun run scripts/reverse/prepare.ts"
+    "compare:all": "bun run compare:design && bun run compare:convert"
   },
   "dependencies": {
     "playwright-core": "^1.65.1",

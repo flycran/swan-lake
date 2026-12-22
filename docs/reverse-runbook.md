@@ -23,8 +23,8 @@ Wakaru 解包只用于人工阅读源码，不参与 diff。
 ## 命令
 
 ```bash
-bun run reverse:prepare --target d2c        # 解包 d2c 模块，供阅读源码
-bun run reverse:prepare --target inspect    # 解包 inspect 模块，供阅读源码
+bun run scripts/reverse/prepare.ts --target d2c        # 解包 d2c 模块，供阅读源码
+bun run scripts/reverse/prepare.ts --target inspect    # 解包 inspect 模块，供阅读源码
 ```
 
 ## 样本
