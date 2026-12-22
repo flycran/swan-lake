@@ -2,22 +2,26 @@
 
 蓝湖 (Lanhu) 产品工具 MCP server：团队项目、产品文档、总看板、设计图。
 
-## 运行时
-
-开发工具链（脚本、测试、打包）只能用 `Bun`；发布产物需在 Node 下运行。
-
-```bash
-bun install
-bun run test         # 主测试集
-bun run typecheck
-bun run check        # biome lint + format
-```
-
-> 更多查看`package.json`
-
 ## 贡献
 
 见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 文档
+
+文档使用中文，命令和参数以 `package.json` 及实际工具行为为准。每份文档有自己的受众，改动前先确认应该写在哪里：
+
+| 文档                                   | 受众                        | 职责                                              |
+| -------------------------------------- | --------------------------- | ------------------------------------------------- |
+| `README.md`                            | 第一次接触项目的使用者      | 功能介绍、使用教程、工具表                        |
+| `CONTRIBUTING.md`                      | PR 协作者                   | 开发、测试、CI、发布流程和开发者注意事项          |
+| `docs/tools.md`                        | 想深入了解工具设计的读者    | 能力分层、虚拟 DOM、运行时、输出约定的设计取舍    |
+| `docs/llm-cookie.md`                   | LLM                         | 自动获取 Cookie 的决策流程，只写 LLM 不知道的信息 |
+| `src/description.md`                   | 使用 MCP 的 LLM，常驻上下文 | 能力概览和任务 → 工具路由                         |
+| `src/tools/<name>/<name>.md`           | 调用该工具的 LLM            | 工具用途、返回语义、易误解的行为                  |
+| zod `.describe()`                      | 调用该工具的 LLM            | 单个参数的含义，每个字段至少一句                  |
+| `src/lanhu/grouping/preview/README.md` | 深度参与的协作者            | 分组算法实验台的作用和使用方法                    |
+| `docs/design-compare.md`               | 深度参与的协作者            | 标注文本对比脚本                                  |
+| `docs/reverse-runbook.md`              | 深度参与的协作者            | 蓝湖前端逆向与契约检测                            |
 
 <!-- CODEGRAPH_START -->
 ## CodeGraph

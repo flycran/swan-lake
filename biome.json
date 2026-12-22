@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["**", "!*.openapi.json"]
+    "includes": ["**", "!*.openapi.json", "!mocks/*"]
   },
   "formatter": {
     "enabled": true,

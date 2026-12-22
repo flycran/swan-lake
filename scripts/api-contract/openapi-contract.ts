@@ -12,6 +12,7 @@ export const CONTRACT_SPEC_PATH = 'lanhu-api-reverse.openapi.json';
  * 「未验证」标记约定：Apifox 会丢弃 JSON Schema 里的自定义属性，
  * 因此契约中不可靠/未验证的字段只能通过 description 关键词标记，
  * 校验时忽略这些属性（结构未知，不能当作漂移）。
+ * 标记只表示字段用途或结构未知；取值未穷举、样本有限不算未验证。
  */
 const UNRELIABLE_MARKER = /unverified|unreliable/i;
 

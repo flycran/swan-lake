@@ -191,10 +191,8 @@ export type DesignInfo = {
     id?: string;
     name?: string;
     /**
-     * "axure"|"pdf"|"word"|"ppt"|"excel" 观察为非设计文档类型； UI 设计画板携带其他取值（设计画板的具体取值 UNVERIFIED）。
+     * "axure"|"pdf"|"word"|"ppt"|"excel" 观察为非设计文档类型； UI 设计画板携带其他取值，不在此枚举。
      *
-     *
-     * @deprecated
      */
     type?: string;
     width?: number;

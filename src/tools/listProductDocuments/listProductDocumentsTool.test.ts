@@ -78,6 +78,37 @@ describe('listProductDocumentsTool', () => {
     expect(result.content[0].text).toContain('接口未返回文档列表');
   });
 
+  it('resources 不是数组时报告接口结构异常', async () => {
+    mockedApi.listProductDocuments.mockResolvedValue({
+      data: { code: 0, msg: 'success', result: { resources: null } },
+    } as unknown as EnvelopeOfProductDocuments as never);
+
+    const result = await callTool({ team_id, project_id });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('接口未返回文档资源列表');
+  });
+
+  it('update_time 合法时转 ISO，非法时保留原值', async () => {
+    mockedApi.listProductDocuments.mockResolvedValue({
+      data: {
+        code: 0,
+        msg: 'success',
+        result: {
+          resources: [
+            { id: 'doc-1', name: '合法', type: 'pdf', update_time: '2026-01-02T03:04:05Z' },
+            { id: 'doc-2', name: '非法', type: 'pdf', update_time: 'not-a-date' },
+          ],
+        },
+      },
+    } as unknown as EnvelopeOfProductDocuments as never);
+
+    const payload = payloadOf(await callTool({ team_id, project_id }));
+
+    expect(payload.documents[0].update_time).toBe('2026-01-02T03:04:05.000Z');
+    expect(payload.documents[1].update_time).toBe('not-a-date');
+  });
+
   it('search 只保留名称命中的文档，total 为过滤后的数量', async () => {
     const payload = payloadOf(await callTool({ team_id, project_id, search: '护理' }));
 

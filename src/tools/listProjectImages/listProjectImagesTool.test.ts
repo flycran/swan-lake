@@ -3,14 +3,15 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import projectImages from '../../../mocks/project_images.json';
 import type { EnvelopeOfProjectImages } from '../../api';
-import { listProjectImages } from '../../api';
+import { listProjectImages, listProjectSectors } from '../../api';
 import { createServer } from '../../server';
 
 vi.mock('../../api', () => ({
   listProjectImages: vi.fn(),
+  listProjectSectors: vi.fn(),
 }));
 
-const mockedApi = vi.mocked({ listProjectImages });
+const mockedApi = vi.mocked({ listProjectImages, listProjectSectors });
 
 /** mock 数据的完整输出，不含分页裁剪 */
 const allImages = projectImages.data.images.map((e) => ({
@@ -146,6 +147,41 @@ describe('listProjectImagesTool', () => {
     );
 
     expect(payload.images).toEqual([]);
+  });
+
+  it('sector_id 只返回分组内画板', async () => {
+    const sectorId = '00000000-0000-4000-8000-000000000010';
+    const ids = projectImages.data.images.slice(0, 2).map((image) => image.id);
+    mockedApi.listProjectSectors.mockResolvedValue({
+      data: {
+        code: 0,
+        msg: 'success',
+        data: { sectors: [{ id: sectorId, images: ids }] },
+      },
+    } as never);
+
+    const payload = payloadOf(
+      await callTool({ project_id: projectImages.data.id, sector_id: sectorId }),
+    );
+
+    expect(payload.images.map((image: any) => image.id)).toEqual(ids);
+    expect(mockedApi.listProjectSectors).toHaveBeenCalledWith({
+      query: { project_id: projectImages.data.id },
+    });
+  });
+
+  it('sector_id 不存在时报错', async () => {
+    mockedApi.listProjectSectors.mockResolvedValue({
+      data: { code: 0, msg: 'success', data: { sectors: [] } },
+    } as never);
+
+    const result = await callTool({
+      project_id: projectImages.data.id,
+      sector_id: '00000000-0000-4000-8000-000000000010',
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('分组不存在');
   });
 
   it('text_offset 跳过开头的字符且不再返回 JSON 结构', async () => {

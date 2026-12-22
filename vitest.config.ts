@@ -21,6 +21,25 @@ export default defineConfig({
       enabled: true,
       include: ['src/**/*.test-d.ts'],
     },
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html', 'lcov'],
+      // 生成代码、本地预览和对标蓝湖官方行为的模块不纳入单元覆盖率。
+      exclude: [
+        '**/*.md',
+        'src/api/**',
+        'src/**/preview/**',
+        'src/lanhu/design/convert.ts',
+        'src/lanhu/render/style.ts',
+      ],
+      reportsDirectory: './coverage',
+      thresholds: {
+        statements: 85,
+        branches: 70,
+        functions: 90,
+        lines: 88,
+      },
+    },
   },
   plugins: [mdText()],
 });
