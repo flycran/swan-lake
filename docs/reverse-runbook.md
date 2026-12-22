@@ -35,13 +35,15 @@ bun run reverse:prepare --target inspect    # 解包 inspect 模块，供阅读�
 ## 蓝湖发版后
 
 ```bash
-bun run reverse:diff                           # 转换器对比
-bun run check:api-contract                     # API 契约检测
+bun run compare:convert                    # 转换器对比
+bun run check:contract                     # API 契约检测
 ```
 
 chunk 文件名带内容 hash，发现与下载自动完成，无需手改常量。
 
 ### 转换器对比
+
+`bun run compare:convert` 以蓝湖官方转换器为基准，逐值对比自研转换器的输出。
 
 对拍范围：
 
@@ -57,7 +59,7 @@ chunk 文件名带内容 hash，发现与下载自动完成，无需手改常量
 
 ### API 契约探测
 
-`bun run check:api-contract` 直接执行 `scripts/api-contract/check-contract.ts` 里的 calls 列表。每个 call 都是一个 SDK 函数，返回 `RequestResult`；包装层从 `result.request.url` / `result.request.method` 现场到 `lanhu-api-reverse.openapi.json` 查对应的 200 `application/json` schema，用 ajv 校验 `unwrap(result)` 返回的完整封套。
+`bun run check:contract` 直接执行 `scripts/api-contract/check-contract.ts` 里的 calls 列表。每个 call 都是一个 SDK 函数，返回 `RequestResult`；包装层从 `result.request.url` / `result.request.method` 现场到 `lanhu-api-reverse.openapi.json` 查对应的 200 `application/json` schema，用 ajv 校验 `unwrap(result)` 返回的完整封套。
 
 - 每个接口独立探测，不读取其它接口的响应；所有必选参数都由环境变量提供，缺任意一个直接退出。
 - 逐条打印 `[通过]` / `[失败]`；单项失败不中断后续接口，全部跑完后有失败则退出码为 1。

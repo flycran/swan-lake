@@ -1,7 +1,7 @@
 // 差分验证：以蓝湖官方转换器为基准，与自研转换器逐值对拍。
 //
 // 用法：
-//   bun run reverse:diff
+//   bun run compare:convert
 //
 // 基准直接在原始 chunk 上精准加载：chunk 缺失时自动发现/下载，不经过 Wakaru 解包。
 // 样本按清单（fixtures.json）驱动，每条目指定 kind 与仓库内样本路径。
@@ -13,10 +13,10 @@ import {
   convertDesignSource,
   type DesignSourceKind,
 } from '../../src/lanhu/design/convert';
-import { deepDiff, ensureConverterChunks, normalizeJSON, ROOT } from './lib';
-import { PreciseRuntime, resolveConverter } from './precise/runtime';
+import { deepDiff, ensureConverterChunks, normalizeJSON, ROOT } from '../reverse/lib';
+import { PreciseRuntime, resolveConverter } from '../reverse/precise/runtime';
 
-const cli = cac('reverse:diff');
+const cli = cac('compare:convert');
 cli.help();
 // cac 输出 help 后不会自动退出，直接执行的脚本需自行终止
 if (cli.parse().options.help) process.exit(0);
