@@ -74,6 +74,7 @@ bun install --frozen-lockfile
 - 用 Biome 统一风格。
 - `src/api/**` 由 `bun run gen:api` 从 `lanhu-api-reverse.openapi.json` 生成，不要手工修改或格式化。
 - 单元测试不要依赖真实 `LANHU_COOKIE`、个人账号或未脱敏的线上数据。
+- `src/lanhu/design/convert.ts` 和 `src/lanhu/render/style.ts` 以蓝湖官方行为为基准，分别由 `bun run compare:convert` 和 `bun run compare:design` 验证，不纳入 Vitest 单元覆盖率门槛。
 - 提交前运行 `bun run verify`。
 - 会进入 LLM 上下文的文档（`description.md`、工具 `.md`、`.describe()`）要考虑上下文成本，不要塞进无用的信息。
 

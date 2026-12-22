@@ -24,14 +24,19 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],
-      // 生成代码和本地预览不计入覆盖率。
-      exclude: ['src/api/**', 'src/**/preview/**'],
+      // 生成代码、本地预览和对标蓝湖官方行为的模块不纳入单元覆盖率。
+      exclude: [
+        'src/api/**',
+        'src/**/preview/**',
+        'src/lanhu/design/convert.ts',
+        'src/lanhu/render/style.ts',
+      ],
       reportsDirectory: './coverage',
       thresholds: {
-        statements: 80,
-        branches: 65,
-        functions: 85,
-        lines: 84,
+        statements: 85,
+        branches: 70,
+        functions: 90,
+        lines: 88,
       },
     },
   },
