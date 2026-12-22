@@ -52,6 +52,8 @@ jobs:
             bun-${{ runner.os }}-bun-
 
       - run: bun install --frozen-lockfile
+      - name: API 生成产物检查
+        run: bun run check:api
       - name: 代码检查
         run: bun run check
       - run: bun run test

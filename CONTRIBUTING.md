@@ -48,6 +48,7 @@ bun install --frozen-lockfile
 | `bun run test`            | 运行测试                                       |
 | `bun run typecheck`       | 类型检查                                       |
 | `bun run gen:api`         | 从契约生成 `src/api`                           |
+| `bun run check:api`       | 校验 `src/api` 与生成结果一致                  |
 | `bun run check:contract`  | 用真实接口校验响应符合契约                     |
 | `bun run check:dist`      | 构建后在 Node 下验证 MCP 初始化握手            |
 | `bun run verify`          | 完整检查：风格、类型、测试、生成产物和构建冒烟 |
@@ -76,7 +77,7 @@ bun install --frozen-lockfile
 
 - 严格的类型安全。
 - 用 Biome 统一风格。
-- `src/api/**` 由 `bun run gen:api` 从 `lanhu-api-reverse.openapi.json` 生成，不要手工修改或格式化。
+- `src/api/**` 由 `bun run gen:api` 从 `lanhu-api-reverse.openapi.json` 生成，不要手工修改或格式化。`bun run check:api` 会重新生成并校验，CI 中任何差异都会失败。
 - 保持改动局部化。公共工具的行为、参数或返回结构变化时，同步更新测试与文档。
 - 注释解释原因、约束和取舍，不重复代码已经表达的内容。
 - 错误信息要能指导用户下一步操作，不要在错误输出中回显 Cookie、token 等凭据。
@@ -159,7 +160,7 @@ bun install --frozen-lockfile
    - 对用户或公开工具的影响；是否需要使用者自行迁移
    - CI 已覆盖的检查结果不要重复写在 PR 描述里
    - 相关 issue
-5. CI 会运行 Biome、测试、类型检查、构建产物冒烟和打包检查。提交前运行 `bun run verify` 可以提前覆盖主要检查，结果以 PR checks 为准。
+5. CI 会运行 API 生成产物检查、Biome、测试、类型检查、构建产物冒烟和打包检查。提交前运行 `bun run verify` 可以提前覆盖主要检查，结果以 PR checks 为准。
 
 Review 会重点关注行为一致性、测试覆盖、向后兼容和文档同步。合并由维护者完成。
 
