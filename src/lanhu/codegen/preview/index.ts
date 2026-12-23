@@ -6,6 +6,7 @@
  * - `/artboard` 返回 codegen 生成的固定尺寸 HTML；
  * - 图片代理、目录与版本检查来自公共预览路由。
  */
+import { imageProxyUrl } from '../../preview/imageUrl';
 import { previewRoutes } from '../../preview/server';
 import { generateDesignCode } from '../engine';
 import { loadCodeMetadata } from '../load';
@@ -25,8 +26,8 @@ function errorResponse(message: string, status = 400): Response {
 
 function proxyArtboardImages(html: string): string {
   return html.replace(
-    /src="(https:\/\/[^"]+)"/g,
-    (_, url: string) => `src="/api/image?url=${encodeURIComponent(url)}"`,
+    /src="(https?:\/\/[^"]+)"/g,
+    (_, url: string) => `src="${imageProxyUrl(url)}"`,
   );
 }
 

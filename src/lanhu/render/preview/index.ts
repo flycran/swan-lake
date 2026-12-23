@@ -6,6 +6,7 @@
  */
 import { loadDesignTree } from '../../design/load';
 import type { SketchLayerNode } from '../../design/tree';
+import { imageProxyUrl } from '../../preview/imageUrl';
 import { previewRoutes } from '../../preview/server';
 import { convertNodeStyle } from '../style';
 import { buildVirtualDOM } from '../vdom';
@@ -60,7 +61,7 @@ const server = Bun.serve({
         const { tree, version } = await loadDesignTree(projectId, imageId);
         if (!version.url) throw new Error('画板缺少原图 URL');
 
-        const coverUrl = `/api/image?url=${encodeURIComponent(version.url)}`;
+        const coverUrl = imageProxyUrl(version.url);
         return Response.json(buildPreviewPayload(tree, coverUrl));
       } catch (error) {
         console.error('[render preview]', error);

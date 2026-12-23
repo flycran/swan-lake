@@ -1,6 +1,7 @@
 import { Button, Group, SegmentedControl, Text } from '@mantine/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchJson } from '../../preview/fetchJson';
+import { imageProxyUrl } from '../../preview/imageUrl';
 import { mountApp } from '../../preview/mount';
 import { TargetSelector } from '../../preview/TargetSelector';
 import type { Target } from '../../preview/types';
@@ -370,7 +371,7 @@ function App() {
           {preview?.imageUrl ? (
             <img
               ref={designImageRef}
-              src={`/api/image?url=${encodeURIComponent(preview.imageUrl)}`}
+              src={imageProxyUrl(preview.imageUrl)}
               width={preview.width}
               height={preview.height}
               alt=""

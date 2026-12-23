@@ -8,6 +8,7 @@ import {
   useRef,
 } from 'react';
 import type { ImageSummary } from '../../../api';
+import { imageProxyUrl } from '../../preview/imageUrl';
 import { attachAlignmentGuides } from './alignment-guides';
 import { type Bounds, GROUP_PADDING, groupPalette, type Point } from './model';
 import { imageBackgroundColor } from './payload';
@@ -105,7 +106,7 @@ function requestImage(url: string, listener: (result: ImageResult) => void): voi
     image.decoding = 'async';
     image.onload = () => finishImage(url, image);
     image.onerror = () => finishImage(url, 'error');
-    image.src = proxyImageUrl(url);
+    image.src = imageProxyUrl(url);
   }
 
   waiters.add(listener);
@@ -117,12 +118,6 @@ function finishImage(url: string, result: ImageResult): void {
   imageWaiters.delete(url);
   if (!waiters) return;
   for (const waiter of waiters) waiter(result);
-}
-
-/** 蓝湖封面图有防盗链，http(s) 地址统一走本地 /api/image 代理补 Referer。 */
-function proxyImageUrl(url: string): string {
-  if (!/^https?:\/\//i.test(url)) return url;
-  return `/api/image?url=${encodeURIComponent(url)}`;
 }
 
 let measureContext: CanvasRenderingContext2D | null = null;
