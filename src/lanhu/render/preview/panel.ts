@@ -4,15 +4,8 @@
  * 面板只读，不参与画布渲染——预览视觉由底图承担，这里的样式用于核对
  * 转换器输出的属性值与官方语义。
  */
+import { escapeHtml } from '../../../utils/html';
 import type { PreviewNode } from './model';
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
-}
 
 /** CSS 声明形态：`key: value;`，可直接复制进样式表 */
 const row = (key: string, value: string): string =>

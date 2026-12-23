@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ImageSummary } from '../../../api';
-import { allBounds, createItemAt, groupBounds, groupPalette } from './model';
+import { createItemAt, groupPalette } from './model';
 
 const item = (
   id: string,
@@ -20,30 +20,6 @@ const item = (
   sub_type: '',
   latest_version: '',
   layout_data: '',
-});
-
-describe('groupBounds', () => {
-  it('按组内画板包围盒并向外扩留白', () => {
-    const group = [item('a', 10, 20, 100, 50), item('b', 200, 80, 50, 100)];
-
-    expect(groupBounds(group, 12)).toEqual({
-      x: -2,
-      y: 8,
-      width: 264,
-      height: 184,
-    });
-    expect(allBounds(group)).toEqual({
-      x: 10,
-      y: 20,
-      width: 240,
-      height: 160,
-    });
-  });
-
-  it('空组返回 null', () => {
-    expect(groupBounds([])).toBeNull();
-    expect(allBounds([])).toBeNull();
-  });
 });
 
 describe('createItemAt', () => {

@@ -8,6 +8,7 @@ import {
   useRef,
 } from 'react';
 import type { ImageSummary } from '../../../api';
+import { imageProxyUrl } from '../../preview/imageUrl';
 import { attachAlignmentGuides } from './alignment-guides';
 import { type Bounds, GROUP_PADDING, groupPalette, type Point } from './model';
 import { imageBackgroundColor } from './payload';
@@ -105,7 +106,7 @@ function requestImage(url: string, listener: (result: ImageResult) => void): voi
     image.decoding = 'async';
     image.onload = () => finishImage(url, image);
     image.onerror = () => finishImage(url, 'error');
-    image.src = proxyImageUrl(url);
+    image.src = imageProxyUrl(url);
   }
 
   waiters.add(listener);
@@ -117,13 +118,6 @@ function finishImage(url: string, result: ImageResult): void {
   imageWaiters.delete(url);
   if (!waiters) return;
   for (const waiter of waiters) waiter(result);
-}
-
-/** 蓝湖封面图有防盗链，统一走本地 /api/image 代理补 Referer。 */
-function proxyImageUrl(url: string): string {
-  if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('/')) return url;
-  if (/^https?:\/\//i.test(url)) return `/api/image?url=${encodeURIComponent(url)}`;
-  return url;
 }
 
 let measureContext: CanvasRenderingContext2D | null = null;
@@ -736,7 +730,7 @@ export const GroupBoard = forwardRef<GroupBoardHandle, GroupBoardProps>(
         drawGroupLabel(entry, false, selectionActive, labelLayer, groupScaleJobs.current);
       }
 
-      // 组框、节点、节点名和组标签都放进置顶层，保证整组压在其他组之上。
+      // 普通组框在图片下层；选中组框、节点和组标签放进置顶层，保证选中组压在其他组之上。
       if (selectedEntry) {
         const frame = drawGroupFrame(selectedEntry, true, selectionActive, selectedLayer);
         // 拖动中的同一组不跨层移动，避免打断 Konva 的 drag 事件。
@@ -909,8 +903,8 @@ export const GroupBoard = forwardRef<GroupBoardHandle, GroupBoardProps>(
 
       stage.add(
         groupHitLayer,
-        itemLayer,
         frameLayer,
+        itemLayer,
         itemLabelLayer,
         groupLabelLayer,
         selectedGroupLayer,

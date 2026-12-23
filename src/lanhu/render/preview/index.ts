@@ -1,27 +1,20 @@
 /**
  * Dev 预览服务：
- * - `/` 托管 index.html，client.ts 只负责 DOM 挂载与画布交互；
- * - `/api/preview` 在服务端运行完整渲染管线，返回占位 HTML、画板尺寸与节点数据；
- * - `/cover.png` 提供画板底图；
- * - `/api/update-check` 返回版本更新检查结果。
+ * - `/` 托管 React 预览页；
+ * - `/api/preview?project_id=&image_id=` 在服务端运行完整渲染管线，返回占位 HTML、画板尺寸与节点数据；
+ * - 图片代理与目录来自公共预览路由。
  */
-import { fileURLToPath } from 'node:url';
-import figmaJson from '../../../../mocks/figma_json.json';
-import { getUpdateCheckResult } from '../../../update-check';
-import { convertDesignSource } from '../../design/convert';
-import { buildLayerTree, type SketchLayerNode } from '../../design/tree';
+import { loadDesignTree } from '../../design/load';
+import type { SketchLayerNode } from '../../design/tree';
+import { imageProxyUrl } from '../../preview/imageUrl';
+import { previewRoutes } from '../../preview/server';
 import { convertNodeStyle } from '../style';
 import { buildVirtualDOM } from '../vdom';
 import index from './index.html';
 import type { PreviewNode, PreviewPayload } from './model';
 import { renderPreviewContainer } from './render';
 
-const COVER_FILE = Bun.file(
-  fileURLToPath(new URL('../../../../mocks/FigmaCover.png', import.meta.url)),
-);
-
-function buildPreviewPayload(coverUrl: string): PreviewPayload {
-  const tree = buildLayerTree(convertDesignSource(figmaJson, 'd2c-figma'));
+function buildPreviewPayload(tree: SketchLayerNode, coverUrl: string): PreviewPayload {
   const root = buildVirtualDOM(tree).artboardElement;
   const nodes: PreviewNode[] = [];
   const collect = (node: SketchLayerNode): void => {
@@ -52,20 +45,30 @@ function buildPreviewPayload(coverUrl: string): PreviewPayload {
   };
 }
 
-Bun.serve({
-  port: 6173,
-  // bun dev server：HMR 自动刷新 + 错误 overlay
+const server = Bun.serve({
+  port: 5181,
   development: true,
   routes: {
     '/': index,
-    '/api/preview': () => Response.json(buildPreviewPayload('/cover.png')),
-    '/cover.png': () =>
-      new Response(COVER_FILE, {
-        headers: { 'Content-Type': 'image/png' },
-      }),
-    async '/api/update-check'() {
-      return Response.json(await getUpdateCheckResult());
+    async '/api/preview'(request) {
+      try {
+        const url = new URL(request.url);
+        const projectId = url.searchParams.get('project_id')?.trim();
+        const imageId = url.searchParams.get('image_id')?.trim();
+        if (!projectId) return Response.json({ message: '缺少 project_id' }, { status: 400 });
+        if (!imageId) return Response.json({ message: '缺少 image_id' }, { status: 400 });
+
+        const { tree, version } = await loadDesignTree(projectId, imageId);
+        if (!version.url) throw new Error('画板缺少原图 URL');
+
+        const coverUrl = imageProxyUrl(version.url);
+        return Response.json(buildPreviewPayload(tree, coverUrl));
+      } catch (error) {
+        console.error('[render preview]', error);
+        return Response.json({ message: '预览生成失败，详情见服务端日志' }, { status: 500 });
+      }
     },
+    ...previewRoutes,
   },
 });
-console.log('[preview] http://localhost:6173');
+console.log(`[渲染预览] http://localhost:${server.port}`);

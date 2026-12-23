@@ -51,11 +51,24 @@ bun install --frozen-lockfile
 | `bun run check:dist`      | 构建后在 Node 下验证 MCP 初始化握手 |
 | `bun run verify`          | 完整检查                            |
 | `bun run preview:render`  | 启动渲染预览服务                    |
-| `bun run preview:codegen` | 启动设计图转代码预览服务            |
-| `bun run preview:group`   | 启动分组算法预览服务                |
+| `bun run preview:codegen` | 启动代码生成预览服务                |
+| `bun run preview:group`   | 启动分组预览服务                    |
 | `bun run compare:design`  | 对比本地虚拟 DOM 与蓝湖官方标注结果 |
 | `bun run compare:convert` | 对比自研转换器与蓝湖官方转换器      |
 | `bun run compare:all`     | 依次运行全部蓝湖行为对比            |
+
+### 本地预览
+
+三个预览页统一为 Bun dev server + React 客户端，公共能力集中在 `src/lanhu/preview/`：
+
+- `server.ts`：图片代理、工作台目录等公共路由；
+- `TargetSelector.tsx`：受控的团队 → 项目 → 设计图 Cascader 选择器；搜索框普通文本走搜索，粘贴蓝湖链接时解析参数并定位；
+- `useQueryParam.ts`：一个参数一个 Hook，负责该参数与 URL query 的双向同步，支持 string / number / boolean 及其数组；
+- `mount.tsx`：统一的 Mantine 主题与根节点挂载。
+
+- [分组预览](src/lanhu/grouping/preview/README.md)
+- [渲染预览](src/lanhu/render/preview/README.md)
+- [代码生成预览](src/lanhu/codegen/preview/README.md)
 
 ### 项目结构
 

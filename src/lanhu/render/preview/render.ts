@@ -1,7 +1,7 @@
 /**
  * Dev 预览渲染：虚拟树 → 占位容器 HTML 片段。
  *
- * 视觉完全由底图承担（`mocks/FigmaCover.png`，尺寸与画板一致，铺满画板容器）；
+ * 视觉完全由底图承担（调用方传入的画板封面 URL，铺满画板容器）；
  * 元素只输出占位——绝对定位 + 尺寸，用于 hover 命中、选中标注、尺寸与距离计算。
  * 因此这里不输出任何视觉样式（背景/边框/阴影/字体）与文本内容。
  *
@@ -9,11 +9,8 @@
  * `position:absolute` + `transform:translate`。画板容器为 relative 包含块并
  * overflow 裁切。
  */
+import { escapeHtml } from '../../../utils/html';
 import type { LanhuElement } from '../vdom';
-
-function escapeHtml(text: string): string {
-  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-}
 
 function renderNode(el: LanhuElement, level: number): string {
   const info = el.info;

@@ -49,38 +49,6 @@ export function createItemAt(items: readonly ImageSummary[], center: Point): Ima
 /** 组框相对组内画板包围盒向外扩的留白（设计稿坐标） */
 export const GROUP_PADDING = 12;
 
-/** 画板组包围盒；空组返回 null。 */
-export function groupBounds(
-  group: readonly ImageSummary[],
-  padding = GROUP_PADDING,
-): Bounds | null {
-  if (group.length === 0) return null;
-
-  let minX = Number.POSITIVE_INFINITY;
-  let minY = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  let maxY = Number.NEGATIVE_INFINITY;
-
-  for (const item of group) {
-    minX = Math.min(minX, item.position_x);
-    minY = Math.min(minY, item.position_y);
-    maxX = Math.max(maxX, item.position_x + item.width);
-    maxY = Math.max(maxY, item.position_y + item.height);
-  }
-
-  return {
-    x: minX - padding,
-    y: minY - padding,
-    width: maxX - minX + padding * 2,
-    height: maxY - minY + padding * 2,
-  };
-}
-
-/** 全部画板的包围盒；空列表返回 null。 */
-export function allBounds(items: readonly ImageSummary[]): Bounds | null {
-  return groupBounds(items, 0);
-}
-
 export interface GroupPalette {
   hue: number;
   fill: string;

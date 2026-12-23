@@ -90,6 +90,25 @@ describe('buildBoardMap', () => {
     expect(bySector.selectedImages[0]?.id).toBe('sector-image');
   });
 
+  it('搜索覆盖文字卡片内容和链接卡片信息', () => {
+    const images = [
+      image('text', '文字卡片', 0, 0, 100, 100, {
+        type: 'card',
+        layout_data: JSON.stringify({ content: '住院医生站' }),
+      }),
+      image('link', '链接卡片', 500, 0, 100, 100, {
+        sub_type: 'card_link',
+        layout_data: JSON.stringify({ title: '项目官网', desc: '项目使用说明' }),
+      }),
+    ];
+
+    const byText = buildBoardMap(images, { search: '住院医生站', links: [], comments: [] });
+    expect(byText.selectedImages.map((item) => item.id)).toEqual(['text']);
+
+    const byDesc = buildBoardMap(images, { search: '使用说明', links: [], comments: [] });
+    expect(byDesc.selectedImages.map((item) => item.id)).toEqual(['link']);
+  });
+
   it('已返回的邻组省略 images 字段', () => {
     const images = [
       image('left', '左组', 0, 0, 1000, 1000),
