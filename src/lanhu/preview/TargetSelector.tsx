@@ -67,14 +67,14 @@ export function TargetSelector({ level, value, onChange, ...rest }: TargetSelect
   const handleChange = useCallback(
     (next: string[] | null) => {
       setSearchError('');
-      setPath(next);
       if (!next) {
+        setPath(null);
         onChange({});
         return;
       }
-      if (next.length >= TARGET_DEPTH[level]) {
-        onChange(targetFromPath(next, level));
-      }
+      if (next.length < TARGET_DEPTH[level]) return;
+      setPath(next);
+      onChange(targetFromPath(next, level));
     },
     [level, onChange],
   );
@@ -135,6 +135,7 @@ export function TargetSelector({ level, value, onChange, ...rest }: TargetSelect
       data={data}
       value={path}
       onChange={handleChange}
+      changeOnSelect={false}
       closeOnSelect
       searchable
       comboboxProps={{ withinPortal: true, width: 'max-content' }}

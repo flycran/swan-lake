@@ -42,29 +42,36 @@ export function targetFromPath(path: string[], level: SelectLevel): Target {
   return { teamId: path[0], projectId: path[1], imageId: path[3] };
 }
 
+/** 构建 Cascader 数据：目标层级为可选叶子，其余层级只负责展开。 */
 export function buildCascaderOptions(catalog: Catalog, level: SelectLevel): CascaderOption[] {
-  return catalog.teams.map((team) => ({
-    value: team.id,
-    label: team.name,
-    children:
-      level === 'team'
-        ? undefined
-        : team.projects.map((project) => ({
-            value: project.id,
-            label: project.path ? `${project.name} · ${project.path}` : project.name,
-            children:
-              level === 'image'
-                ? project.sectors.map((sector) => ({
-                    value: sector.id,
-                    label: sector.name,
-                    children: sector.images.map((image) => ({
-                      value: image.id,
-                      label: image.name,
-                    })),
-                  }))
-                : undefined,
-          })),
-  }));
+  return catalog.teams.map((team) => {
+    const teamOption: CascaderOption = { value: team.id, label: team.name };
+    if (level === 'team') return teamOption;
+
+    const projects = team.projects.map((project) => {
+      const projectOption: CascaderOption = {
+        value: project.id,
+        label: project.path ? `${project.name} · ${project.path}` : project.name,
+      };
+      if (level === 'project') return projectOption;
+
+      const sectors = project.sectors.map((sector) =>
+        expandableOption(
+          { value: sector.id, label: sector.name },
+          sector.images.map((image) => ({ value: image.id, label: image.name })),
+        ),
+      );
+      return expandableOption(projectOption, sectors);
+    });
+    return expandableOption(teamOption, projects);
+  });
+}
+
+/**
+ * 非目标层级只能展开，不能作为叶子被选中；没有下级时直接禁用。
+ */
+function expandableOption(option: CascaderOption, children: CascaderOption[]): CascaderOption {
+  return children.length > 0 ? { ...option, children } : { ...option, disabled: true };
 }
 
 function projectHasImage(project: CatalogProject, imageId: string | undefined): boolean {
