@@ -134,6 +134,44 @@ describe('generateDesignCode', () => {
     expect(result.html).toContain('leading-[145%]');
   });
 
+  it('映射 justify-content 枚举和字体族', () => {
+    const metadata = node({
+      layerId: 'root',
+      children: [
+        node({ layerId: 'center', style: { justifyContent: 'flex-center' } }),
+        node({ layerId: 'left', style: { justifyContent: 'flex-left' } }),
+        node({ layerId: 'right', style: { justifyContent: 'flex-right' } }),
+        node({ layerId: 'generic', style: { fontFamily: 'sans-serif' } }),
+        node({ layerId: 'quoted', style: { fontFamily: '"PingFang SC"' } }),
+        node({ layerId: 'plain', style: { fontFamily: 'PingFang SC' } }),
+      ],
+    });
+
+    const result = generateDesignCode(metadata, { format: 'css' });
+
+    expect(result.styles).toEqual([
+      { selector: '.lanhu-center', declarations: { 'justify-content': 'center' } },
+      { selector: '.lanhu-left', declarations: { 'justify-content': 'flex-start' } },
+      { selector: '.lanhu-right', declarations: { 'justify-content': 'flex-end' } },
+      { selector: '.lanhu-generic', declarations: { 'font-family': 'sans-serif' } },
+      { selector: '.lanhu-quoted', declarations: { 'font-family': '"PingFang SC"' } },
+      {
+        selector: '.lanhu-plain',
+        declarations: { 'font-family': "'PingFang SC', sans-serif" },
+      },
+    ]);
+  });
+
+  it('保留非保留字段的字符串属性并转义属性值', () => {
+    const metadata = node({ layerId: 'root', children: [] });
+    Object.assign(metadata.props, { title: '页"面', 'data-role': 'page' });
+
+    const result = generateDesignCode(metadata, { format: 'css' });
+
+    expect(result.html).toContain('title="页&quot;面"');
+    expect(result.html).toContain('data-role="page"');
+  });
+
   it('layerId 重复时生成唯一 class，避免样式互相覆盖', () => {
     const metadata = node({
       layerId: 'same',

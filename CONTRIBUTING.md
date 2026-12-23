@@ -66,8 +66,6 @@ bun install --frozen-lockfile
 - `useQueryParam.ts`：一个参数一个 Hook，负责该参数与 URL query 的双向同步，支持 string / number / boolean 及其数组；
 - `mount.tsx`：统一的 Mantine 主题与根节点挂载。
 
-各预览的数据都经选择器触发 API 拉取：分组预览取项目总看板，渲染与代码生成预览取具体设计图。各预览的启动命令、操作方式和深链参数见对应目录的 README：
-
 - [分组预览](src/lanhu/grouping/preview/README.md)
 - [渲染预览](src/lanhu/render/preview/README.md)
 - [代码生成预览](src/lanhu/codegen/preview/README.md)

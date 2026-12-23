@@ -127,15 +127,12 @@ function cssFontFamily(value: string): string {
   return `'${value.replaceAll("'", "\\'")}', sans-serif`;
 }
 
-function normalizeDeclarationValue(key: string, value: string | number): string {
+function normalizeDeclarationValue(key: string, value: number): string {
   const property = cssPropertyName(key);
-  if (typeof value === 'number') {
-    // Lanhu 元数据里的 lineHeight 数值按百分比语义输出；其他数值长度补 px。
-    if (property === 'line-height') return `${Number(value.toFixed(2))}%`;
-    if (UNITLESS_CSS_PROPERTIES.has(property)) return String(value);
-    return `${value}px`;
-  }
-  return value.trim();
+  // Lanhu 元数据里的 lineHeight 数值按百分比语义输出；其他数值长度补 px。
+  if (property === 'line-height') return `${Number(value.toFixed(2))}%`;
+  if (UNITLESS_CSS_PROPERTIES.has(property)) return String(value);
+  return `${value}px`;
 }
 
 function normalizeDeclarations(node: CodeMetadataNode): Record<string, string> {
@@ -204,7 +201,6 @@ function structureElement(
   // 结构层只追加非视觉属性；样式统一进入 style rules。
   for (const [key, value] of Object.entries(node.props ?? {})) {
     if (RESERVED_HTML_ATTRIBUTES.has(key) || typeof value !== 'string') continue;
-    if (key === 'src' && element.tag === 'img') continue;
     element.attributes[key] = value;
   }
 
