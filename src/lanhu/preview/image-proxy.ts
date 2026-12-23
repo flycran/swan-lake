@@ -38,7 +38,8 @@ export async function handleImage(request: Request): Promise<Response> {
     });
 
     if (!upstream.ok) {
-      return new Response(`上游返回 ${upstream.status}`, { status: 502 });
+      console.error(`[preview image] 上游返回 ${upstream.status}：${url.toString()}`);
+      return new Response('图片代理失败，详情见服务端日志', { status: 502 });
     }
 
     const contentType = upstream.headers.get('content-type') ?? guessContentType(url);
@@ -51,8 +52,8 @@ export async function handleImage(request: Request): Promise<Response> {
       },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return new Response(`图片代理失败：${message}`, { status: 502 });
+    console.error('[preview image]', error);
+    return new Response('图片代理失败，详情见服务端日志', { status: 502 });
   }
 }
 

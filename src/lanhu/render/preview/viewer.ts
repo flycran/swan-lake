@@ -11,6 +11,8 @@
  * 距离标注分两种关系：
  * - 互相包含：显示四条边的内距离（包含者边到被包含者边的间距）；
  * - 无包含关系：按水平/垂直方向各自存在间隔时才显示该方向的距离。
+ *
+ * 返回卸载函数，用于移除挂载期间注册在画布和窗口上的监听。
  */
 import type { PreviewNode } from './model';
 
@@ -54,7 +56,7 @@ const encloses = (outer: Box, inner: Box): boolean =>
   inner.right <= outer.right &&
   inner.bottom <= outer.bottom;
 
-export function mountViewer(options: ViewerOptions): void {
+export function mountViewer(options: ViewerOptions): () => void {
   const { canvas, stage, overlay, zoomLabel, artboardWidth, artboardHeight, nodes } = options;
   const hoverBox = overlay.querySelector<HTMLElement>('.hover-box')!;
 
@@ -289,24 +291,23 @@ export function mountViewer(options: ViewerOptions): void {
   /** 命中层元素：虚拟 DOM 里带 data-lid 的节点 */
   const hitTest = (target: Element | null): Element | null => target?.closest('[data-lid]') ?? null;
 
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      const c = canvas.getBoundingClientRect();
-      const mx = e.clientX - c.left;
-      const my = e.clientY - c.top;
-      const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
-      // 以光标为锚点：光标下的设计稿坐标在缩放前后保持不变
-      const k = next / scale;
-      tx = mx - (mx - tx) * k;
-      ty = my - (my - ty) * k;
-      scale = next;
-      applyTransform();
-      updateAnnotations();
-    },
-    { passive: false },
-  );
+  const onWheel = (event: WheelEvent): void => {
+    event.preventDefault();
+    const c = canvas.getBoundingClientRect();
+    const mx = event.clientX - c.left;
+    const my = event.clientY - c.top;
+    const next = Math.min(
+      MAX_SCALE,
+      Math.max(MIN_SCALE, scale * (event.deltaY < 0 ? 1.1 : 1 / 1.1)),
+    );
+    // 以光标为锚点：光标下的设计稿坐标在缩放前后保持不变
+    const k = next / scale;
+    tx = mx - (mx - tx) * k;
+    ty = my - (my - ty) * k;
+    scale = next;
+    applyTransform();
+    updateAnnotations();
+  };
 
   let pointerDown = false;
   let dragged = false;
@@ -315,21 +316,21 @@ export function mountViewer(options: ViewerOptions): void {
   let startTx = 0;
   let startTy = 0;
 
-  canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
+  const onPointerDown = (event: PointerEvent): void => {
+    if (event.button !== 0) return;
     pointerDown = true;
     dragged = false;
-    startX = e.clientX;
-    startY = e.clientY;
+    startX = event.clientX;
+    startY = event.clientY;
     startTx = tx;
     startTy = ty;
-    canvas.setPointerCapture(e.pointerId);
-  });
+    canvas.setPointerCapture(event.pointerId);
+  };
 
-  canvas.addEventListener('pointermove', (e) => {
+  const onPointerMove = (event: PointerEvent): void => {
     if (pointerDown) {
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
+      const dx = event.clientX - startX;
+      const dy = event.clientY - startY;
       if (!dragged && Math.hypot(dx, dy) > DRAG_THRESHOLD) {
         dragged = true;
         canvas.classList.add('dragging');
@@ -345,34 +346,48 @@ export function mountViewer(options: ViewerOptions): void {
       return;
     }
     // 光标形态：仅画板外空白区显示抓手，平移本身不受位置限制
-    const onBoard = !!(e.target as Element | null)?.closest?.('[data-dev-preview]');
+    const onBoard = !!(event.target as Element | null)?.closest?.('[data-dev-preview]');
     canvas.classList.toggle('can-pan', !onBoard);
-    hovered = hitTest(e.target as Element | null);
+    hovered = hitTest(event.target as Element | null);
     updateAnnotations();
-  });
+  };
 
-  canvas.addEventListener('pointerup', (e) => {
+  const onPointerUp = (event: PointerEvent): void => {
     if (!pointerDown) return;
     pointerDown = false;
     canvas.classList.remove('dragging');
     if (dragged) {
       // 拖拽结束按释放点重新命中，恢复 hover 高亮
-      hovered = hitTest(document.elementFromPoint(e.clientX, e.clientY));
+      hovered = hitTest(document.elementFromPoint(event.clientX, event.clientY));
       updateAnnotations();
       return;
     }
     // 未拖拽即点击：按释放点命中（指针捕获下 e.target 恒为 canvas）
-    const hit = hitTest(document.elementFromPoint(e.clientX, e.clientY));
+    const hit = hitTest(document.elementFromPoint(event.clientX, event.clientY));
     setSelected(hit === selected ? null : hit);
     updateAnnotations();
-  });
+  };
 
-  canvas.addEventListener('pointerleave', () => {
+  const onPointerLeave = (): void => {
     hovered = null;
     canvas.classList.remove('can-pan');
     updateAnnotations();
-  });
+  };
 
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointerleave', onPointerLeave);
   window.addEventListener('resize', fit);
   fit();
+
+  return () => {
+    canvas.removeEventListener('wheel', onWheel);
+    canvas.removeEventListener('pointerdown', onPointerDown);
+    canvas.removeEventListener('pointermove', onPointerMove);
+    canvas.removeEventListener('pointerup', onPointerUp);
+    canvas.removeEventListener('pointerleave', onPointerLeave);
+    window.removeEventListener('resize', fit);
+  };
 }

@@ -1,7 +1,9 @@
-import '@mantine/core/styles.css';
-import { Button, Group, MantineProvider, SegmentedControl, Text, TextInput } from '@mantine/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { createRoot } from 'react-dom/client';
+import { Button, Group, SegmentedControl, Text } from '@mantine/core';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { mountApp } from '../../preview/mount';
+import { TargetSelector } from '../../preview/TargetSelector';
+import type { Target } from '../../preview/types';
+import { useQueryParam } from '../../preview/useQueryParam';
 import type { CodeStyleFormat } from '../engine';
 import './styles.css';
 
@@ -9,6 +11,8 @@ interface CodePreview {
   width: number;
   height: number;
   imageUrl?: string;
+  projectId: string;
+  imageId: string;
 }
 
 interface ViewState {
@@ -20,11 +24,7 @@ interface ViewState {
 const MIN_SCALE = 0.05;
 const MAX_SCALE = 8;
 
-const initialParams = new URLSearchParams(location.search);
-const initialImageId = initialParams.get('image_id') ?? '';
-const initialFormat: CodeStyleFormat = parseFormat(initialParams.get('format'));
-
-function parseFormat(value: string | null): CodeStyleFormat {
+function parseFormat(value: string | null | undefined): CodeStyleFormat {
   return value === 'inline' || value === 'tailwind' ? value : 'css';
 }
 
@@ -97,13 +97,17 @@ function Pane({
 }
 
 function App() {
-  const [imageId, setImageId] = useState(initialImageId);
+  const [teamId, setTeamId] = useQueryParam('team_id');
+  const [projectId, setProjectId] = useQueryParam('project_id');
+  const [imageId, setImageId] = useQueryParam('image_id');
+  const [formatParam, setFormatParam] = useQueryParam('format');
+  const format = parseFormat(formatParam);
+  const target = useMemo(() => ({ teamId, projectId, imageId }), [teamId, projectId, imageId]);
   const [preview, setPreview] = useState<CodePreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [view, setView] = useState<ViewState>({ x: 0, y: 0, scale: 1 });
   const [spacePressed, setSpacePressed] = useState(false);
-  const [format, setFormat] = useState<CodeStyleFormat>(initialFormat);
 
   const viewRef = useRef(view);
   const dragRef = useRef<{ x: number; y: number } | null>(null);
@@ -276,21 +280,13 @@ function App() {
 
   useEffect(() => () => frameCleanupRef.current?.(), []);
 
-  const load = useCallback(async (id: string) => {
-    const normalizedId = id.trim();
-    if (!normalizedId) return;
-
-    const url = new URL(location.href);
-    if (url.searchParams.get('image_id') !== normalizedId) {
-      url.searchParams.set('image_id', normalizedId);
-      history.replaceState(null, '', url);
-    }
-
+  const load = useCallback(async (projectId: string, imageId: string) => {
     setLoading(true);
     setError('');
     setPreview(null);
     try {
-      const response = await fetch(`/api/code?image_id=${encodeURIComponent(normalizedId)}`);
+      const query = new URLSearchParams({ project_id: projectId, image_id: imageId });
+      const response = await fetch(`/api/code?${query}`);
       const body = await response.json();
       if (!response.ok) throw new Error(body.message ?? response.statusText);
       setPreview(body as CodePreview);
@@ -301,46 +297,38 @@ function App() {
     }
   }, []);
 
-  const changeFormat = useCallback((next: CodeStyleFormat) => {
-    setFormat(next);
-    const url = new URL(location.href);
-    if (next === 'css') url.searchParams.delete('format');
-    else url.searchParams.set('format', next);
-    history.replaceState(null, '', url);
-  }, []);
-
   useEffect(() => {
-    if (initialImageId) void load(initialImageId);
-  }, [load]);
+    if (!projectId || !imageId) {
+      setLoading(false);
+      setPreview(null);
+      setError('');
+      return;
+    }
+    void load(projectId, imageId);
+  }, [projectId, imageId, load]);
+
+  const handleSelect = useCallback(
+    (next: Target) => {
+      setTeamId(next.teamId);
+      setProjectId(next.projectId);
+      setImageId(next.imageId);
+    },
+    [setTeamId, setProjectId, setImageId],
+  );
+
+  const changeFormat = useCallback(
+    (next: CodeStyleFormat) => {
+      setFormatParam(next === 'css' ? undefined : next);
+    },
+    [setFormatParam],
+  );
 
   return (
     <>
       <Group component="header" className="toolbar" gap="sm" wrap="nowrap">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const id = imageId.trim();
-            if (id) {
-              void load(id);
-              event.currentTarget.querySelector('input')?.blur();
-            }
-          }}
-        >
-          <TextInput
-            className="image-input"
-            size="sm"
-            value={imageId}
-            onChange={(event) => setImageId(event.currentTarget.value)}
-            placeholder="image id"
-            aria-label="image id"
-            autoComplete="off"
-            spellCheck={false}
-            required
-          />
-        </form>
-        <Button size="sm" loading={loading} onClick={() => void load(imageId.trim())}>
-          生成
-        </Button>
+        <div className="selector">
+          <TargetSelector level="image" value={target} onChange={handleSelect} />
+        </div>
         <Button size="sm" variant="default" disabled={loading || !preview} onClick={fitView}>
           适配
         </Button>
@@ -361,8 +349,7 @@ function App() {
         <Text size="sm" c={error ? 'red' : 'dimmed'} className="status" title={error || undefined}>
           {loading
             ? '生成中...'
-            : error ||
-              `${preview ? `${preview.width} × ${preview.height}` : '输入 image id 后加载'}`}
+            : error || `${preview ? `${preview.width} × ${preview.height}` : '选择设计图后生成'}`}
         </Text>
       </Group>
 
@@ -415,7 +402,7 @@ function App() {
             <>
               <iframe
                 ref={frameRef}
-                src={`/artboard?image_id=${encodeURIComponent(imageId.trim())}&format=${format}`}
+                src={`/artboard?project_id=${encodeURIComponent(preview.projectId)}&image_id=${encodeURIComponent(preview.imageId)}&format=${format}`}
                 width={preview.width}
                 height={preview.height}
                 title="codegen preview"
@@ -426,7 +413,7 @@ function App() {
               {spacePressed && <div className="drag-cover" />}
             </>
           ) : (
-            <div className="placeholder">输入 image id 后生成</div>
+            <div className="placeholder">选择设计图后生成</div>
           )}
         </Pane>
       </main>
@@ -434,11 +421,4 @@ function App() {
   );
 }
 
-const root = document.getElementById('root');
-if (!root) throw new Error('缺少 #root');
-
-createRoot(root).render(
-  <MantineProvider defaultColorScheme="light" theme={{ primaryColor: 'blue', defaultRadius: 'md' }}>
-    <App />
-  </MantineProvider>,
-);
+mountApp(<App />);

@@ -23,8 +23,8 @@ body {
   background: var(--mantine-color-body);
 }
 
-.image-input {
-  width: min(360px, 34vw);
+.selector {
+  width: min(460px, 44vw);
 }
 
 .zoom {

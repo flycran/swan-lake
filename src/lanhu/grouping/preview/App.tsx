@@ -4,15 +4,12 @@ import {
   Button,
   Code,
   Divider,
-  FileButton,
   Group,
-  Modal,
   NavLink,
   Paper,
   ScrollArea,
   Stack,
   Text,
-  Textarea,
   ThemeIcon,
   Tooltip,
 } from '@mantine/core';
@@ -21,7 +18,6 @@ import {
   IconArrowBackUp,
   IconArrowForwardUp,
   IconArrowsMaximize,
-  IconClipboardText,
   IconFocusCentered,
   IconLayoutGrid,
   IconLock,
@@ -29,16 +25,18 @@ import {
   IconMinus,
   IconPlus,
   IconTrash,
-  IconUpload,
   IconX,
 } from '@tabler/icons-react';
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ImageSummary } from '../../../api';
+import { TargetSelector } from '../../preview/TargetSelector';
+import type { Target } from '../../preview/types';
+import { useQueryParam } from '../../preview/useQueryParam';
 import { runGroupAlgorithm } from './algorithm';
 import { GroupBoard, type GroupBoardHandle } from './GroupBoard';
 import { useHistory } from './history';
 import { createItemAt, formatZoom, groupPalette, type Point } from './model';
-import { type ParsedImages, parseImagesPayload } from './payload';
+import { type ParsedImages, parseImagesData } from './payload';
 
 export function App() {
   const {
@@ -50,12 +48,15 @@ export function App() {
     undo: undoDataset,
     update: setDataset,
   } = useHistory<ParsedImages>({ items: [], name: '' });
+  const [teamId, setTeamId] = useQueryParam('team_id');
+  const [projectId, setProjectId] = useQueryParam('project_id');
+  const target = useMemo(() => ({ teamId, projectId }), [teamId, projectId]);
   const [selectedGroup, setSelectedGroup] = useState<number | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [locked, setLocked] = useState(true);
   const [zoomScale, setZoomScale] = useState(1);
   const [fitSignal, setFitSignal] = useState(1);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [loadingBoard, setLoadingBoard] = useState(false);
 
   const boardRef = useRef<GroupBoardHandle>(null);
   const zoomFrameRef = useRef<number | null>(null);
@@ -95,32 +96,48 @@ export function App() {
   }, [clearSelection, groups.length, selectedGroup]);
 
   const loadPayload = useCallback(
-    (parsed: ParsedImages, source: string) => {
+    (parsed: ParsedImages) => {
       resetDataset(parsed);
       clearSelection();
       setFitSignal((value) => value + 1);
-      showStatus(`已加载 ${parsed.items.length} 张画板 · ${parsed.name || source}`);
+      showStatus(`已加载 ${parsed.items.length} 张画板 · ${parsed.name}`);
     },
     [clearSelection, showStatus],
   );
 
-  const applyPayload = useCallback(
-    (text: string, source: string) => {
-      loadPayload(parseImagesPayload(text), source);
-    },
-    [loadPayload],
-  );
-
-  const handleFile = useCallback(
-    async (file: File | null) => {
-      if (!file) return;
+  const loadBoard = useCallback(
+    async (projectId: string) => {
+      setLoadingBoard(true);
       try {
-        loadPayload(parseImagesPayload(await file.text()), file.name);
+        const query = new URLSearchParams({ project_id: projectId });
+        const response = await fetch(`/api/board?${query}`);
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.message ?? response.statusText);
+        loadPayload(parseImagesData(body));
       } catch (error) {
         showStatus(errorMessage(error), true);
+      } finally {
+        setLoadingBoard(false);
       }
     },
     [loadPayload, showStatus],
+  );
+
+  useEffect(() => {
+    if (!projectId) {
+      resetDataset({ items: [], name: '' });
+      clearSelection();
+      return;
+    }
+    void loadBoard(projectId);
+  }, [projectId, loadBoard, resetDataset, clearSelection]);
+
+  const handleSelect = useCallback(
+    (next: Target) => {
+      setTeamId(next.teamId);
+      setProjectId(next.projectId);
+    },
+    [setTeamId, setProjectId],
   );
 
   const handleItemsChange = useCallback(
@@ -185,27 +202,6 @@ export function App() {
   }, [clearSelection, redoDataset]);
 
   useEffect(() => {
-    const onPaste = (event: ClipboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) {
-        return;
-      }
-      const text = event.clipboardData?.getData('text');
-      if (!text) return;
-      const trimmed = text.trim();
-      if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return;
-      try {
-        applyPayload(trimmed, '剪贴板');
-        event.preventDefault();
-      } catch (error) {
-        showStatus(errorMessage(error), true);
-      }
-    };
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  }, [applyPayload, showStatus]);
-
-  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [role="dialog"]')) return;
@@ -260,38 +256,15 @@ export function App() {
         <ScrollArea className="sidebar-scroll" type="auto" offsetScrollbars>
           <Stack gap="md" p="md">
             <Stack gap={8}>
-              <Group justify="space-between" gap="xs" wrap="nowrap">
-                <Text size="xs" fw={700} c="dimmed" tt="uppercase">
-                  数据
-                </Text>
-                <Text size="xs" c="dimmed" className="ellipsis" maw={150}>
-                  {dataset.name}
-                </Text>
-              </Group>
-              <Text size="xs" c="dimmed" className="ellipsis">
-                {dataset.items.length} 画板 · {groups.length} 组
+              <Text size="xs" fw={700} c="dimmed" tt="uppercase">
+                数据
               </Text>
-              <Group gap="xs">
-                <Button
-                  size="xs"
-                  leftSection={<IconClipboardText size={14} />}
-                  onClick={() => setDialogOpen(true)}
-                >
-                  粘贴 JSON
-                </Button>
-                <FileButton onChange={handleFile} accept=".json,application/json">
-                  {(props) => (
-                    <Button
-                      {...props}
-                      size="xs"
-                      variant="default"
-                      leftSection={<IconUpload size={14} />}
-                    >
-                      文件
-                    </Button>
-                  )}
-                </FileButton>
-              </Group>
+              <TargetSelector level="project" value={target} onChange={handleSelect} />
+              <Text size="xs" c="dimmed" className="ellipsis">
+                {loadingBoard
+                  ? '加载中…'
+                  : `${dataset.name || '未选择项目'} · ${dataset.items.length} 画板 · ${groups.length} 组`}
+              </Text>
             </Stack>
 
             <Divider />
@@ -510,110 +483,13 @@ export function App() {
             <Stack align="center" gap={4}>
               <Text fw={600}>空白画布</Text>
               <Text size="xs" c="dimmed" ta="center">
-                解锁后双击画布空白处新建节点；也可以粘贴 / 导入 images JSON
+                从左侧选择项目加载画板；解锁后双击画布空白处可新建节点
               </Text>
             </Stack>
           </Paper>
         ) : null}
       </main>
-
-      <DataModal
-        opened={dialogOpen}
-        onClose={() => setDialogOpen(false)}
-        onApply={(text) => applyPayload(text, '手动输入')}
-      />
     </div>
-  );
-}
-
-interface DataModalProps {
-  opened: boolean;
-  onClose: () => void;
-  onApply: (text: string) => void;
-}
-
-function DataModal({ opened, onClose, onApply }: DataModalProps) {
-  const [text, setText] = useState('');
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (opened) setError('');
-  }, [opened]);
-
-  const readClipboard = async () => {
-    try {
-      setText(await navigator.clipboard.readText());
-      setError('');
-    } catch (readError) {
-      setError(errorMessage(readError));
-    }
-  };
-
-  const apply = () => {
-    try {
-      onApply(text);
-      onClose();
-    } catch (applyError) {
-      setError(errorMessage(applyError));
-    }
-  };
-
-  return (
-    <Modal opened={opened} onClose={onClose} title="粘贴 images 列表" size="xl" centered>
-      <Stack gap="sm">
-        <Text size="xs" c="dimmed">
-          支持 /api/project/images 完整响应、data.images、裸 images 数组，或 {'{ name, items }'}{' '}
-          形式。也可以直接 Ctrl+V 粘贴到页面。
-        </Text>
-        <Textarea
-          value={text}
-          onChange={(event) => setText(event.currentTarget.value)}
-          autosize
-          minRows={12}
-          maxRows={22}
-          spellCheck={false}
-          placeholder='{"code":"00000","data":{"name":"项目名","images":[...]}}'
-          styles={{
-            input: {
-              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-              fontSize: 12,
-            },
-          }}
-        />
-        <Text size="xs" c="red" mih={18}>
-          {error}
-        </Text>
-        <Group justify="space-between">
-          <Group gap="xs">
-            <Button
-              variant="default"
-              size="xs"
-              leftSection={<IconClipboardText size={14} />}
-              onClick={readClipboard}
-            >
-              读取剪贴板
-            </Button>
-            <Button
-              variant="subtle"
-              size="xs"
-              color="gray"
-              onClick={() => {
-                setText('');
-                setError('');
-              }}
-            >
-              清空
-            </Button>
-          </Group>
-          <Group gap="xs">
-            <Button variant="default" onClick={onClose}>
-              取消
-            </Button>
-            <Button onClick={apply}>解析并运行</Button>
-          </Group>
-        </Group>
-      </Stack>
-    </Modal>
   );
 }
 

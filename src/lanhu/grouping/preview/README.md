@@ -1,6 +1,6 @@
 # 分组算法可视化实验台
 
-`getProjectBoardMap` 的分组算法（`src/lanhu/grouping/group.ts`）的本地实验台：把一份项目画板列表贴进去，直接在画布上看分组结果，拖动、新增、删除节点后实时重算。调算法时用它，比反复跑测试或调线上项目快得多。
+`getProjectBoardMap` 的分组算法（`src/lanhu/grouping/group.ts`）的本地实验台：从侧栏选择蓝湖项目，直接拉取项目总看板并在画布上看分组结果，拖动、新增、删除节点后实时重算。调算法时用它，比反复跑测试或调线上项目快得多。
 
 ## 启动
 
@@ -13,14 +13,9 @@ bun run preview:group
 
 ## 输入
 
-侧栏「粘贴 images JSON」支持 `Ctrl+V` 粘贴、导入 `.json` 文件，格式任选：
+侧栏顶部的项目选择器（基于公共 `TargetSelector`）按「团队 → 项目」逐级选择，选中项目后由 `/api/board` 调用蓝湖 `/api/project/images` 拉取总看板数据。也可以在选择器搜索框里粘贴蓝湖链接，从 query 的 `project_id` 定位；页面支持 `?project_id=` 深链，URL 同步由公共 `useQueryParam` 处理。
 
-1. `/api/project/images` 完整响应：`{ data: { name, images } }`
-2. `{ images }` 或 `{ data: { images } }`
-3. 裸 `images` 数组
-4. `{ name, items }`
-
-平台不内置示例，初始画布为空。节点通过内置 `/api/image` 代理加载封面图（补 `Referer` 绕过防盗链，只允许蓝湖 / 阿里云 OSS 域名）。
+节点通过内置 `/api/image` 代理加载封面图（补 `Referer` 绕过防盗链，只允许蓝湖 / 阿里云 OSS 域名）。
 
 ## 画布操作
 
@@ -45,8 +40,8 @@ type GroupAlgorithm = (items: readonly ImageSummary[]) => ImageSummary[][];
 src/lanhu/grouping/
   group.ts          当前分组算法
   preview/
-    index.ts          Bun dev server + /api/image 图片代理
-    App.tsx           侧栏、输入、组列表、工具栏
+    index.ts          Bun dev server + /api/board 项目总看板
+    App.tsx           侧栏、选择器、组列表、工具栏
     GroupBoard.tsx    Konva 画布：底图、组框、标签、命中/高亮
     model.ts          ImageSummary / 算法契约 / 配色 / 包围盒
     algorithm.ts      当前算法唯一接入点
