@@ -3,6 +3,7 @@
  * 裸 images 数组，以及 playground 的 { name, items } / {id,x,y,w,h} 形式。
  */
 import type { ImageSummary } from '../../../api';
+import { decodeHtmlEntities } from '../../../utils/html';
 
 export interface ParsedImages {
   name: string;
@@ -55,7 +56,9 @@ function normalizeItem(value: unknown, index: number): ImageSummary {
   if (width <= 0 || height <= 0) throw new Error(`${id} 的宽高必须大于 0`);
 
   const name =
-    typeof value.name === 'string' && value.name.trim() ? decodeName(value.name.trim()) : id;
+    typeof value.name === 'string' && value.name.trim()
+      ? decodeHtmlEntities(value.name.trim())
+      : id;
   const url =
     optionalString(value.url) ??
     optionalString(value.preview_url) ??
@@ -155,20 +158,4 @@ function optionalString(value: unknown): string | undefined {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** 蓝湖画板名里可能带 HTML 实体，展示前还原。 */
-function decodeName(text: string): string {
-  return text
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => char(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => char(Number.parseInt(dec, 10)))
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&');
-}
-
-function char(value: number): string {
-  return String.fromCodePoint(value);
 }

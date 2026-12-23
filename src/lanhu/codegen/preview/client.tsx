@@ -1,5 +1,6 @@
 import { Button, Group, SegmentedControl, Text } from '@mantine/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { fetchJson } from '../../preview/fetchJson';
 import { mountApp } from '../../preview/mount';
 import { TargetSelector } from '../../preview/TargetSelector';
 import type { Target } from '../../preview/types';
@@ -286,10 +287,7 @@ function App() {
     setPreview(null);
     try {
       const query = new URLSearchParams({ project_id: projectId, image_id: imageId });
-      const response = await fetch(`/api/code?${query}`);
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.message ?? response.statusText);
-      setPreview(body as CodePreview);
+      setPreview(await fetchJson<CodePreview>(`/api/code?${query}`));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {

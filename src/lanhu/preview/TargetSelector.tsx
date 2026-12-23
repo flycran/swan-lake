@@ -7,6 +7,7 @@
 import { ActionIcon, Cascader, type CascaderProps, Group, Text } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { fetchJson } from './fetchJson';
 import {
   buildCascaderOptions,
   looksLikeTargetUrl,
@@ -42,10 +43,7 @@ export function TargetSelector({ level, value, onChange, ...rest }: TargetSelect
   const fetchCatalog = useCallback(async () => {
     setCatalogError('');
     try {
-      const response = await fetch('/api/catalog');
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.message ?? response.statusText);
-      setCatalog(body as Catalog);
+      setCatalog(await fetchJson<Catalog>('/api/catalog'));
     } catch (error) {
       setCatalogError(error instanceof Error ? error.message : String(error));
     }

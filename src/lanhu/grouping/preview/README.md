@@ -6,7 +6,7 @@
 
 ```bash
 bun run preview:group
-# http://127.0.0.1:6174
+# http://localhost:5182
 ```
 
 改 `group.ts` 时 dev server 会热更新页面。

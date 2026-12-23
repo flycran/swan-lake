@@ -6,6 +6,7 @@
  */
 import type { Options as TwirlOptions } from 'twirlwind';
 import { twirl } from 'twirlwind';
+import { escapeHtml } from '../../utils/html';
 import type { CodeMetadataNode } from './model';
 
 export type CodeStyleFormat = 'css' | 'inline' | 'tailwind';
@@ -214,14 +215,6 @@ function structureElement(
 
   element.children = node.children.map((child) => structureElement(child, context, styles));
   return element;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 function inlineStyle(declarations: Record<string, string>): string {

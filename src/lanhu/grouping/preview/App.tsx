@@ -29,6 +29,7 @@ import {
 } from '@tabler/icons-react';
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ImageSummary } from '../../../api';
+import { fetchJson } from '../../preview/fetchJson';
 import { TargetSelector } from '../../preview/TargetSelector';
 import type { Target } from '../../preview/types';
 import { useQueryParam } from '../../preview/useQueryParam';
@@ -110,10 +111,7 @@ export function App() {
       setLoadingBoard(true);
       try {
         const query = new URLSearchParams({ project_id: projectId });
-        const response = await fetch(`/api/board?${query}`);
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.message ?? response.statusText);
-        loadPayload(parseImagesData(body));
+        loadPayload(parseImagesData(await fetchJson<unknown>(`/api/board?${query}`)));
       } catch (error) {
         showStatus(errorMessage(error), true);
       } finally {

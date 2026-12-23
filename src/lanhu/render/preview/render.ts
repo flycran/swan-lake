@@ -9,11 +9,8 @@
  * `position:absolute` + `transform:translate`。画板容器为 relative 包含块并
  * overflow 裁切。
  */
+import { escapeHtml } from '../../../utils/html';
 import type { LanhuElement } from '../vdom';
-
-function escapeHtml(text: string): string {
-  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-}
 
 function renderNode(el: LanhuElement, level: number): string {
   const info = el.info;

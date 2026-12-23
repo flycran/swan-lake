@@ -1,4 +1,5 @@
 import type { CommentAnchor, ImageSummary, ProjectMultiInfo, ProjectSectors } from '../../api';
+import { decodeHtmlEntities } from '../../utils/html';
 import { supportsCodegen } from '../codegen/model';
 import { type GroupedImages, groupItemsByGrid } from './group';
 
@@ -191,7 +192,7 @@ function selectGroups(
     const keyword = search.toLowerCase();
     const sectorImageIds = new Set(
       (filter.sectors ?? [])
-        .filter((sector) => decodeText(sector.name).toLowerCase().includes(keyword))
+        .filter((sector) => decodeHtmlEntities(sector.name).toLowerCase().includes(keyword))
         .flatMap((sector) => sector.images),
     );
     return entries.filter((entry) =>
@@ -206,7 +207,7 @@ function selectGroups(
 
 /** 文本搜索覆盖 image 名称、卡片内容，以及命中的 project_sector 包含的全部 images。 */
 function searchableText(item: ImageSummary): string {
-  const texts = [decodeText(item.name)];
+  const texts = [decodeHtmlEntities(item.name)];
 
   const data = parseLayoutData(item.layout_data);
   if (data) {
@@ -217,7 +218,7 @@ function searchableText(item: ImageSummary): string {
         : (['url', 'title', 'desc'] as const);
     for (const key of keys) {
       const value = data[key];
-      if (typeof value === 'string') texts.push(decodeText(value));
+      if (typeof value === 'string') texts.push(decodeHtmlEntities(value));
     }
   }
 
@@ -386,7 +387,7 @@ function nearbyGroups(
       // 已被筛选返回的邻组不再重复展开 images。
       ...(selectedIndexes.has(index)
         ? {}
-        : { images: group.items.map((item) => decodeText(item.name)) }),
+        : { images: group.items.map((item) => decodeHtmlEntities(item.name)) }),
     });
   }
 
@@ -484,7 +485,7 @@ function rowItem(item: ImageSummary) {
   const desc = text(data?.desc);
 
   return {
-    name: decodeText(item.name),
+    name: decodeHtmlEntities(item.name),
     ...(type ? { type } : {}),
     id: item.id,
     x: Math.round(item.position_x),
@@ -492,8 +493,8 @@ function rowItem(item: ImageSummary) {
     width: item.width,
     height: item.height,
     ...(supportsCodegen(item) ? { codegen: true } : {}),
-    ...(url ? { url: decodeText(url) } : {}),
-    ...(desc ? { desc: decodeText(desc) } : {}),
+    ...(url ? { url: decodeHtmlEntities(url) } : {}),
+    ...(desc ? { desc: decodeHtmlEntities(desc) } : {}),
   };
 }
 
@@ -501,19 +502,4 @@ function cardType(item: ImageSummary): 'link' | 'text' | undefined {
   if (item.sub_type === 'card_link') return 'link';
   if (item.type === 'card') return 'text';
   return undefined;
-}
-
-function decodeText(text: string): string {
-  return text
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => char(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => char(Number.parseInt(dec, 10)))
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&');
-}
-
-function char(value: number): string {
-  return String.fromCodePoint(value);
 }

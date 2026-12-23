@@ -41,4 +41,4 @@ const server = Bun.serve({
   },
 });
 
-console.log(`[group-preview] http://127.0.0.1:${server.port}`);
+console.log(`[group preview] http://localhost:${server.port}`);
