@@ -135,7 +135,6 @@ export function TargetSelector({ level, value, onChange, ...rest }: TargetSelect
       data={data}
       value={path}
       onChange={handleChange}
-      changeOnSelect={false}
       closeOnSelect
       searchable
       comboboxProps={{ withinPortal: true, width: 'max-content' }}
