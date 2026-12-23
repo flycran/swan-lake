@@ -119,11 +119,10 @@ function finishImage(url: string, result: ImageResult): void {
   for (const waiter of waiters) waiter(result);
 }
 
-/** 蓝湖封面图有防盗链，统一走本地 /api/image 代理补 Referer。 */
+/** 蓝湖封面图有防盗链，http(s) 地址统一走本地 /api/image 代理补 Referer。 */
 function proxyImageUrl(url: string): string {
-  if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('/')) return url;
-  if (/^https?:\/\//i.test(url)) return `/api/image?url=${encodeURIComponent(url)}`;
-  return url;
+  if (!/^https?:\/\//i.test(url)) return url;
+  return `/api/image?url=${encodeURIComponent(url)}`;
 }
 
 let measureContext: CanvasRenderingContext2D | null = null;
