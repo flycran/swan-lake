@@ -51,8 +51,8 @@ bun install --frozen-lockfile
 | `bun run check:dist`      | 构建后在 Node 下验证 MCP 初始化握手 |
 | `bun run verify`          | 完整检查                            |
 | `bun run preview:render`  | 启动渲染预览服务                    |
-| `bun run preview:codegen` | 启动设计图转代码预览服务            |
-| `bun run preview:group`   | 启动分组算法预览服务                |
+| `bun run preview:codegen` | 启动代码生成预览服务                |
+| `bun run preview:group`   | 启动分组预览服务                    |
 | `bun run compare:design`  | 对比本地虚拟 DOM 与蓝湖官方标注结果 |
 | `bun run compare:convert` | 对比自研转换器与蓝湖官方转换器      |
 | `bun run compare:all`     | 依次运行全部蓝湖行为对比            |
@@ -66,7 +66,11 @@ bun install --frozen-lockfile
 - `useQueryParam.ts`：一个参数一个 Hook，负责该参数与 URL query 的双向同步，支持 string / number / boolean 及其数组；
 - `mount.tsx`：统一的 Mantine 主题与根节点挂载。
 
-各预览的数据都经选择器触发 API 拉取：分组预览取项目总看板，渲染与 codegen 预览取具体设计图。
+各预览的数据都经选择器触发 API 拉取：分组预览取项目总看板，渲染与代码生成预览取具体设计图。各预览的启动命令、操作方式和深链参数见对应目录的 README：
+
+- [分组预览](src/lanhu/grouping/preview/README.md)
+- [渲染预览](src/lanhu/render/preview/README.md)
+- [代码生成预览](src/lanhu/codegen/preview/README.md)
 
 ### 项目结构
 
