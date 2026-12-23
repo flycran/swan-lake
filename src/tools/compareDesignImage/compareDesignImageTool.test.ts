@@ -244,7 +244,7 @@ describe('compareDesignImageTool', () => {
     expect(result.content[0].text).toContain('必须且只能传入');
   });
 
-  it('宽高比不一致时返回修复建议', async () => {
+  it('尺寸不一致时按宽度对齐、顶部对齐，并给出提醒', async () => {
     mockDesign(await png(200, 100, () => WHITE));
     const screenshot = await png(100, 100, () => WHITE);
 
@@ -254,8 +254,41 @@ describe('compareDesignImageTool', () => {
       screenshot_base64: screenshot.toString('base64'),
     });
 
-    expect(result.content[0].text).toContain('宽高比不一致');
-    expect(result.content[0].text).toContain('screenshot_crop');
+    const notices = textOf(result);
+    expect(notices).toContain('## 提示');
+    expect(notices).toContain('推荐传入与设计图等宽的截图');
+    expect(notices).toContain('仅对比顶部 50px');
+  });
+
+  it('截图与设计图等宽时不再缩放，也没有尺寸提醒', async () => {
+    mockDesign(await accentPng(200, 100));
+
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      screenshot_base64: (await accentPng(200, 100)).toString('base64'),
+    });
+
+    expect(result.content[0].text).toContain('0.00%');
+    expect(textOf(result)).not.toContain('## 提示');
+  });
+
+  it('截图更高时只对比顶部公共高度，底部不计入差异', async () => {
+    mockDesign(await accentPng(100, 50));
+    const taller = await png(100, 80, (x, y) =>
+      y >= 60 ? RED : x >= 10 && x < 30 && y >= 10 && y < 20 ? RED : WHITE,
+    );
+
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      screenshot_base64: taller.toString('base64'),
+    });
+
+    const notices = textOf(result);
+    expect(result.content[0].text).toContain('0.00%');
+    expect(notices).toContain('仅对比顶部 50px');
+    expect(notices).toContain('截图底部 30px 未参与对比');
   });
 
   it('ignore_regions 可排除动态区域', async () => {
@@ -269,21 +302,6 @@ describe('compareDesignImageTool', () => {
     });
 
     expect(result.content[0].text).toContain('0.00%');
-  });
-
-  it('ignore_regions 的旧 unit 字段会被拒绝并提示迁移', async () => {
-    mockDesign(await png(200, 100, () => WHITE));
-
-    const result = await callTool({
-      project_id: projectId,
-      image_id: imageId,
-      screenshot_base64: (await accentPng(100, 50)).toString('base64'),
-      ignore_regions: [{ x: 10, y: 10, width: 20, height: 10, unit: 'percent' }],
-    });
-
-    expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain('unit 已废弃');
-    expect(result.content[0].text).toContain('50%');
   });
 
   it('与真实设计图联动：相同内容差异为 0', async () => {

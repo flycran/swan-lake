@@ -7,6 +7,7 @@ import { cropSchema } from './cropInput';
 import {
   clampDesignRect,
   cropToDesignRect,
+  cropTopRows,
   cropToScreenshotRect,
   mapIgnoreRegions,
   normalizeImage,
@@ -133,9 +134,9 @@ describe('normalizeImage', () => {
 });
 
 describe('resolveCompareSize', () => {
-  const base = { aspectMode: 'strict' as const, maxComparePixels: 10_000_000 };
+  const base = { maxComparePixels: 10_000_000 };
 
-  it('auto 不放大较截图', () => {
+  it('auto 按较窄一侧定宽，不放大，并提醒宽度不一致', () => {
     const size = resolveCompareSize(
       { width: 200, height: 100 },
       { width: 100, height: 50 },
@@ -143,9 +144,26 @@ describe('resolveCompareSize', () => {
     );
 
     expect(size).toMatchObject({ width: 100, height: 50 });
+    expect(size.warnings.join('')).toContain('推荐传入与设计图等宽的截图');
   });
 
-  it('design 以设计尺寸为准', () => {
+  it('宽度一致时不提醒宽度，也不缩放', () => {
+    const size = resolveCompareSize(
+      { width: 200, height: 100 },
+      { width: 200, height: 100 },
+      { ...base, compareSize: 'auto' },
+    );
+
+    expect(size).toMatchObject({
+      width: 200,
+      height: 100,
+      designHeight: 100,
+      screenshotHeight: 100,
+    });
+    expect(size.warnings).toEqual([]);
+  });
+
+  it('design 以设计宽度为准，截图更窄时提示放大', () => {
     const size = resolveCompareSize(
       { width: 200, height: 100 },
       { width: 100, height: 50 },
@@ -156,25 +174,21 @@ describe('resolveCompareSize', () => {
     expect(size.warnings.join('')).toContain('放大');
   });
 
-  it('宽高比不一致时 strict 报错', () => {
-    expect(() =>
-      resolveCompareSize(
-        { width: 200, height: 100 },
-        { width: 100, height: 100 },
-        { ...base, compareSize: 'auto' },
-      ),
-    ).toThrow('宽高比不一致');
-  });
-
-  it('宽高比不一致时 fill 给出警告', () => {
+  it('宽高比不一致不报错：按宽度对齐后只对比顶部公共高度', () => {
     const size = resolveCompareSize(
       { width: 200, height: 100 },
       { width: 100, height: 100 },
-      { ...base, compareSize: 'design', aspectMode: 'fill' },
+      { ...base, compareSize: 'auto' },
     );
 
-    expect(size).toMatchObject({ width: 200, height: 100 });
-    expect(size.warnings.join('')).toContain('拉伸');
+    expect(size).toMatchObject({
+      width: 100,
+      height: 50,
+      designHeight: 50,
+      screenshotHeight: 100,
+    });
+    expect(size.warnings.join('')).toContain('仅对比顶部 50px');
+    expect(size.warnings.join('')).toContain('截图底部 50px 未参与对比');
   });
 
   it('超过像素上限时等比缩小', () => {
@@ -234,10 +248,38 @@ describe('裁剪坐标', () => {
     const rects = mapIgnoreRegions(
       regions,
       { left: 0, top: 0, width: 100, height: 100 },
-      { width: 50, height: 100 },
+      { width: 50, height: 50 },
     );
 
-    expect(rects).toEqual([{ left: 5, top: 10, width: 10, height: 20 }]);
+    expect(rects).toEqual([{ left: 5, top: 5, width: 10, height: 10 }]);
+  });
+
+  it('ignore_regions 因对比画布更矮而超出底部时按画布钳制', () => {
+    const regions = [cropSchema.parse({ x: 0, y: 60, width: 100, height: 20 })];
+    const rects = mapIgnoreRegions(
+      regions,
+      { left: 0, top: 0, width: 100, height: 200 },
+      { width: 50, height: 50 },
+    );
+
+    expect(rects).toEqual([{ left: 0, top: 30, width: 50, height: 10 }]);
+  });
+});
+
+describe('cropTopRows', () => {
+  it('按行截取顶部像素', () => {
+    const raw = { data: Buffer.alloc(10 * 4 * 4), width: 4, height: 10 };
+    const cropped = cropTopRows(raw, 3);
+
+    expect(cropped).toMatchObject({ width: 4, height: 3 });
+    expect(cropped.data.length).toBe(4 * 3 * 4);
+  });
+
+  it('高度不足时保持原图', () => {
+    const raw = { data: Buffer.alloc(4 * 2 * 4), width: 4, height: 2 };
+
+    expect(cropTopRows(raw, 2)).toBe(raw);
+    expect(() => cropTopRows(raw, 3)).toThrow('超出图片范围');
   });
 });
 
@@ -320,21 +362,6 @@ describe('裁剪坐标解析', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0]?.message).toContain('必须为正数');
-    }
-  });
-
-  it('拒绝已废弃的 unit 字段', () => {
-    const result = cropSchema.safeParse({
-      x: 10,
-      y: 10,
-      width: 50,
-      height: 50,
-      unit: 'percent',
-    });
-
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0]?.message).toContain('unit 已废弃');
     }
   });
 });

@@ -21,7 +21,8 @@ export interface ParseCropLengthOptions {
   positive?: boolean;
 }
 
-const CSS_LENGTH = /^([+-]?(?:\d+(?:\.\d+)?|\.\d+))(px|%)$/i;
+/** 裁剪长度的合法写法：数字（按 px）、"10px" 或 "10%"。运行期解析与 JSON Schema pattern 共用 */
+const CSS_LENGTH = /^([+-]?(?:\d+(?:\.\d+)?|\.\d+))([pP][xX]|%)$/;
 
 function describeRaw(raw: number | string): string {
   return typeof raw === 'number' ? String(raw) : `"${raw}"`;
@@ -81,7 +82,15 @@ export function parseCropLength(
 
 function cropLengthSchema(options: { label: string; positive?: boolean; description: string }) {
   return z
-    .union([z.number().finite(), z.string()])
+    .union([
+      z.number().finite(),
+      z
+        .string()
+        .regex(
+          CSS_LENGTH,
+          `${options.label} 无法解析：只支持数字（按 px）、"10px" 或 "10%"（0-100 百分比）`,
+        ),
+    ])
     .transform((raw, ctx): CropLength => {
       const parsed = parseCropLength(raw, options);
       if (!parsed.ok) {
@@ -93,18 +102,6 @@ function cropLengthSchema(options: { label: string; positive?: boolean; descript
     .describe(options.description);
 }
 
-const unitDeprecated = z
-  .unknown()
-  .optional()
-  .superRefine((value, ctx) => {
-    if (value === undefined) return;
-    ctx.addIssue({
-      code: 'custom',
-      message:
-        'unit 已废弃：请直接在坐标里带单位，百分比传 "50%"（0-100），px 可省略单位或传 "50px"',
-    });
-  });
-
 const xDescription = '水平坐标。数字按 px；"10px" 按 px；"10%" 按参照宽度百分比（0-100）。默认 0';
 const yDescription = '垂直坐标。数字按 px；"10px" 按 px；"10%" 按参照高度百分比（0-100）。默认 0';
 const widthDescription = '宽度。数字按 px；"10px" 按 px；"10%" 按参照宽度百分比（0-100）。必须为正';
@@ -113,14 +110,7 @@ const heightDescription =
 
 /**
  * design_crop、screenshot_crop、ignore_regions 共用的裁剪框 schema。
- *
- * 三个字段合法形态：
- * - 数字：按 px；
- * - "10px"：按 px；
- * - "10%"：0-100 百分比，内部保留单位，等知道画板/截图/对比画布尺寸后再换算。
- *
- * 旧 unit 字段不能静默忽略：数字 + unit:"percent" 曾经表示百分比，按新规则当 px
- * 会静默改变裁剪结果，因此这里明确报错并提示迁移方式。
+ * x/y/width/height 接受数字（按 px）、"10px" 或 "10%"（0-100 百分比）。
  */
 export const cropSchema = z
   .object({
@@ -128,7 +118,6 @@ export const cropSchema = z
     y: cropLengthSchema({ label: 'y', description: yDescription }).optional(),
     width: cropLengthSchema({ label: 'width', positive: true, description: widthDescription }),
     height: cropLengthSchema({ label: 'height', positive: true, description: heightDescription }),
-    unit: unitDeprecated,
   })
   .transform(
     (crop): CropInput => ({

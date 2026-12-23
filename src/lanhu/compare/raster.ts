@@ -39,13 +39,18 @@ export interface RawImage {
 
 export interface CompareSizeOptions {
   compareSize: 'auto' | 'design' | 'screenshot';
-  aspectMode: 'strict' | 'fill';
   maxComparePixels: number;
 }
 
 export interface CompareSizePlan {
+  /** 两张图统一后的宽度 */
   width: number;
+  /** 实际参与对比的高度：两张图缩放后高度的较小值，顶部对齐 */
   height: number;
+  /** 设计图按统一宽度缩放后的高度 */
+  designHeight: number;
+  /** 截图按统一宽度缩放后的高度 */
+  screenshotHeight: number;
   warnings: string[];
 }
 
@@ -62,7 +67,6 @@ const MIME_FORMAT: Record<string, string> = {
   'image/avif': 'avif',
   'image/gif': 'gif',
 };
-const ASPECT_TOLERANCE = 0.005;
 
 function assertLocalPath(value: string): void {
   // 只拦截 URL scheme；保留 Windows 盘符路径（C:\...）
@@ -208,7 +212,10 @@ export async function toRawRgba(
   return { data: raw, width: info.width, height: info.height };
 }
 
-/** 统一比例：决定对比画布尺寸，默认不放大任何一方 */
+/**
+ * 统一宽度：两张图缩放到同一宽度（各自按自己的宽高比缩放，不拉伸），顶部对齐后
+ * 取较小的缩放高度作为对比画布，超出的底部不参与对比。
+ */
 export function resolveCompareSize(
   design: RectSize,
   screenshot: RectSize,
@@ -218,55 +225,68 @@ export function resolveCompareSize(
     throw new Error('图片尺寸无效');
   }
 
-  const aspectDiff =
-    Math.abs(design.width * screenshot.height - screenshot.width * design.height) /
-    (design.width * screenshot.height);
+  const scaledHeights = (width: number) => ({
+    designHeight: Math.max(1, Math.round((design.height * width) / design.width)),
+    screenshotHeight: Math.max(1, Math.round((screenshot.height * width) / screenshot.width)),
+  });
+  const basisWidth =
+    options.compareSize === 'design'
+      ? design.width
+      : options.compareSize === 'screenshot'
+        ? screenshot.width
+        : Math.min(design.width, screenshot.width);
+
   const warnings: string[] = [];
-
-  if (aspectDiff > ASPECT_TOLERANCE) {
-    const detail = `设计 ${design.width}x${design.height}，截图 ${screenshot.width}x${screenshot.height}（差 ${(aspectDiff * 100).toFixed(2)}%）`;
-    if (options.aspectMode === 'strict') {
-      throw new Error(
-        `截图与设计图裁剪区宽高比不一致：${detail}。请调整 screenshot_crop / design_crop，或设置 aspect_mode="fill" 强制拉伸。`,
-      );
-    }
-    warnings.push(`宽高比不一致，已按 fill 拉伸：${detail}`);
+  if (design.width !== screenshot.width) {
+    const k = basisWidth / design.width;
+    warnings.push(
+      `截图宽度 ${screenshot.width} 与设计裁剪区宽度 ${design.width} 不一致，已按宽度对齐（设计 ${k.toFixed(2)}x、截图 ${(basisWidth / screenshot.width).toFixed(2)}x）；推荐传入与设计图等宽的截图`,
+    );
   }
 
-  let width: number;
-  let height: number;
-  if (options.compareSize === 'design') {
-    width = design.width;
-    height = design.height;
-  } else if (options.compareSize === 'screenshot') {
-    width = screenshot.width;
-    height = screenshot.height;
-  } else {
-    const k = Math.min(1, screenshot.width / design.width, screenshot.height / design.height);
-    width = Math.max(1, Math.round(design.width * k));
-    height = Math.max(1, Math.round(design.height * k));
+  const upscaled = [
+    ...(basisWidth > design.width ? ['设计图'] : []),
+    ...(basisWidth > screenshot.width ? ['截图'] : []),
+  ];
+  if (upscaled.length > 0) {
+    warnings.push(
+      `对比宽度 ${basisWidth} 大于${upscaled.join('与')}宽度，放大后细字/边缘可能出现插值伪差异`,
+    );
   }
 
-  if (options.compareSize === 'design') {
-    if (screenshot.width < design.width || screenshot.height < design.height) {
-      warnings.push('对比画布会放大部分截图，细字/边缘可能出现插值伪差异');
-    }
-  } else if (options.compareSize === 'screenshot') {
-    if (design.width < screenshot.width || design.height < screenshot.height) {
-      warnings.push('对比画布会放大部分设计图，细字/边缘可能出现插值伪差异');
-    }
-  }
+  let width = basisWidth;
+  let heights = scaledHeights(width);
+  let height = Math.min(heights.designHeight, heights.screenshotHeight);
 
-  const area = width * height;
-  if (area > options.maxComparePixels) {
-    const k = Math.sqrt(options.maxComparePixels / area);
+  if (width * height > options.maxComparePixels) {
+    const k = Math.sqrt(options.maxComparePixels / (width * height));
     // 向下取整，确保取整后仍不超过像素上限
     width = Math.max(1, Math.floor(width * k));
-    height = Math.max(1, Math.floor(height * k));
+    heights = scaledHeights(width);
+    height = Math.min(heights.designHeight, heights.screenshotHeight);
+    while (width > 1 && width * height > options.maxComparePixels) {
+      width -= 1;
+      heights = scaledHeights(width);
+      height = Math.min(heights.designHeight, heights.screenshotHeight);
+    }
     warnings.push(`对比画布超过 ${options.maxComparePixels} 像素，已等比缩小到 ${width}x${height}`);
   }
 
-  return { width, height, warnings };
+  if (heights.designHeight !== heights.screenshotHeight) {
+    const longer = heights.designHeight > heights.screenshotHeight ? '设计图' : '截图';
+    const cut = Math.abs(heights.designHeight - heights.screenshotHeight);
+    warnings.push(
+      `宽度对齐后高度不一致（设计 ${heights.designHeight}、截图 ${heights.screenshotHeight}），仅对比顶部 ${height}px；${longer}底部 ${cut}px 未参与对比`,
+    );
+  }
+
+  return {
+    width,
+    height,
+    designHeight: heights.designHeight,
+    screenshotHeight: heights.screenshotHeight,
+    warnings,
+  };
 }
 
 /** 按参照尺寸把 px / percent 长度换算成实际像素；percent 语义为 0-100 */
@@ -321,29 +341,23 @@ export function cropToScreenshotRect(crop: CropInput | undefined, image: RectSiz
   return { left, top, width: right - left, height: bottom - top };
 }
 
-/** 忽略区域：坐标相对 screenshot_crop，映射到对比画布 */
+/** 忽略区域：坐标相对 screenshot_crop，按统一宽度缩放映射到对比画布 */
 export function mapIgnoreRegions(
   regions: CropInput[],
   screenshotCrop: PixelRect,
   compare: RectSize,
 ): PixelRect[] {
+  const scale = compare.width / screenshotCrop.width;
+  // 截图缩放后的整体尺寸；对比画布可能比它矮，底部由下面的钳制裁掉
+  const scaledShot = { width: compare.width, height: screenshotCrop.height * scale };
+  const resolve = (length: CropLength, base: number) =>
+    length.unit === 'percent' ? (length.value / 100) * base : length.value * scale;
+
   return regions.flatMap((region) => {
-    const x =
-      region.x.unit === 'percent'
-        ? (region.x.value / 100) * compare.width
-        : (region.x.value / screenshotCrop.width) * compare.width;
-    const y =
-      region.y.unit === 'percent'
-        ? (region.y.value / 100) * compare.height
-        : (region.y.value / screenshotCrop.height) * compare.height;
-    const width =
-      region.width.unit === 'percent'
-        ? (region.width.value / 100) * compare.width
-        : (region.width.value / screenshotCrop.width) * compare.width;
-    const height =
-      region.height.unit === 'percent'
-        ? (region.height.value / 100) * compare.height
-        : (region.height.value / screenshotCrop.height) * compare.height;
+    const x = resolve(region.x, scaledShot.width);
+    const y = resolve(region.y, scaledShot.height);
+    const width = resolve(region.width, scaledShot.width);
+    const height = resolve(region.height, scaledShot.height);
 
     const left = Math.max(0, Math.round(x));
     const top = Math.max(0, Math.round(y));
@@ -352,4 +366,16 @@ export function mapIgnoreRegions(
     if (right <= left || bottom <= top) return [];
     return [{ left, top, width: right - left, height: bottom - top }];
   });
+}
+
+/** 取顶部若干行；用于把两张图裁到公共高度 */
+export function cropTopRows(image: RawImage, height: number): RawImage {
+  if (image.height === height) return image;
+  if (height <= 0 || height > image.height) throw new Error(`裁剪高度 ${height} 超出图片范围`);
+  const rowBytes = image.width * 4;
+  return {
+    data: image.data.subarray(0, rowBytes * height),
+    width: image.width,
+    height,
+  };
 }

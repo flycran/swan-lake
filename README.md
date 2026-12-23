@@ -246,7 +246,7 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
     </tr>
     <tr>
       <td>设计走查</td>
-      <td><code>compareDesignImage</code>（实验性）</td>
+      <td><code>compareDesignImage</code></td>
       <td>设计图与实现截图对比，返回差异区域与候选图层</td>
     </tr>
   </tbody>
