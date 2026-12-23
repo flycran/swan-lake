@@ -14,6 +14,7 @@ import {
   type CompareSizePlan,
   clampDesignRect,
   cropToDesignRect,
+  cropTopRows,
   cropToScreenshotRect,
   type DesignRect,
   mapIgnoreRegions,
@@ -59,12 +60,8 @@ const inputSchema = z.object({
     .enum(['auto', 'design', 'screenshot'])
     .default('auto')
     .describe(
-      '统一比例的基准：auto 默认不放大任何一方；design 以设计裁剪区为准；screenshot 以截图裁剪区为准',
+      '统一宽度的基准（两张图按同一宽度缩放，不拉伸比例）：auto 取两者较窄的宽度，不放大；design 以设计裁剪区宽度为准；screenshot 以截图裁剪区宽度为准',
     ),
-  aspect_mode: z
-    .enum(['strict', 'fill'])
-    .default('strict')
-    .describe('宽高比不一致时的处理：strict 直接报错；fill 按对比画布拉伸'),
   threshold: z
     .number()
     .min(0)
@@ -147,16 +144,13 @@ function formatHits(hits: LayerHit[]): string {
     .join(' / ');
 }
 
-function regionToDesign(
-  region: RegionReport,
-  crop: DesignRect,
-  compare: { width: number; height: number },
-): DesignRect {
+function regionToDesign(region: RegionReport, crop: DesignRect, compareWidth: number): DesignRect {
+  const scale = crop.width / compareWidth;
   return {
-    x: crop.x + (region.x / compare.width) * crop.width,
-    y: crop.y + (region.y / compare.height) * crop.height,
-    width: (region.width / compare.width) * crop.width,
-    height: (region.height / compare.height) * crop.height,
+    x: crop.x + region.x * scale,
+    y: crop.y + region.y * scale,
+    width: region.width * scale,
+    height: region.height * scale,
   };
 }
 
@@ -286,25 +280,31 @@ async function handle(params: compareDesignImageParams): Promise<void> {
     { width: shotCrop.width, height: shotCrop.height },
     {
       compareSize: params.compare_size,
-      aspectMode: params.aspect_mode,
       maxComparePixels: params.max_compare_pixels,
     },
   );
 
-  const designRaw = await toRawRgba(design.data, {
-    extract: designCropPx,
-    resize:
-      designCropPx.width === size.width && designCropPx.height === size.height
-        ? undefined
-        : { width: size.width, height: size.height },
-  });
-  const shotRaw = await toRawRgba(screenshot.data, {
-    extract: shotCrop,
-    resize:
-      shotCrop.width === size.width && shotCrop.height === size.height
-        ? undefined
-        : { width: size.width, height: size.height },
-  });
+  // 两边都按统一宽度缩放，再顶部对齐裁到公共高度
+  const designRaw = cropTopRows(
+    await toRawRgba(design.data, {
+      extract: designCropPx,
+      resize:
+        designCropPx.width === size.width && designCropPx.height === size.designHeight
+          ? undefined
+          : { width: size.width, height: size.designHeight },
+    }),
+    size.height,
+  );
+  const shotRaw = cropTopRows(
+    await toRawRgba(screenshot.data, {
+      extract: shotCrop,
+      resize:
+        shotCrop.width === size.width && shotCrop.height === size.screenshotHeight
+          ? undefined
+          : { width: size.width, height: size.screenshotHeight },
+    }),
+    size.height,
+  );
 
   const ignoreRects = mapIgnoreRegions(params.ignore_regions, shotCrop, size);
   const result = runPixelCompare(designRaw, shotRaw, {
@@ -317,7 +317,7 @@ async function handle(params: compareDesignImageParams): Promise<void> {
 
   const layers = collectLayerRects(tree);
   const attributed = result.regions.map((region) => {
-    const designRegion = regionToDesign(region, designCropDesign, size);
+    const designRegion = regionToDesign(region, designCropDesign, size.width);
     return { region, designRegion, hits: attributeRegion(designRegion, layers) };
   });
 
