@@ -491,7 +491,7 @@ function drawGroupFrame(
   selected: boolean,
   selectionActive: boolean,
   layer: Konva.Layer,
-): void {
+): Konva.Rect {
   const palette = groupPalette(entry.index);
   const attrs: Konva.RectConfig = {
     x: entry.bounds.x,
@@ -511,7 +511,9 @@ function drawGroupFrame(
     attrs.shadowBlur = 12;
     attrs.shadowOpacity = 0.38;
   }
-  layer.add(new Konva.Rect(attrs));
+  const frame = new Konva.Rect(attrs);
+  layer.add(frame);
+  return frame;
 }
 
 function drawGroupHit(
@@ -602,6 +604,7 @@ export const GroupBoard = forwardRef<GroupBoardHandle, GroupBoardProps>(
     const itemLabelLayerRef = useRef<Konva.Layer | null>(null);
     const groupLabelLayerRef = useRef<Konva.Layer | null>(null);
     const selectedGroupLayerRef = useRef<Konva.Layer | null>(null);
+    const selectedFrameRef = useRef<Konva.Rect | null>(null);
     const selectedGroupLabelRef = useRef<Konva.Group | null>(null);
     const raisedSelectionRef = useRef<{ index: number | null; signature: string }>({
       index: null,
@@ -704,8 +707,10 @@ export const GroupBoard = forwardRef<GroupBoardHandle, GroupBoardProps>(
       if (raised.index !== null && (selected === null || raised.signature !== signature)) {
         returnSelectedGroupNodes(selectedLayer, itemLayer, itemLabelLayer, itemNodesRef.current);
         selectedLayer.destroyChildren();
+        selectedFrameRef.current = null;
         selectedGroupLabelRef.current = null;
       } else {
+        selectedFrameRef.current?.destroy();
         selectedGroupLabelRef.current?.destroy();
       }
 
@@ -715,8 +720,8 @@ export const GroupBoard = forwardRef<GroupBoardHandle, GroupBoardProps>(
         propsRef.current.onSelectGroup(index);
       };
 
-      for (const entry of visualEntries) {
-        drawGroupFrame(entry, entry.index === selected, selectionActive, frameLayer);
+      for (const entry of normalEntries) {
+        drawGroupFrame(entry, false, selectionActive, frameLayer);
       }
       for (const entry of visualEntries) {
         drawGroupHit(entry, hitLayer, stage, selectGroup);
@@ -725,10 +730,12 @@ export const GroupBoard = forwardRef<GroupBoardHandle, GroupBoardProps>(
         drawGroupLabel(entry, false, selectionActive, labelLayer, groupScaleJobs.current);
       }
 
-      // 选中组的节点和组标签移到置顶层；组框始终在图片下层，避免填充色盖住画板。
+      // 普通组框在图片下层；选中组框、节点和组标签放进置顶层，保证选中组压在其他组之上。
       if (selectedEntry) {
+        const frame = drawGroupFrame(selectedEntry, true, selectionActive, selectedLayer);
         // 拖动中的同一组不跨层移动，避免打断 Konva 的 drag 事件。
-        if (shouldMoveItems) {
+        if (!shouldMoveItems) frame.moveToBottom();
+        else
           moveSelectedGroupNodes(
             selectedLayer,
             itemLayer,
@@ -736,7 +743,7 @@ export const GroupBoard = forwardRef<GroupBoardHandle, GroupBoardProps>(
             selectedEntry.group,
             itemNodesRef.current,
           );
-        }
+        selectedFrameRef.current = frame;
         selectedGroupLabelRef.current = drawGroupLabel(
           selectedEntry,
           true,
@@ -1027,6 +1034,7 @@ export const GroupBoard = forwardRef<GroupBoardHandle, GroupBoardProps>(
       if (selectedLayer) {
         returnSelectedGroupNodes(selectedLayer, layer, labelLayer, itemNodesRef.current);
         selectedLayer.destroyChildren();
+        selectedFrameRef.current = null;
         selectedGroupLabelRef.current = null;
         raisedSelectionRef.current = { index: null, signature: '' };
       }
