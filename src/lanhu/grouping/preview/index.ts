@@ -41,4 +41,4 @@ const server = Bun.serve({
   },
 });
 
-console.log(`[group preview] http://localhost:${server.port}`);
+console.log(`[分组预览] http://localhost:${server.port}`);

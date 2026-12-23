@@ -109,4 +109,4 @@ const server = Bun.serve({
   },
 });
 
-console.log(`[codegen preview] http://localhost:${server.port}`);
+console.log(`[代码生成预览] http://localhost:${server.port}`);

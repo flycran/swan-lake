@@ -71,4 +71,4 @@ const server = Bun.serve({
     ...previewRoutes,
   },
 });
-console.log(`[render preview] http://localhost:${server.port}`);
+console.log(`[渲染预览] http://localhost:${server.port}`);
