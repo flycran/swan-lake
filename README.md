@@ -17,6 +17,7 @@
 [![Coverage](https://img.shields.io/codecov/c/github/flycran/swan-lake/main?label=coverage)](https://codecov.io/gh/flycran/swan-lake)
 [![CI](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flycran/swan-lake/actions/workflows/ci.yml)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18650/badge)](https://www.bestpractices.dev/projects/18650)
+[![Swan Lake MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/flycran/swan-lake/badges/score.svg)](https://glama.ai/mcp/servers/flycran/swan-lake)
 
 </div>
 
