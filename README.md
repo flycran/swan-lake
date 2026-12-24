@@ -10,12 +10,13 @@
 
 ---
 
-![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
-![MCP](https://img.shields.io/badge/MCP-Compatible-green.svg)
-![Downloads](https://img.shields.io/npm/d18m/%40swan-lake%2Fmcp)
-![Version](https://img.shields.io/npm/v/%40swan-lake%2Fmcp)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![MCP](https://img.shields.io/badge/MCP-Compatible-green.svg)](https://modelcontextprotocol.io/)
+[![Downloads](https://img.shields.io/npm/d18m/%40swan-lake%2Fmcp)](https://www.npmjs.com/package/@swan-lake/mcp)
+[![Version](https://img.shields.io/npm/v/%40swan-lake%2Fmcp)](https://www.npmjs.com/package/@swan-lake/mcp)
 [![Coverage](https://img.shields.io/codecov/c/github/flycran/swan-lake/main?label=coverage)](https://codecov.io/gh/flycran/swan-lake)
-![CI](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)
+[![CI](https://github.com/flycran/swan-lake/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flycran/swan-lake/actions/workflows/ci.yml)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18650/badge)](https://www.bestpractices.dev/projects/18650)
 
 </div>
 
