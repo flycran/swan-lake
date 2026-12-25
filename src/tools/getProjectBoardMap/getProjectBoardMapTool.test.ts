@@ -181,7 +181,12 @@ const commentsEnvelope: EnvelopeOfCommentResourceMulti = {
       looseAnchor(),
     ],
     comments: [
-      commentItem({ id: 'comment-login', anchorId: 'anchor-login', content: '<p>间距不对</p>' }),
+      commentItem({
+        id: 'comment-login',
+        anchorId: 'anchor-login',
+        content:
+          '<p><span data-type="mention" class="lh-comment-mention" data-id="u1" data-label="Flycran">@Flycran</span>间距不对</p>',
+      }),
       commentItem({
         id: 'reply-login',
         anchorId: 'anchor-login',
@@ -276,11 +281,11 @@ describe('getProjectBoardMapTool', () => {
     expect(text).toContain('## Comment:');
     expect(text).toContain('image: login');
     expect(text).toContain(
-      '{"id":"comment-login","name":"张三","content":"<p>间距不对</p>","date":"1970-01-01T00:00:01.000Z","x":12,"y":34,"replies":[{"id":"reply-login","name":"user-2","content":"<p>已修改</p>","date":"1970-01-01T00:00:01.000Z"}]}',
+      '{"id":"comment-login","name":"张三","content":"@[Flycran](u1)间距不对","date":"1970-01-01T00:00:01.000Z","x":12,"y":34,"replies":[{"id":"reply-login","name":"user-2","content":"已修改","date":"1970-01-01T00:00:01.000Z"}]}',
     );
     expect(text).toContain('image: detail');
     expect(text).toContain(
-      '{"id":"comment-detail","name":"张三","content":"<p>详情评论</p>","date":"1970-01-01T00:00:01.000Z","x":12,"y":34}',
+      '{"id":"comment-detail","name":"张三","content":"详情评论","date":"1970-01-01T00:00:01.000Z","x":12,"y":34}',
     );
     expect(text).not.toContain('创建时的正文快照');
     expect(text).not.toContain('游离评论');

@@ -2,17 +2,31 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DesignComment } from '../../api';
+import { listImageComments } from '../../api';
 import { downloadDesignImage } from '../../lanhu/asset/download';
 import { loadDesignTree } from '../../lanhu/design/load';
 import type { SketchColor, SketchTextStyle } from '../../lanhu/design/model';
 import type { SketchLayerNode } from '../../lanhu/design/tree';
 import { createServer } from '../../server';
 
+vi.mock('../../api', () => ({ listImageComments: vi.fn() }));
 vi.mock('../../lanhu/design/load', () => ({ loadDesignTree: vi.fn() }));
 vi.mock('../../lanhu/asset/download', () => ({ downloadDesignImage: vi.fn() }));
 
 const mockedLoad = vi.mocked(loadDesignTree);
 const mockedDownload = vi.mocked(downloadDesignImage);
+const mockedListComments = vi.mocked(listImageComments);
+
+function mockComments(comments: DesignComment[]): void {
+  mockedListComments.mockResolvedValue({
+    data: {
+      has_comment: comments.length > 0,
+      has_next: false,
+      total: comments.length,
+      result: comments,
+    },
+  } as never);
+}
 
 const projectId = '00000000-0000-4000-8000-000000000001';
 const imageId = '00000000-0000-4000-8000-000000000002';
@@ -97,6 +111,7 @@ let client: Client;
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  mockComments([]);
   client = await connectClient();
 });
 
@@ -244,19 +259,14 @@ describe('getDesignVdomTool', () => {
         },
       ],
     };
-    mockedLoad.mockResolvedValue({
-      info: {},
-      version: {
-        comments: [
-          designComment({
-            id: 'unread',
-            replies: [designComment({ id: 'reply', content: '回复' })],
-          }),
-          designComment({ id: 'read', content: '已读', read: true }),
-        ],
-      },
-      tree,
-    } as never);
+    mockedLoad.mockResolvedValue({ info: {}, version: { id: 'version' }, tree } as never);
+    mockComments([
+      designComment({
+        id: 'unread',
+        replies: [designComment({ id: 'reply', content: '回复' })],
+      }),
+      designComment({ id: 'read', content: '已读', read: true }),
+    ]);
 
     const result = await callGetDesignVdom(client);
     const comments = JSON.parse(jsonBlock(result));
@@ -289,7 +299,12 @@ describe('getDesignVdomTool', () => {
       }),
       designComment({ id: 'read', content: '已读', read: true }),
     ];
-    mockedLoad.mockResolvedValue({ info: {}, version: { comments }, tree: textNode([]) } as never);
+    mockedLoad.mockResolvedValue({
+      info: {},
+      version: { id: 'version' },
+      tree: textNode([]),
+    } as never);
+    mockComments(comments);
 
     const readResult = await callGetDesignVdom(client, { comments: 'read' });
     expect(JSON.parse(jsonBlock(readResult))).toEqual([
@@ -320,46 +335,64 @@ describe('getDesignVdomTool', () => {
     ]);
   });
 
-  it('评论正文保留富文本 HTML 和提及，富文本为 <br> 时回退纯文本', async () => {
-    const mention =
-      '&nbsp;<span contenteditable="false" lh-user-id="user-2">@Flycran</span>&nbsp;提及回复';
+  it('评论正文归一化提及，富文本为 <br> 时回退纯文本', async () => {
     mockedLoad.mockResolvedValue({
       info: {},
-      version: {
-        comments: [
-          designComment({
-            id: 'mention',
-            content: ' @Flycran 提及回复',
-            content_rich_text: mention,
-            replies: [
-              designComment({
-                id: 'placeholder',
-                content: '画板内评论',
-                content_rich_text: '<br>',
-              }),
-            ],
-          }),
-        ],
-      },
+      version: { id: 'version' },
       tree: textNode([]),
     } as never);
+    mockComments([
+      designComment({
+        id: 'mention',
+        content: ' @Flycran 提及回复',
+        content_rich_text:
+          '&nbsp;<span contenteditable="false" lh-user-id="user-2">@Flycran</span>&nbsp;提及回复',
+        replies: [
+          designComment({
+            id: 'placeholder',
+            content: '画板内评论',
+            content_rich_text: '<br>',
+          }),
+        ],
+      }),
+    ]);
 
     const comments = JSON.parse(jsonBlock(await callGetDesignVdom(client)));
 
     expect(comments).toHaveLength(1);
     expect(comments[0]).toMatchObject({
       id: 'mention',
-      content: mention,
+      content: '@[Flycran](user-2) 提及回复',
       replies: [{ id: 'placeholder', content: '画板内评论' }],
     });
+    expect(mockedListComments).toHaveBeenCalledWith({
+      query: { image_id: imageId, all: 'true', page: 1, pageSize: 10000 },
+    });
+  });
+
+  it('只保留当前版本的评论（接口 vid 不生效，本地按 version.version_id 过滤）', async () => {
+    mockedLoad.mockResolvedValue({
+      info: {},
+      version: { id: 'version' },
+      tree: textNode([]),
+    } as never);
+    mockComments([
+      designComment({ id: 'current', version: { version_id: 'version', version_info: '版本1' } }),
+      designComment({ id: 'old', version: { version_id: 'other', version_info: '旧版本' } }),
+    ]);
+
+    const comments = JSON.parse(jsonBlock(await callGetDesignVdom(client)));
+
+    expect(comments.map((c: { id: string }) => c.id)).toEqual(['current']);
   });
 
   it('comments=none 不输出评论块', async () => {
     mockedLoad.mockResolvedValue({
       info: {},
-      version: { comments: [designComment({ id: 'unread' })] },
+      version: { id: 'version' },
       tree: textNode([]),
     } as never);
+    mockComments([designComment({ id: 'unread' })]);
 
     const result = await callGetDesignVdom(client, { comments: 'none' });
     const blocks = result.content.filter((block: { type: string }) => block.type === 'text');

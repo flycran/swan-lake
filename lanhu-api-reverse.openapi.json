@@ -636,6 +636,688 @@
         "x-run-in-apifox": "https://app.apifox.com/web/project/9081125/apis/api-540598319-run"
       }
     },
+    "/api/project/comment": {
+      "get": {
+        "summary": "画板评论列表（按画板）",
+        "deprecated": false,
+        "description": "查询一张画板的评论树（根评论带嵌套 `replies`）。\n`id` 是编辑/删除/回复用的 `comment_id`；与 `GET /api/project/image` 的 `versions[].comments` 内容相同但不是同一套 id——拿后者的 id 调 `PUT /api/project/comment` 会静默成功但不生效、调 `DELETE` 返回 code=10012。\n前端固定传 `all=true&page=1&pageSize=10000&image_id=`；`pageSize` 较小时会分页（`has_next`/`total`，`total` 是根评论数）。\n`vid` 参数实测不过滤（仍返回全部评论），前端本地按 `comment.version.version_id` 过滤。\n响应没有 `code`/`msg`，直接是 `{has_comment, has_next, total, result}`。\n",
+        "operationId": "listImageComments",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "image_id",
+            "in": "query",
+            "description": "画板 id。",
+            "required": true,
+            "example": "{{image_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "description": "`true` 返回全部评论（前端固定传 true）。",
+            "required": false,
+            "example": "true",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码，从 1 开始；前端固定传 1。",
+            "required": false,
+            "example": 1,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "每页根评论数；前端固定传 10000。",
+            "required": false,
+            "example": 10000,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page_id",
+            "in": "query",
+            "description": "Axure/响应式页面 id；普通设计图不需要。",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vid",
+            "in": "query",
+            "description": "实测不参与服务端过滤，仍返回全部评论。",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "画板评论列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageCommentList"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      },
+      "post": {
+        "summary": "创建画板评论或回复",
+        "deprecated": false,
+        "description": "创建画板评论或回复（画板独立评论系统，与 `/api/comment/*` 的总看板评论互不可见）。\n不带 `reply_id` 是新建根评论（带图钉位置）；带 `reply_id`（根评论 id）是回复，不需要位置字段。\n实测必填：`comment_id`、`project_id`、`p_name`、`version_id`、`image_id`、`content`、`content_rich_text`（缺 `p_name` 返回 code=40000 参数错误，Go validator 报错）；`team_id` 实测可省略。\n响应没有 `code`/`msg`，是 `{result: DesignComment[]}`（整张画板的评论树），新评论的 `id` 回显请求里的 `comment_id`。\n@ 提及：`content_rich_text` 里写 `<span contenteditable=\"false\" lh-user-id=\"<用户 id>\">@<昵称></span>`，`users_id` 是这些 id 去重后的数组，`content` 是去标签后的纯文本。\n",
+        "operationId": "createImageComment",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "comment_id": {
+                    "type": "string",
+                    "description": "评论 id（客户端生成 UUID v4；创建、回复、编辑、删除都用它，等于 `GET /api/project/comment` 返回的 `id`；与 `GET /api/project/image` 里 `versions[].comments[].id` 不是同一套）。"
+                  },
+                  "project_id": {
+                    "type": "string",
+                    "description": "项目 id。"
+                  },
+                  "p_name": {
+                    "type": "string",
+                    "description": "项目名称；实测必填。"
+                  },
+                  "version_id": {
+                    "type": "string",
+                    "description": "画板版本 id（最新版本）。"
+                  },
+                  "image_id": {
+                    "type": "string",
+                    "description": "画板 id。"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "纯文本正文（前端用 stripHtml(content_rich_text) 得到）。"
+                  },
+                  "content_rich_text": {
+                    "type": "string",
+                    "description": "富文本 HTML 正文。画板评论的 @ 提及写成 `<span contenteditable=\"false\" lh-user-id=\"<用户 id>\">@<昵称></span>`（编辑器会在两侧补 `&nbsp;`）。"
+                  },
+                  "users_id": {
+                    "type": "array",
+                    "description": "被 @ 的用户 id 列表（从 mention span 的 `lh-user-id` 收集去重）。",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "position_x": {
+                    "type": "number",
+                    "description": "根评论锚点相对画板的 x（0~1）；回复不需要。"
+                  },
+                  "position_y": {
+                    "type": "number",
+                    "description": "根评论锚点相对画板的 y（0~1）；回复不需要。"
+                  },
+                  "scale_x": {
+                    "type": "number",
+                    "description": "样本为 0。"
+                  },
+                  "scale_y": {
+                    "type": "number",
+                    "description": "样本为 0。"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "description": "样本为 0。"
+                  },
+                  "height": {
+                    "type": "integer",
+                    "description": "样本为 0。"
+                  },
+                  "team_id": {
+                    "type": "string",
+                    "description": "团队 id；实测可省略。"
+                  },
+                  "page_id": {
+                    "type": "string",
+                    "description": "Axure/响应式页面 id；普通设计图省略或空字符串。"
+                  },
+                  "reply_id": {
+                    "type": "string",
+                    "description": "回复时传根评论的 comment_id。"
+                  },
+                  "update_time": {
+                    "type": "integer",
+                    "description": "前端回复时传 1。"
+                  },
+                  "dot_id": {
+                    "type": "string",
+                    "description": "响应式模式用；普通设计图省略。"
+                  },
+                  "dot_x": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "dot_y": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "comment_id",
+                  "project_id",
+                  "p_name",
+                  "version_id",
+                  "image_id",
+                  "content",
+                  "content_rich_text"
+                ],
+                "x-apifox-orders": [
+                  "comment_id",
+                  "project_id",
+                  "p_name",
+                  "version_id",
+                  "image_id",
+                  "content",
+                  "content_rich_text",
+                  "users_id",
+                  "position_x",
+                  "position_y",
+                  "scale_x",
+                  "scale_y",
+                  "width",
+                  "height",
+                  "team_id",
+                  "page_id",
+                  "reply_id",
+                  "update_time",
+                  "dot_id",
+                  "dot_x",
+                  "dot_y"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "{result: DesignComment[]}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageCommentCreated"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      },
+      "put": {
+        "summary": "编辑画板评论或回复（也用于已读 / 移动 / 改序号）",
+        "deprecated": false,
+        "description": "编辑画板评论或回复的正文；也用于标记已读、移动位置和改角标序号（同一接口，按传的字段区分）。\n按 `comment_id` 匹配：必须是 POST 创建时传的 comment_id（= `GET /api/project/comment` 的 `id`）；传 `GET /api/project/image` 的 `id` 会返回 00000 但不生效（实测静默）。\n编辑根评论时前端会带原 `position_x/position_y/scale_x/scale_y/width/height`；编辑回复只传正文相关字段。\n已读：`{project_id, comment_id, read: true, team_id, update_time: 1}`；移动：`{project_id, comment_id, position_x, position_y, width, height, update_time: 1}`；改序号：`{project_id, comment_id, text: n, team_id, update_time: 1}`。\n响应是 `{code: \"00000\", msg: \"success\"}`（字符串 code，没有 result）。\n",
+        "operationId": "updateImageComment",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "项目 id。"
+                  },
+                  "comment_id": {
+                    "type": "string",
+                    "description": "评论 id（客户端生成 UUID v4；创建、回复、编辑、删除都用它，等于 `GET /api/project/comment` 返回的 `id`；与 `GET /api/project/image` 里 `versions[].comments[].id` 不是同一套）。"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "新的纯文本正文。"
+                  },
+                  "content_rich_text": {
+                    "type": "string",
+                    "description": "新的富文本 HTML 正文。"
+                  },
+                  "users_id": {
+                    "type": "array",
+                    "description": "被 @ 的用户 id 列表。",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "position_x": {
+                    "type": "number",
+                    "description": "根评论锚点相对画板的 x（0~1）。"
+                  },
+                  "position_y": {
+                    "type": "number",
+                    "description": "根评论锚点相对画板的 y（0~1）。"
+                  },
+                  "scale_x": {
+                    "type": "number"
+                  },
+                  "scale_y": {
+                    "type": "number"
+                  },
+                  "width": {
+                    "type": "integer"
+                  },
+                  "height": {
+                    "type": "integer"
+                  },
+                  "team_id": {
+                    "type": "string",
+                    "description": "团队 id；样本传了。"
+                  },
+                  "page_id": {
+                    "type": "string",
+                    "description": "Axure/响应式页面 id。"
+                  },
+                  "read": {
+                    "type": "boolean",
+                    "description": "标记已读时传 true。"
+                  },
+                  "text": {
+                    "type": "integer",
+                    "description": "改角标序号时传序号。"
+                  },
+                  "update_time": {
+                    "type": "integer",
+                    "description": "样本传 1。"
+                  },
+                  "dot_x": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "dot_y": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "comment_id"
+                ],
+                "x-apifox-orders": [
+                  "project_id",
+                  "comment_id",
+                  "content",
+                  "content_rich_text",
+                  "users_id",
+                  "position_x",
+                  "position_y",
+                  "scale_x",
+                  "scale_y",
+                  "width",
+                  "height",
+                  "team_id",
+                  "page_id",
+                  "read",
+                  "text",
+                  "update_time",
+                  "dot_x",
+                  "dot_y"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "{code, msg}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StringEnvelope"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      },
+      "delete": {
+        "summary": "删除画板评论或回复",
+        "deprecated": false,
+        "description": "删除画板评论或回复，参数在 query 里（不是 JSON body）。\n删根评论会一并删除其 `replies`（实测）。\n`comment_id` 必须是 POST 创建的 comment_id / `GET /api/project/comment` 的 `id`；不存在或不允许删除时返回 `{code: \"10012\", msg: \"Comment is empty or not allowed\"}`。\n成功返回 `{code: \"00000\", msg: \"success\"}`。\n",
+        "operationId": "deleteImageComment",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "comment_id",
+            "in": "query",
+            "description": "评论 id（客户端生成 UUID v4；创建、回复、编辑、删除都用它，等于 `GET /api/project/comment` 返回的 `id`；与 `GET /api/project/image` 里 `versions[].comments[].id` 不是同一套）。",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "image_id",
+            "in": "query",
+            "description": "画板 id。",
+            "required": true,
+            "example": "{{image_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "项目 id。",
+            "required": true,
+            "example": "{{project_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "update_time",
+            "in": "query",
+            "description": "前端固定传 1。",
+            "required": false,
+            "example": 1,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "{code, msg}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StringEnvelope"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      }
+    },
     "/api/dds/image/store_schema_revise": {
       "get": {
         "summary": "解析设计图转代码 schema 版本与资源 URL",
@@ -4769,12 +5451,18 @@
             "description": "锚点 id；样本为空字符串。"
           },
           "dot_x": {
-            "type": "string",
-            "description": "锚点 x 坐标；接口以字符串返回。"
+            "type": [
+              "string",
+              "number"
+            ],
+            "description": "锚点 x 坐标；/api/project/image 以字符串返回，/api/project/comment 以数字返回。"
           },
           "dot_y": {
-            "type": "string",
-            "description": "锚点 y 坐标；接口以字符串返回。"
+            "type": [
+              "string",
+              "number"
+            ],
+            "description": "锚点 y 坐标；/api/project/image 以字符串返回，/api/project/comment 以数字返回。"
           },
           "height": {
             "type": "integer",
@@ -4858,6 +5546,64 @@
           "version",
           "width"
         ],
+        "x-apifox-ignore-properties": []
+      },
+      "ImageCommentList": {
+        "type": "object",
+        "required": [
+          "has_comment",
+          "has_next",
+          "total",
+          "result"
+        ],
+        "properties": {
+          "has_comment": {
+            "type": "boolean",
+            "description": "该画板是否有评论。"
+          },
+          "has_next": {
+            "type": "boolean",
+            "description": "是否还有下一页。"
+          },
+          "total": {
+            "type": "integer",
+            "description": "根评论数量（不含回复）。"
+          },
+          "result": {
+            "type": "array",
+            "description": "评论树：根评论带嵌套 `replies`。",
+            "items": {
+              "$ref": "#/components/schemas/DesignComment"
+            }
+          }
+        },
+        "x-apifox-orders": [
+          "has_comment",
+          "has_next",
+          "total",
+          "result"
+        ],
+        "x-apifox-folder": "",
+        "x-apifox-ignore-properties": []
+      },
+      "ImageCommentCreated": {
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "type": "array",
+            "description": "整张画板的评论树；新评论的 `id` 回显请求里的 `comment_id`。",
+            "items": {
+              "$ref": "#/components/schemas/DesignComment"
+            }
+          }
+        },
+        "x-apifox-orders": [
+          "result"
+        ],
+        "x-apifox-folder": "",
         "x-apifox-ignore-properties": []
       }
     },

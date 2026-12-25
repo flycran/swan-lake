@@ -7,6 +7,7 @@ import type {
 } from '../../api';
 import { decodeHtmlEntities } from '../../utils/html';
 import { supportsCodegen } from '../codegen/model';
+import { normalizeBoardCommentText } from '../comment/text';
 import { type GroupedImages, groupItemsByGrid } from './group';
 
 export interface BoardMapLink {
@@ -303,7 +304,7 @@ function buildComments(
         x: Math.round(x),
         y: Math.round(y),
         name: commentator(parseJsonObject(root.comment.ext_data), anchorAuthor),
-        content: root.comment.comment_text,
+        content: normalizeBoardCommentText(root.comment.comment_text),
         date: isoTime(root.comment.create_time),
         ...(root.replies.length > 0
           ? { replies: root.replies.map((node) => toBoardReply(node)) }
@@ -348,7 +349,7 @@ function toBoardReply(node: CommentNode): BoardMapReply {
   return {
     id: node.comment.comment_id,
     name: commentator(parseJsonObject(node.comment.ext_data), node.comment.create_by),
-    content: node.comment.comment_text,
+    content: normalizeBoardCommentText(node.comment.comment_text),
     date: isoTime(node.comment.create_time),
     ...(node.replies.length > 0
       ? { replies: node.replies.map((child) => toBoardReply(child)) }

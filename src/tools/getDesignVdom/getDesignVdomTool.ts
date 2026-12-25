@@ -3,6 +3,8 @@ import { z } from 'zod/v4';
 import type { DesignComment } from '../../api';
 import { downloadDesignImage } from '../../lanhu/asset/download';
 import { supportsCodegen } from '../../lanhu/codegen/model';
+import { loadImageComments } from '../../lanhu/comment/image';
+import { normalizeImageCommentText } from '../../lanhu/comment/text';
 import { loadDesignTree } from '../../lanhu/design/load';
 import { formatHtml } from '../../lanhu/render/format';
 import { buildVirtualDOM, type LanhuDocument } from '../../lanhu/render/vdom';
@@ -78,7 +80,7 @@ function toVdomReply(comment: DesignComment, includeRead: boolean): VdomReply {
   const value: VdomReply = {
     id: comment.id,
     name: comment.user.name,
-    content: commentContent(comment),
+    content: normalizeImageCommentText(comment),
     date,
   };
 
@@ -102,12 +104,6 @@ function toVdomComment(
     y,
     lid: document.elementFromPoint(x, y)?.lid,
   };
-}
-
-/** 画板评论正文取富文本 HTML（@ 提及在 span 里）；空 contenteditable 会传 `<br>`，此时回退纯文本 content。 */
-function commentContent(comment: DesignComment): string {
-  const rich = comment.content_rich_text;
-  return rich && rich !== '<br>' ? rich : comment.content;
 }
 
 function selectComments(comments: readonly DesignComment[], mode: 'unread' | 'read' | 'all') {
@@ -150,7 +146,8 @@ export function getDesignVdomTool(server: McpServer) {
         ToolResult.code(formatHtml(document.body), 'html');
         const board = { width: tree.width ?? 0, height: tree.height ?? 0 };
         if (comments !== 'none') {
-          const vdomComments = selectComments(version.comments ?? [], comments).map((comment) =>
+          const versionComments = await loadImageComments(target.imageId, version.id);
+          const vdomComments = selectComments(versionComments, comments).map((comment) =>
             toVdomComment(comment, document, board, comments === 'all'),
           );
           ToolResult.code(JSON.stringify(vdomComments, null, 2), 'json');

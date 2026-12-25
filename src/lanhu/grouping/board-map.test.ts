@@ -166,7 +166,7 @@ describe('buildBoardMap', () => {
     expect(result.markdown).toContain('"name":"G2","direction":"right","distance":90');
     expect(result.comments[0]).toMatchObject({ x: 6, y: 7 });
     expect(result.markdown).toContain(
-      '{"id":"comment-1","name":"张三","content":"<p>间距不对</p>","date":"1970-01-01T00:00:01.000Z","x":6,"y":7}',
+      '{"id":"comment-1","name":"张三","content":"间距不对","date":"1970-01-01T00:00:01.000Z","x":6,"y":7}',
     );
   });
 
@@ -201,14 +201,14 @@ describe('buildBoardMap', () => {
     expect(result.comments[0]).toMatchObject({
       id: 'comment-a',
       imageId: 'left',
-      content: '<p>第一行</p><p>第二行</p>',
-      replies: [{ id: 'reply-a', name: '李四', content: '<p>已修改</p>' }],
+      content: '第一行\n第二行',
+      replies: [{ id: 'reply-a', name: '李四', content: '已修改' }],
     });
     expect(result.markdown).toContain(
-      '- {"id":"comment-a","name":"张三","content":"<p>第一行</p><p>第二行</p>","date":"1970-01-01T00:01:40.000Z","x":12,"y":34,"replies":[{"id":"reply-a","name":"李四","content":"<p>已修改</p>","date":"1970-01-01T00:03:20.000Z"}]}',
+      '- {"id":"comment-a","name":"张三","content":"第一行\\n第二行","date":"1970-01-01T00:01:40.000Z","x":12,"y":34,"replies":[{"id":"reply-a","name":"李四","content":"已修改","date":"1970-01-01T00:03:20.000Z"}]}',
     );
     expect(result.markdown).toContain(
-      '- {"id":"comment-b","name":"张三","content":"<p>间距不对</p>","date":"1970-01-01T00:00:01.000Z","x":56,"y":78}',
+      '- {"id":"comment-b","name":"张三","content":"间距不对","date":"1970-01-01T00:00:01.000Z","x":56,"y":78}',
     );
   });
 

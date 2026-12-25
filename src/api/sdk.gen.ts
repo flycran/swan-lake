@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BatchUpdateCommentAnchorsData, BatchUpdateCommentAnchorsResponses, CreateCommentData, CreateCommentResponses, DeleteCommentAnchorData, DeleteCommentAnchorResponses, DeleteCommentData, DeleteCommentResponses, FetchDesignJsonData, FetchDesignJsonResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, GetUserDetailData, GetUserDetailResponses, ListCommentAnchorsData, ListCommentAnchorsResponses, ListCommentsByAnchorsData, ListCommentsByAnchorsResponses, ListCommentsByResourcesData, ListCommentsByResourcesResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, ListTeamProjectsData, ListTeamProjectsResponses, ListUserTeamsData, ListUserTeamsResponses, SearchTeamUsersData, SearchTeamUsersResponses, StoreSchemaReviseData, StoreSchemaReviseResponses, UpdateCommentAnchorData, UpdateCommentAnchorResourceData, UpdateCommentAnchorResourceResponses, UpdateCommentAnchorResponses, UpdateCommentData, UpdateCommentResponses } from './types.gen';
+import type { BatchUpdateCommentAnchorsData, BatchUpdateCommentAnchorsResponses, CreateCommentData, CreateCommentResponses, CreateImageCommentData, CreateImageCommentResponses, DeleteCommentAnchorData, DeleteCommentAnchorResponses, DeleteCommentData, DeleteCommentResponses, DeleteImageCommentData, DeleteImageCommentResponses, FetchDesignJsonData, FetchDesignJsonResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, GetUserDetailData, GetUserDetailResponses, ListCommentAnchorsData, ListCommentAnchorsResponses, ListCommentsByAnchorsData, ListCommentsByAnchorsResponses, ListCommentsByResourcesData, ListCommentsByResourcesResponses, ListImageCommentsData, ListImageCommentsResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, ListTeamProjectsData, ListTeamProjectsResponses, ListUserTeamsData, ListUserTeamsResponses, SearchTeamUsersData, SearchTeamUsersResponses, StoreSchemaReviseData, StoreSchemaReviseResponses, UpdateCommentAnchorData, UpdateCommentAnchorResourceData, UpdateCommentAnchorResourceResponses, UpdateCommentAnchorResponses, UpdateCommentData, UpdateCommentResponses, UpdateImageCommentData, UpdateImageCommentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -110,6 +110,77 @@ export const listProductDocuments = <ThrowOnError extends boolean = false>(optio
     security: [{ name: 'Cookie', type: 'apiKey' }],
     url: '/api/project/product_documents',
     ...options
+});
+
+/**
+ * 删除画板评论或回复
+ *
+ * 删除画板评论或回复，参数在 query 里（不是 JSON body）。
+ * 删根评论会一并删除其 `replies`（实测）。
+ * `comment_id` 必须是 POST 创建的 comment_id / `GET /api/project/comment` 的 `id`；不存在或不允许删除时返回 `{code: "10012", msg: "Comment is empty or not allowed"}`。
+ * 成功返回 `{code: "00000", msg: "success"}`。
+ *
+ */
+export const deleteImageComment = <ThrowOnError extends boolean = false>(options: Options<DeleteImageCommentData, ThrowOnError>): RequestResult<DeleteImageCommentResponses, unknown, ThrowOnError> => (options.client ?? client).delete<DeleteImageCommentResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/project/comment',
+    ...options
+});
+
+/**
+ * 画板评论列表（按画板）
+ *
+ * 查询一张画板的评论树（根评论带嵌套 `replies`）。
+ * `id` 是编辑/删除/回复用的 `comment_id`；与 `GET /api/project/image` 的 `versions[].comments` 内容相同但不是同一套 id——拿后者的 id 调 `PUT /api/project/comment` 会静默成功但不生效、调 `DELETE` 返回 code=10012。
+ * 前端固定传 `all=true&page=1&pageSize=10000&image_id=`；`pageSize` 较小时会分页（`has_next`/`total`，`total` 是根评论数）。
+ * `vid` 参数实测不过滤（仍返回全部评论），前端本地按 `comment.version.version_id` 过滤。
+ * 响应没有 `code`/`msg`，直接是 `{has_comment, has_next, total, result}`。
+ *
+ */
+export const listImageComments = <ThrowOnError extends boolean = false>(options: Options<ListImageCommentsData, ThrowOnError>): RequestResult<ListImageCommentsResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListImageCommentsResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/project/comment',
+    ...options
+});
+
+/**
+ * 创建画板评论或回复
+ *
+ * 创建画板评论或回复（画板独立评论系统，与 `/api/comment*` 的总看板评论互不可见）。
+ * 不带 `reply_id` 是新建根评论（带图钉位置）；带 `reply_id`（根评论 id）是回复，不需要位置字段。
+ * 实测必填：`comment_id`、`project_id`、`p_name`、`version_id`、`image_id`、`content`、`content_rich_text`（缺 `p_name` 返回 code=40000 参数错误，Go validator 报错）；`team_id` 实测可省略。
+ * 响应没有 `code`/`msg`，是 `{result: DesignComment[]}`（整张画板的评论树），新评论的 `id` 回显请求里的 `comment_id`。
+ * @ 提及：`content_rich_text` 里写 `<span contenteditable="false" lh-user-id="<用户 id>">@<昵称></span>`，`users_id` 是这些 id 去重后的数组，`content` 是去标签后的纯文本。
+ *
+ */
+export const createImageComment = <ThrowOnError extends boolean = false>(options: Options<CreateImageCommentData, ThrowOnError>): RequestResult<CreateImageCommentResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateImageCommentResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/project/comment',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 编辑画板评论或回复（也用于已读 / 移动 / 改序号）
+ *
+ * 编辑画板评论或回复的正文；也用于标记已读、移动位置和改角标序号（同一接口，按传的字段区分）。
+ * 按 `comment_id` 匹配：必须是 POST 创建时传的 comment_id（= `GET /api/project/comment` 的 `id`）；传 `GET /api/project/image` 的 `id` 会返回 00000 但不生效（实测静默）。
+ * 编辑根评论时前端会带原 `position_x/position_y/scale_x/scale_y/width/height`；编辑回复只传正文相关字段。
+ * 已读：`{project_id, comment_id, read: true, team_id, update_time: 1}`；移动：`{project_id, comment_id, position_x, position_y, width, height, update_time: 1}`；改序号：`{project_id, comment_id, text: n, team_id, update_time: 1}`。
+ * 响应是 `{code: "00000", msg: "success"}`（字符串 code，没有 result）。
+ *
+ */
+export const updateImageComment = <ThrowOnError extends boolean = false>(options: Options<UpdateImageCommentData, ThrowOnError>): RequestResult<UpdateImageCommentResponses, unknown, ThrowOnError> => (options.client ?? client).put<UpdateImageCommentResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/project/comment',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

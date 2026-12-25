@@ -1112,13 +1112,13 @@ export type DesignComment = {
      */
     dot_id?: string;
     /**
-     * 锚点 x 坐标；接口以字符串返回。
+     * 锚点 x 坐标；/api/project/image 以字符串返回，/api/project/comment 以数字返回。
      */
-    dot_x?: string;
+    dot_x?: string | number;
     /**
-     * 锚点 y 坐标；接口以字符串返回。
+     * 锚点 y 坐标；/api/project/image 以字符串返回，/api/project/comment 以数字返回。
      */
-    dot_y?: string;
+    dot_y?: string | number;
     /**
      * 锚点区域高度。
      */
@@ -1175,6 +1175,32 @@ export type DesignComment = {
      * 锚点区域宽度。
      */
     width?: number;
+};
+
+export type ImageCommentList = {
+    /**
+     * 该画板是否有评论。
+     */
+    has_comment: boolean;
+    /**
+     * 是否还有下一页。
+     */
+    has_next: boolean;
+    /**
+     * 根评论数量（不含回复）。
+     */
+    total: number;
+    /**
+     * 评论树：根评论带嵌套 `replies`。
+     */
+    result: Array<DesignComment>;
+};
+
+export type ImageCommentCreated = {
+    /**
+     * 整张画板的评论树；新评论的 `id` 回显请求里的 `comment_id`。
+     */
+    result: Array<DesignComment>;
 };
 
 export type ListProjectImagesData = {
@@ -1321,6 +1347,262 @@ export type ListProductDocumentsResponses = {
 };
 
 export type ListProductDocumentsResponse = ListProductDocumentsResponses[keyof ListProductDocumentsResponses];
+
+export type DeleteImageCommentData = {
+    body?: never;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query: {
+        /**
+         * 评论 id（客户端生成 UUID v4；创建、回复、编辑、删除都用它，等于 `GET /api/project/comment` 返回的 `id`；与 `GET /api/project/image` 里 `versions[].comments[].id` 不是同一套）。
+         */
+        comment_id: string;
+        /**
+         * 画板 id。
+         */
+        image_id: string;
+        /**
+         * 项目 id。
+         */
+        project_id: string;
+        /**
+         * 前端固定传 1。
+         */
+        update_time?: number;
+    };
+    url: '/api/project/comment';
+};
+
+export type DeleteImageCommentResponses = {
+    /**
+     * {code, msg}
+     */
+    200: StringEnvelope;
+};
+
+export type DeleteImageCommentResponse = DeleteImageCommentResponses[keyof DeleteImageCommentResponses];
+
+export type ListImageCommentsData = {
+    body?: never;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query: {
+        /**
+         * 画板 id。
+         */
+        image_id: string;
+        /**
+         * `true` 返回全部评论（前端固定传 true）。
+         */
+        all?: string;
+        /**
+         * 页码，从 1 开始；前端固定传 1。
+         */
+        page?: number;
+        /**
+         * 每页根评论数；前端固定传 10000。
+         */
+        pageSize?: number;
+        /**
+         * Axure/响应式页面 id；普通设计图不需要。
+         */
+        page_id?: string;
+        /**
+         * 实测不参与服务端过滤，仍返回全部评论。
+         */
+        vid?: string;
+    };
+    url: '/api/project/comment';
+};
+
+export type ListImageCommentsResponses = {
+    /**
+     * 画板评论列表
+     */
+    200: ImageCommentList;
+};
+
+export type ListImageCommentsResponse = ListImageCommentsResponses[keyof ListImageCommentsResponses];
+
+export type CreateImageCommentData = {
+    body: {
+        /**
+         * 评论 id（客户端生成 UUID v4；创建、回复、编辑、删除都用它，等于 `GET /api/project/comment` 返回的 `id`；与 `GET /api/project/image` 里 `versions[].comments[].id` 不是同一套）。
+         */
+        comment_id: string;
+        /**
+         * 项目 id。
+         */
+        project_id: string;
+        /**
+         * 项目名称；实测必填。
+         */
+        p_name: string;
+        /**
+         * 画板版本 id（最新版本）。
+         */
+        version_id: string;
+        /**
+         * 画板 id。
+         */
+        image_id: string;
+        /**
+         * 纯文本正文（前端用 stripHtml(content_rich_text) 得到）。
+         */
+        content: string;
+        /**
+         * 富文本 HTML 正文。画板评论的 @ 提及写成 `<span contenteditable="false" lh-user-id="<用户 id>">@<昵称></span>`（编辑器会在两侧补 `&nbsp;`）。
+         */
+        content_rich_text: string;
+        /**
+         * 被 @ 的用户 id 列表（从 mention span 的 `lh-user-id` 收集去重）。
+         */
+        users_id?: Array<string>;
+        /**
+         * 根评论锚点相对画板的 x（0~1）；回复不需要。
+         */
+        position_x?: number;
+        /**
+         * 根评论锚点相对画板的 y（0~1）；回复不需要。
+         */
+        position_y?: number;
+        /**
+         * 样本为 0。
+         */
+        scale_x?: number;
+        /**
+         * 样本为 0。
+         */
+        scale_y?: number;
+        /**
+         * 样本为 0。
+         */
+        width?: number;
+        /**
+         * 样本为 0。
+         */
+        height?: number;
+        /**
+         * 团队 id；实测可省略。
+         */
+        team_id?: string;
+        /**
+         * Axure/响应式页面 id；普通设计图省略或空字符串。
+         */
+        page_id?: string;
+        /**
+         * 回复时传根评论的 comment_id。
+         */
+        reply_id?: string;
+        /**
+         * 前端回复时传 1。
+         */
+        update_time?: number;
+        /**
+         * 响应式模式用；普通设计图省略。
+         */
+        dot_id?: string;
+        dot_x?: number | string;
+        dot_y?: number | string;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/project/comment';
+};
+
+export type CreateImageCommentResponses = {
+    /**
+     * {result: DesignComment[]}
+     */
+    200: ImageCommentCreated;
+};
+
+export type CreateImageCommentResponse = CreateImageCommentResponses[keyof CreateImageCommentResponses];
+
+export type UpdateImageCommentData = {
+    body: {
+        /**
+         * 项目 id。
+         */
+        project_id: string;
+        /**
+         * 评论 id（客户端生成 UUID v4；创建、回复、编辑、删除都用它，等于 `GET /api/project/comment` 返回的 `id`；与 `GET /api/project/image` 里 `versions[].comments[].id` 不是同一套）。
+         */
+        comment_id: string;
+        /**
+         * 新的纯文本正文。
+         */
+        content?: string;
+        /**
+         * 新的富文本 HTML 正文。
+         */
+        content_rich_text?: string;
+        /**
+         * 被 @ 的用户 id 列表。
+         */
+        users_id?: Array<string>;
+        /**
+         * 根评论锚点相对画板的 x（0~1）。
+         */
+        position_x?: number;
+        /**
+         * 根评论锚点相对画板的 y（0~1）。
+         */
+        position_y?: number;
+        scale_x?: number;
+        scale_y?: number;
+        width?: number;
+        height?: number;
+        /**
+         * 团队 id；样本传了。
+         */
+        team_id?: string;
+        /**
+         * Axure/响应式页面 id。
+         */
+        page_id?: string;
+        /**
+         * 标记已读时传 true。
+         */
+        read?: boolean;
+        /**
+         * 改角标序号时传序号。
+         */
+        text?: number;
+        /**
+         * 样本传 1。
+         */
+        update_time?: number;
+        dot_x?: number | string;
+        dot_y?: number | string;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/project/comment';
+};
+
+export type UpdateImageCommentResponses = {
+    /**
+     * {code, msg}
+     */
+    200: StringEnvelope;
+};
+
+export type UpdateImageCommentResponse = UpdateImageCommentResponses[keyof UpdateImageCommentResponses];
 
 export type StoreSchemaReviseData = {
     body?: never;
