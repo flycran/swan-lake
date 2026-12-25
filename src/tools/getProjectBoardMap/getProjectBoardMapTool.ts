@@ -1,10 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import {
-  type EnvelopeOfCommentAnchorMulti,
-  type EnvelopeOfMultiInfo,
   getProjectMultiInfo,
-  listCommentAnchors,
+  listCommentsByResources,
   listProjectImages,
   listProjectSectors,
 } from '../../api';
@@ -48,7 +46,7 @@ export function getProjectBoardMapTool(server: McpServer) {
     },
     toolWrap(
       async ({ project_id, search, image_id, group, include_links, include_annotations }) => {
-        const [imagesResult, linksResult, anchorsResult, sectorsResult] = await Promise.all([
+        const [imagesResult, linksResult, commentsResult, sectorsResult] = await Promise.all([
           listProjectImages({
             query: {
               project_id,
@@ -64,7 +62,7 @@ export function getProjectBoardMapTool(server: McpServer) {
               })
             : Promise.resolve(undefined),
           include_annotations
-            ? listCommentAnchors({
+            ? listCommentsByResources({
                 body: {
                   resources: [
                     {
@@ -83,8 +81,9 @@ export function getProjectBoardMapTool(server: McpServer) {
         ]);
 
         const images = unwrap(imagesResult).data;
-        const links = linksResult ? requireLinks(unwrap(linksResult)) : [];
-        const anchors = anchorsResult ? requireAnchors(unwrap(anchorsResult)) : [];
+        // 项目没有连线时接口返回 links: null，按空数组处理。
+        const links = linksResult ? (unwrap(linksResult).result.links ?? []) : [];
+        const comments = commentsResult ? unwrap(commentsResult).result : undefined;
         const sectors = sectorsResult ? unwrap(sectorsResult).data.sectors : [];
 
         return buildBoardMap(images.images, {
@@ -92,25 +91,10 @@ export function getProjectBoardMapTool(server: McpServer) {
           image_id,
           group,
           links,
-          comments: anchors,
+          comments,
           sectors,
         }).markdown;
       },
     ),
   );
-}
-
-function requireLinks(envelope: EnvelopeOfMultiInfo) {
-  if (!envelope.result) {
-    throw new TypeError('multi_info.result.links 缺失');
-  }
-  // 项目没有连线时接口返回 links: null，按空数组处理。
-  return envelope.result.links ?? [];
-}
-
-function requireAnchors(envelope: EnvelopeOfCommentAnchorMulti) {
-  if (!Array.isArray(envelope.result.anchors)) {
-    throw new TypeError('comment_anchor_multi.result.anchors 缺失');
-  }
-  return envelope.result.anchors;
 }

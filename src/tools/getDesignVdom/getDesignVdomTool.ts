@@ -78,7 +78,7 @@ function toVdomReply(comment: DesignComment, includeRead: boolean): VdomReply {
   const value: VdomReply = {
     id: comment.id,
     name: comment.user.name,
-    content: comment.content,
+    content: commentContent(comment),
     date,
   };
 
@@ -102,6 +102,12 @@ function toVdomComment(
     y,
     lid: document.elementFromPoint(x, y)?.lid,
   };
+}
+
+/** 画板评论正文取富文本 HTML（@ 提及在 span 里）；空 contenteditable 会传 `<br>`，此时回退纯文本 content。 */
+function commentContent(comment: DesignComment): string {
+  const rich = comment.content_rich_text;
+  return rich && rich !== '<br>' ? rich : comment.content;
 }
 
 function selectComments(comments: readonly DesignComment[], mode: 'unread' | 'read' | 'all') {

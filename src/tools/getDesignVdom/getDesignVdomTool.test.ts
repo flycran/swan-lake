@@ -320,6 +320,40 @@ describe('getDesignVdomTool', () => {
     ]);
   });
 
+  it('评论正文保留富文本 HTML 和提及，富文本为 <br> 时回退纯文本', async () => {
+    const mention =
+      '&nbsp;<span contenteditable="false" lh-user-id="user-2">@Flycran</span>&nbsp;提及回复';
+    mockedLoad.mockResolvedValue({
+      info: {},
+      version: {
+        comments: [
+          designComment({
+            id: 'mention',
+            content: ' @Flycran 提及回复',
+            content_rich_text: mention,
+            replies: [
+              designComment({
+                id: 'placeholder',
+                content: '画板内评论',
+                content_rich_text: '<br>',
+              }),
+            ],
+          }),
+        ],
+      },
+      tree: textNode([]),
+    } as never);
+
+    const comments = JSON.parse(jsonBlock(await callGetDesignVdom(client)));
+
+    expect(comments).toHaveLength(1);
+    expect(comments[0]).toMatchObject({
+      id: 'mention',
+      content: mention,
+      replies: [{ id: 'placeholder', content: '画板内评论' }],
+    });
+  });
+
   it('comments=none 不输出评论块', async () => {
     mockedLoad.mockResolvedValue({
       info: {},
