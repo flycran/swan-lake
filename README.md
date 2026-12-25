@@ -253,6 +253,35 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
       <td><code>compareDesignImage</code></td>
       <td>设计图与实现截图对比，返回差异区域与候选图层</td>
     </tr>
+    <tr>
+      <td rowspan="7">评论</td>
+      <td><code>searchTeamUsers</code></td>
+      <td>按关键词搜索团队成员，用于评论 @ 提及查用户 id</td>
+    </tr>
+    <tr>
+      <td><code>createBoardComment</code></td>
+      <td>在总看板新建评论或回复</td>
+    </tr>
+    <tr>
+      <td><code>updateBoardComment</code></td>
+      <td>编辑总看板评论或回复正文</td>
+    </tr>
+    <tr>
+      <td><code>deleteBoardComment</code></td>
+      <td>删除总看板评论或回复</td>
+    </tr>
+    <tr>
+      <td><code>createImageComment</code></td>
+      <td>在画板新建评论或回复</td>
+    </tr>
+    <tr>
+      <td><code>updateImageComment</code></td>
+      <td>编辑画板评论或回复正文</td>
+    </tr>
+    <tr>
+      <td><code>deleteImageComment</code></td>
+      <td>删除画板评论或回复</td>
+    </tr>
   </tbody>
 </table>
 

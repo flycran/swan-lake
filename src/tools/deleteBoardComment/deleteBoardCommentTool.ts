@@ -1,0 +1,42 @@
+import type { McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod/v4';
+import { deleteComment } from '../../api';
+import { findBoardComment, loadProjectComments } from '../../lanhu/comment/board';
+import { ToolError, toolWrap } from '../../tool-result';
+import { unwrap } from '../../utils/request-result-helpers';
+import { project_id } from '../../utils/schema';
+import deleteBoardCommentDescription from './deleteBoardComment.md' with { type: 'text' };
+
+const inputSchema = z.object({
+  project_id,
+  comment_id: z.string().min(1).describe('要删除的评论或回复 id（来自 getProjectBoardMap 输出）'),
+});
+
+export type deleteBoardCommentParams = z.output<typeof inputSchema>;
+
+export function deleteBoardCommentTool(server: McpServer) {
+  server.registerTool(
+    'deleteBoardComment',
+    {
+      title: 'deleteBoardComment',
+      description: deleteBoardCommentDescription,
+      inputSchema,
+    },
+    toolWrap(async ({ project_id, comment_id }) => {
+      const source = await loadProjectComments(project_id);
+      const found = findBoardComment(source, comment_id);
+      if (!found) throw new ToolError(`评论不存在：${comment_id}`);
+
+      unwrap(
+        await deleteComment({
+          body: {
+            comment_id,
+            resource_id: found.anchor.resource_id,
+            resource_type: found.anchor.resource_type,
+          },
+        }),
+      );
+      return { deleted: true, comment_id };
+    }),
+  );
+}

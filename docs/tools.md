@@ -17,6 +17,7 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 - **读设计图**：`getDesignVdom` 拿底图、虚拟 DOM 和评论；要精确数值时 `runDesignRuntime`；要资产时 `downloadDesignImage` / `downloadDesignSlice` / `getDesignNodeImage`。后两类工具按 `getDesignVdom` 输出的 `lid` 导出或截图，`downloadDesignSlice` 省略 `lids` 时导出整张画板的全部切图。
 - **设计图转代码**：`generateDesignCode` 直接按蓝湖的转代码元数据生成 HTML / CSS / Tailwind；画板需已开启该能力。
 - **走查**：`compareDesignImage`。输入是设计图和实现截图，输出的候选 `lid` 可以回到 `getDesignVdom` / `runDesignRuntime` 看样式。
+- **写评论**：总看板评论用 `createBoardComment` / `updateBoardComment` / `deleteBoardComment`，画板评论用 `createImageComment` / `updateImageComment` / `deleteImageComment`；读评论仍走 `getProjectBoardMap`（总看板）和 `getDesignVdom`（画板）。两套评论互不可见；正文里的 @ 提及统一写成 `@[昵称](用户 id)`，用户 id 用 `searchTeamUsers` 查。
 
 定位项目是多数任务的前置；总看板和产品文档共同构成产品资料，设计图用于查看具体页面；设计图转代码和走查都以具体画板为起点。
 

@@ -34,6 +34,9 @@ export const image_id = z
   )
   .optional()
   .describe('画板ID，传入后忽略 name');
+export const image_id_required = image_id
+  .unwrap()
+  .describe('画板ID，可通过 listProjectImages / getDesignVdom 的 image_id 获取');
 export const name = z
   .string()
   .min(1)

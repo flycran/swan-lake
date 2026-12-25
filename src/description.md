@@ -20,3 +20,4 @@
 - 查看和还原设计图：`getDesignVdom` 拿底图、虚拟 DOM 和评论；需要精确数值或筛选时用 `runDesignRuntime`；整图用 `downloadDesignImage`，切图用 `downloadDesignSlice`，任意节点截图用 `getDesignNodeImage`。
 - 生成设计图代码： `listProjectImages` / `getProjectBoardMap` 的 `codegen: true` 表示支持转代码功能，使用 `generateDesignCode` 生成 HTML / CSS 或 Tailwind 代码。
 - 还原后视觉走查：`compareDesignImage`。
+- 写评论：总看板评论用 `createBoardComment` / `updateBoardComment` / `deleteBoardComment`，画板评论用 `createImageComment` / `updateImageComment` / `deleteImageComment`（两套评论互不可见；读评论分别用 `getProjectBoardMap` 和 `getDesignVdom`）。评论正文里的 @ 提及写成 `@[昵称](用户 id)`，用户 id 用 `searchTeamUsers` 查。

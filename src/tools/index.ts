@@ -1,5 +1,9 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { compareDesignImageTool } from './compareDesignImage/compareDesignImageTool';
+import { createBoardCommentTool } from './createBoardComment/createBoardCommentTool';
+import { createImageCommentTool } from './createImageComment/createImageCommentTool';
+import { deleteBoardCommentTool } from './deleteBoardComment/deleteBoardCommentTool';
+import { deleteImageCommentTool } from './deleteImageComment/deleteImageCommentTool';
 import { downloadDesignImageTool } from './downloadDesignImage/downloadDesignImageTool';
 import { downloadDesignSliceTool } from './downloadDesignSlice/downloadDesignSliceTool';
 import { downloadProductDocumentsTool } from './downloadProductDocuments/downloadProductDocumentsTool';
@@ -15,6 +19,9 @@ import { listProjectSectorsTool } from './listProjectSectors/listProjectSectorsT
 import { listTeamProjectsTool } from './listTeamProjects/listTeamProjectsTool';
 import { listTeamsTool } from './listTeams/listTeamsTool';
 import { runDesignRuntimeTool } from './runDesignRuntime/runDesignRuntimeTool';
+import { searchTeamUsersTool } from './searchTeamUsers/searchTeamUsersTool';
+import { updateBoardCommentTool } from './updateBoardComment/updateBoardCommentTool';
+import { updateImageCommentTool } from './updateImageComment/updateImageCommentTool';
 
 /** 汇总注册全部工具，新增工具时在此追加 */
 export function registerTools(server: McpServer): void {
@@ -34,4 +41,11 @@ export function registerTools(server: McpServer): void {
   downloadProductDocumentsTool(server);
   getProductDocumentPagesTool(server);
   getProductDocumentPageTool(server);
+  searchTeamUsersTool(server);
+  createBoardCommentTool(server);
+  updateBoardCommentTool(server);
+  deleteBoardCommentTool(server);
+  createImageCommentTool(server);
+  updateImageCommentTool(server);
+  deleteImageCommentTool(server);
 }
