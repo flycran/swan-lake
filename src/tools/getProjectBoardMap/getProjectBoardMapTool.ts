@@ -11,7 +11,7 @@ import {
 import { buildBoardMap } from '../../lanhu/grouping/board-map';
 import { toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
-import { project_id, search, text_offset } from '../../utils/schema';
+import { no_cache, project_id, search, text_offset } from '../../utils/schema';
 import getProjectBoardMapDescription from './getProjectBoardMap.md' with { type: 'text' };
 
 // 契约没有 all/no-limit 参数；评论用单次无实际上限的 per_page 请求。
@@ -33,6 +33,7 @@ const inputSchema = z.object({
   include_links: z.boolean().default(true).describe('是否返回画板间连线，默认 true'),
   include_annotations: z.boolean().default(true).describe('是否返回画板评论，默认 true'),
   text_offset,
+  no_cache,
 });
 
 export type getProjectBoardMapParams = z.output<typeof inputSchema>;

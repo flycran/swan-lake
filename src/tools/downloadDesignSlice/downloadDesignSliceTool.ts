@@ -12,7 +12,7 @@ import {
 } from '../../lanhu/design/tree';
 import { ToolResult, toolWrap } from '../../tool-result';
 import { errorMessage, resolveImageTarget } from '../../utils/designTarget';
-import { image_id, lids, name, output, project_id, scale } from '../../utils/schema';
+import { image_id, lids, name, no_cache, output, project_id, scale } from '../../utils/schema';
 import downloadDesignSliceDescription from './downloadDesignSlice.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -30,6 +30,7 @@ const inputSchema = z.object({
     .describe('输出格式；PNG 返回图片，SVG 返回源码文本；auto 有 SVG 资源时导出 SVG，否则导出 PNG'),
   scale,
   output,
+  no_cache,
 });
 
 export type downloadDesignSliceParams = z.output<typeof inputSchema>;

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvelopeOfUserTeams } from '../../api';
 import { listUserTeams } from '../../api';
 import { createServer } from '../../server';
+import { createCachedFetch } from '../../utils/cache';
 
 vi.mock('../../api', () => ({
   listUserTeams: vi.fn(),
@@ -107,5 +108,42 @@ describe('listTeamsTool', () => {
     const result = await callTool();
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('boom');
+  });
+
+  it('no_cache 跳过缓存读取并刷新缓存，后续调用拿到新值', async () => {
+    let upstreamName = '旧名字';
+    let fetchCalls = 0;
+    const cachedFetch = createCachedFetch({
+      fetch: async () => {
+        fetchCalls += 1;
+        return new Response(
+          JSON.stringify({
+            code: '00000',
+            msg: 'success',
+            result: [{ id: rawTeams[0].id, name: upstreamName }],
+          }),
+          { headers: { 'content-type': 'application/json' } },
+        );
+      },
+    });
+    mockedApi.listUserTeams.mockImplementation(
+      async () =>
+        ({
+          data: await (await cachedFetch('https://lanhuapp.com/api/user/teams')).json(),
+        }) as never,
+    );
+
+    expect(payloadOf(await callTool()).teams).toEqual([{ id: rawTeams[0].id, name: '旧名字' }]);
+    expect(payloadOf(await callTool()).teams).toEqual([{ id: rawTeams[0].id, name: '旧名字' }]);
+    expect(fetchCalls).toBe(1);
+
+    upstreamName = '新名字';
+    expect(payloadOf(await callTool({ no_cache: true })).teams).toEqual([
+      { id: rawTeams[0].id, name: '新名字' },
+    ]);
+    expect(fetchCalls).toBe(2);
+
+    expect(payloadOf(await callTool()).teams).toEqual([{ id: rawTeams[0].id, name: '新名字' }]);
+    expect(fetchCalls).toBe(2);
   });
 });

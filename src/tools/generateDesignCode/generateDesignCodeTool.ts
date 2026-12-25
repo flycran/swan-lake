@@ -5,7 +5,7 @@ import { loadCodeMetadata } from '../../lanhu/codegen/load';
 import { ToolResult, toolWrap } from '../../tool-result';
 import type { AppMimeType } from '../../utils/assetOutput';
 import { resolveImageTarget } from '../../utils/designTarget';
-import { image_id, name, project_id, textOutput } from '../../utils/schema';
+import { image_id, name, no_cache, project_id, textOutput } from '../../utils/schema';
 import generateDesignCodeDescription from './generateDesignCode.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -19,6 +19,7 @@ const inputSchema = z.object({
     .describe(
       '样式输出格式：css（默认）分开返回 HTML 和 CSS；inline 把样式写入 style 属性；tailwind 返回 Tailwind 工具类 HTML',
     ),
+  no_cache,
 });
 
 export type generateDesignCodeParams = z.output<typeof inputSchema>;

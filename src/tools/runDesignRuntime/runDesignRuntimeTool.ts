@@ -5,7 +5,7 @@ import { runScript } from '../../lanhu/render/runtime';
 import { buildVirtualDOM } from '../../lanhu/render/vdom';
 import { ToolResult, toolWrap } from '../../tool-result';
 import { resolveImageTarget } from '../../utils/designTarget';
-import { css_vars, image_id, name, project_id } from '../../utils/schema';
+import { css_vars, image_id, name, no_cache, project_id } from '../../utils/schema';
 import runDesignRuntimeDescription from './runDesignRuntime.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -14,6 +14,7 @@ const inputSchema = z.object({
   name,
   code: z.string().min(1).describe('在画板虚拟 DOM 上执行的 JS 代码'),
   css_vars,
+  no_cache,
 });
 
 export type runDesignRuntimeParams = z.output<typeof inputSchema>;

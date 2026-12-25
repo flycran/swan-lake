@@ -95,6 +95,13 @@ export const text_offset = z
     '只在响应过长被客户端拒绝时使用：跳过结果开头 N 个字符，并强制按文本返回（JSON 结构会被破坏）。每次调用重新执行工具，不是续读',
   );
 
+export const no_cache = z
+  .boolean()
+  .optional()
+  .describe(
+    '跳过缓存读取：传 true 时本次调用跳过所有请求的缓存读取，直接请求上游并用新响应刷新缓存；不传则正常命中缓存',
+  );
+
 export const doc_id = z
   .string()
   .regex(

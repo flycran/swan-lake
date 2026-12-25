@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import QuickLRU from 'quick-lru';
 
 /** fetch 的调用签名；bun 类型下的 typeof fetch 额外要求静态 preconnect，这里只约束调用形态 */
@@ -7,6 +8,36 @@ export const DEFAULT_CACHE_TTL_MS = 10 * 60_000;
 export const DEFAULT_CACHE_MAX_ENTRIES = 200;
 /** 不缓存过大的响应，避免设计大 JSON 撑爆内存 */
 export const DEFAULT_MAX_RESPONSE_BYTES = 1 * 1024 * 1024;
+
+/**
+ * 解析 CLI `--cache-ttl`（秒）为 createCachedFetch 的 ttlMs：不传取默认 10 分钟，0 表示禁用缓存。
+ * 只接受非负整数秒。
+ */
+export function parseCacheTtlMs(raw: string | number | undefined): number {
+  if (raw === undefined) return DEFAULT_CACHE_TTL_MS;
+  const text = String(raw).trim();
+  const seconds = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(seconds * 1000)) {
+    throw new Error(`无效的 --cache-ttl：${raw}，需要非负整数秒（0 表示禁用缓存）`);
+  }
+  return seconds * 1000;
+}
+
+/** 读型 POST 白名单：这些 pathname 的 POST 与 GET 一样参与缓存 */
+export const READONLY_POST_PATHS: ReadonlySet<string> = new Set([
+  '/workbench/api/workbench/abstractfile/list',
+  '/api/comment/v1/anchor/multi',
+]);
+
+/** 当前调用是否跳过缓存读取；用 AsyncLocalStorage 按调用隔离，并发调用互不影响 */
+const skipCacheRead = new AsyncLocalStorage<true>();
+
+/**
+ * 在 fn 执行期间跳过缓存读取：请求照常发往上游，成功响应仍写入缓存刷新旧条目。
+ */
+export function runWithoutCacheRead<T>(fn: () => T): T {
+  return skipCacheRead.run(true, fn);
+}
 
 export interface CachedFetchOptions {
   ttlMs?: number;
@@ -26,14 +57,21 @@ interface CachedResponse {
 }
 
 /**
- * 在 fetch 层缓存 GET 响应。
+ * 在 fetch 层缓存 GET 和只读 POST 响应。
+ * 只读 POST 的缓存 key 包含请求体原文，同 URL 不同 body 互不影响。
+ * 被 runWithoutCacheRead 包裹的调用跳过缓存读取，成功响应仍会写入缓存。
+ * ttlMs 为 0 表示禁用缓存：不读也不写。
  */
 export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
   const doFetch = options.fetch ?? globalThis.fetch;
-  const cache = new QuickLRU<string, CachedResponse>({
-    maxSize: options.maxEntries ?? DEFAULT_CACHE_MAX_ENTRIES,
-    maxAge: options.ttlMs ?? DEFAULT_CACHE_TTL_MS,
-  });
+  const ttlMs = options.ttlMs ?? DEFAULT_CACHE_TTL_MS;
+  const cache =
+    ttlMs === 0
+      ? undefined
+      : new QuickLRU<string, CachedResponse>({
+          maxSize: options.maxEntries ?? DEFAULT_CACHE_MAX_ENTRIES,
+          maxAge: ttlMs,
+        });
   const maxResponseBytes = options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
   const varyHeaders = (options.varyHeaders ?? ['cookie', 'authorization']).map((name) =>
     name.toLowerCase(),
@@ -42,16 +80,28 @@ export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
   return async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
 
-    // 只缓存 GET
-    if (request.method !== 'GET') {
+    if (!cache) {
+      return doFetch(request);
+    }
+
+    const isPost = request.method === 'POST';
+    // GET 全部缓存，POST 只缓存白名单内的读接口
+    if (
+      request.method !== 'GET' &&
+      !(isPost && READONLY_POST_PATHS.has(new URL(request.url).pathname))
+    ) {
       return doFetch(request);
     }
 
     // 不同 Cookie / Authorization 视为不同缓存，避免账号串数据
     const vary = varyHeaders.map((name) => `${name}=${request.headers.get(name) ?? ''}`).join('&');
-    const key = `${request.url}#${vary}`;
+    // POST 的 body 只能读一次：clone 后读取，原始 request 的 body 仍可发给上游
+    const key = isPost
+      ? `${request.url}#POST#${vary}#${await request.clone().text()}`
+      : `${request.url}#${vary}`;
 
-    const hit = cache.get(key);
+    // no_cache 调用只跳过读取，下面的缓存写入照常进行
+    const hit = skipCacheRead.getStore() ? undefined : cache.get(key);
     if (hit) {
       return new Response(hit.body, {
         status: hit.status,
@@ -62,7 +112,7 @@ export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
 
     const response = await doFetch(request);
 
-    // 只缓存成功的 GET；204/205 无 body，构造带 body 的 Response 会抛错
+    // 只缓存成功的 GET / 只读 POST；204/205 无 body，构造带 body 的 Response 会抛错
     if (response.ok && response.status !== 204 && response.status !== 205) {
       const body = await response.clone().arrayBuffer();
       if (body.byteLength <= maxResponseBytes) {

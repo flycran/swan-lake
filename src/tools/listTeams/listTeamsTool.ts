@@ -4,7 +4,7 @@ import { listUserTeams } from '../../api';
 import { toolWrap } from '../../tool-result';
 import { paginateSlice } from '../../utils';
 import { unwrap } from '../../utils/request-result-helpers';
-import { limit, offset, search, text_offset } from '../../utils/schema';
+import { limit, no_cache, offset, search, text_offset } from '../../utils/schema';
 import listTeamsDescription from './listTeams.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -12,6 +12,7 @@ const inputSchema = z.object({
   offset,
   search,
   text_offset,
+  no_cache,
 });
 
 export type listTeamsParams = z.output<typeof inputSchema>;
