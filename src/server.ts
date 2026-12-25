@@ -7,7 +7,7 @@ import { registerTools } from './tools';
 export interface ServerOptions {
   /** serverInfo.name 后缀，最终名称为 swan-lake-<suffix> */
   nameSuffix?: string;
-  /** 是否注册写入类工具（评论增删改）；默认关闭，需要通过 `--write` 显式开启 */
+  /** 是否注册评论写入工具（增删改） */
   writable?: boolean;
 }
 

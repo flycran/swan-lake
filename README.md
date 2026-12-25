@@ -112,7 +112,7 @@ Swan Lake 内置项目和团队查询能力，需要的时候 Agent 可以自主
 
 部分 Agent 会用 MCP `initialize` 响应里的 `serverInfo.name`（而不是配置里的实例名）给工具加命名空间。默认名称是 `swan-lake`，多实例共存时可在 MCP 配置的 `args` 里加 `--name-suffix <后缀>`，名称会变成 `swan-lake-<后缀>`，例如 `--name-suffix account-a` 对应 `swan-lake-account-a`。
 
-写入类工具（评论的增删改：`createBoardComment` / `updateBoardComment` / `deleteBoardComment` / `createImageComment` / `updateImageComment` / `deleteImageComment`）默认**不注册**，需要在 MCP 配置的 `args` 里显式加 `--write` 才会开启。`--write` 会真实写入/删除蓝湖评论，请只在需要的实例上开启；不开启时这些工具在工具列表里直接不存在。
+写入类工具（评论的增删改：`createBoardComment` / `updateBoardComment` / `deleteBoardComment` / `createImageComment` / `updateImageComment` / `deleteImageComment`）默认不注册，按需在 MCP 配置的 `args` 里加 `--write` 开启。
 
 ## 📋要求
 
@@ -291,7 +291,7 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
   </tbody>
 </table>
 
-详见[tools.md](docs/tools.md)。评论的写入类工具需要启动参数 `--write` 才会注册（默认不可用）。
+详见[tools.md](docs/tools.md)。评论写入类工具需加 `--write` 启动参数。
 
 ## 🔒安全提示
 

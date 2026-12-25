@@ -13,7 +13,7 @@ cli
   .command('')
   .option('--name-suffix <suffix>', 'serverInfo.name 后缀，最终名称为 swan-lake-<suffix>')
   .option('--cache-ttl <seconds>', '响应缓存时长（秒），0 表示禁用缓存，默认 600')
-  .option('--write', '开启写入类工具（评论增删改）；默认关闭，不传时不注册这些工具')
+  .option('--write', '开启评论写入类工具（增删改）')
   .action((options: { nameSuffix?: string; cacheTtl?: string | number; write?: boolean }) => {
     let ttlMs: number;
     try {
