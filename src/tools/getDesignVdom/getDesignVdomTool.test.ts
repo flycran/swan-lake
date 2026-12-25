@@ -241,7 +241,7 @@ describe('getDesignVdomTool', () => {
     expect(result.content.some((block: { type: string }) => block.type === 'image')).toBe(true);
   });
 
-  it('默认返回未读评论，坐标换算为画板整数坐标并命中最近节点', async () => {
+  it('默认返回未读评论，x/y 换算为卡片逻辑尺寸，lid 按设计坐标命中最近节点', async () => {
     const tree: SketchLayerNode = {
       id: 'root',
       parentID: null,
@@ -263,7 +263,11 @@ describe('getDesignVdomTool', () => {
         },
       ],
     };
-    mockedLoad.mockResolvedValue({ info: {}, version: { id: 'version' }, tree } as never);
+    mockedLoad.mockResolvedValue({
+      info: { width: 100, height: 50 },
+      version: { id: 'version' },
+      tree,
+    } as never);
     mockComments([
       designComment({
         id: 'unread',
@@ -282,8 +286,8 @@ describe('getDesignVdomTool', () => {
       content: '间距不对',
       date: '2026-12-16T17:22:21.000Z',
       from_self: true,
-      x: 123,
-      y: 65,
+      x: 61,
+      y: 32,
       lid: 'comment-target',
       replies: [
         {
@@ -422,10 +426,13 @@ describe('getDesignVdomTool', () => {
     mockComments([designComment({ id: 'unread' })]);
 
     const result = await callGetDesignVdom(client, { comments: 'none' });
-    const blocks = result.content.filter((block: { type: string }) => block.type === 'text');
+    const text = result.content
+      .filter((block: { type: string }) => block.type === 'text')
+      .map((block: { text: string }) => block.text)
+      .join('\n');
 
-    expect(blocks).toHaveLength(1);
-    expect(blocks[0].text).not.toContain('```json');
+    expect(text).toContain('```html');
+    expect(text).not.toContain('```json');
   });
 
   it('画板支持设计图转代码时追加 generateDesignCode 提示', async () => {

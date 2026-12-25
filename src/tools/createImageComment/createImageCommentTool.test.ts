@@ -3,6 +3,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DesignComment, EnvelopeOfProjectImages, ImageCommentList } from '../../api';
 import { createImageComment, listImageComments, listProjectImages } from '../../api';
+import { loadDesignTree } from '../../lanhu/design/load';
 import { createServer } from '../../server';
 
 vi.mock('../../api', () => ({
@@ -10,6 +11,8 @@ vi.mock('../../api', () => ({
   listImageComments: vi.fn(),
   listProjectImages: vi.fn(),
 }));
+
+vi.mock('../../lanhu/design/load', () => ({ loadDesignTree: vi.fn() }));
 
 const mockedApi = vi.mocked({ createImageComment, listImageComments, listProjectImages });
 
@@ -71,6 +74,9 @@ beforeEach(async () => {
   vi.clearAllMocks();
   mockedApi.listProjectImages.mockResolvedValue({ data: imagesEnvelope } as never);
   mockedApi.listImageComments.mockResolvedValue({ data: commentsResult([]) } as never);
+  vi.mocked(loadDesignTree).mockResolvedValue({
+    tree: { width: 1440, height: 1160, children: [] },
+  } as never);
   mockedApi.createImageComment.mockImplementation((async (options: any) => {
     const created = designComment({ id: options.body.comment_id });
     const result = options.body.reply_id
@@ -177,17 +183,59 @@ describe('createImageCommentTool', () => {
       content: 'x',
     });
     expect(mixed.isError).toBe(true);
-    expect(mixed.content[0].text).toContain('回复评论不需要 x / y');
+    expect(mixed.content[0].text).toContain('回复评论不需要 lid / x / y');
 
     const missing = await callTool({ project_id, image_id, content: 'x' });
     expect(missing.isError).toBe(true);
-    expect(missing.content[0].text).toContain('新建评论需要 x、y');
+    expect(missing.content[0].text).toContain('新建评论需要 lid（图层右上角），或 x、y');
+  });
+
+  it('传 lid：按该图层的右上角换算 position_x / position_y', async () => {
+    vi.mocked(loadDesignTree).mockResolvedValue({
+      tree: {
+        id: 'root',
+        left: 0,
+        top: 0,
+        width: 1440,
+        height: 1160,
+        children: [{ id: 'layer-1', left: 100, top: 200, width: 300, height: 80, children: [] }],
+      },
+    } as never);
+
+    const result = await callTool({ project_id, image_id, lid: 'layer-1', content: '挂在图层上' });
+
+    expect(result.isError).toBeUndefined();
+    expect(mockedApi.createImageComment).toHaveBeenCalledWith({
+      body: expect.objectContaining({
+        position_x: 400 / 1440,
+        position_y: 200 / 1160,
+      }),
+    });
+  });
+
+  it('lid 与 x / y 不能混用，未知 lid 报错', async () => {
+    const mixed = await callTool({
+      project_id,
+      image_id,
+      lid: 'layer-1',
+      x: 1,
+      y: 1,
+      content: 'x',
+    });
+    expect(mixed.isError).toBe(true);
+    expect(mixed.content[0].text).toContain('传了 lid 就不需要 x / y');
+
+    const unknown = await callTool({ project_id, image_id, lid: 'no-such-layer', content: 'x' });
+    expect(unknown.isError).toBe(true);
+    expect(unknown.content[0].text).toContain('图层不存在：no-such-layer');
   });
 
   it('坐标越界或画板不存在时报错', async () => {
     const outOfRange = await callTool({ project_id, image_id, x: 999, y: 10, content: 'x' });
     expect(outOfRange.isError).toBe(true);
     expect(outOfRange.content[0].text).toContain('不在画板');
+    expect(outOfRange.content[0].text).toContain('卡片逻辑尺寸 100×50');
+    expect(outOfRange.content[0].text).toContain('设计坐标 1440×1160');
 
     const missingImage = await callTool({
       project_id,

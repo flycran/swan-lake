@@ -63,15 +63,16 @@ type VdomComment = VdomReply & {
   lid?: string;
 };
 
-interface BoardSize {
+interface Size {
   width: number;
   height: number;
 }
 
-function toBoardPoint(comment: DesignComment, board: BoardSize) {
+/** 百分比 → 像素坐标。评论对外用卡片逻辑尺寸，`lid` 命中用设计坐标，两者只差一个百分比。 */
+function toPoint(comment: DesignComment, size: Size) {
   return {
-    x: Math.trunc((comment.position_x ?? 0) * board.width),
-    y: Math.trunc((comment.position_y ?? 0) * board.height),
+    x: Math.trunc((comment.position_x ?? 0) * size.width),
+    y: Math.trunc((comment.position_y ?? 0) * size.height),
   };
 }
 
@@ -102,16 +103,18 @@ function toVdomReply(
 function toVdomComment(
   comment: DesignComment,
   document: LanhuDocument,
-  board: BoardSize,
+  card: Size,
+  design: Size,
   includeRead: boolean,
   currentUserId: string | undefined,
 ): VdomComment {
-  const { x, y } = toBoardPoint(comment, board);
+  const { x, y } = toPoint(comment, card);
+  const hit = toPoint(comment, design);
   return {
     ...toVdomReply(comment, includeRead, currentUserId),
     x,
     y,
-    lid: document.elementFromPoint(x, y)?.lid,
+    lid: document.elementFromPoint(hit.x, hit.y)?.lid,
   };
 }
 
@@ -153,7 +156,11 @@ export function getDesignVdomTool(server: McpServer) {
           ToolResult.image(asset.data, asset.mimeType);
         }
         ToolResult.code(formatHtml(document.body), 'html');
-        const board = { width: tree.width ?? 0, height: tree.height ?? 0 };
+        const design = { width: tree.width ?? 0, height: tree.height ?? 0 };
+        const card = { width: info.width ?? 0, height: info.height ?? 0 };
+        ToolResult.notice(
+          `画板尺寸：设计坐标 ${design.width}×${design.height}，卡片逻辑尺寸 ${card.width}×${card.height}`,
+        );
         if (comments !== 'none') {
           try {
             const [versionComments, currentUserId] = await Promise.all([
@@ -161,7 +168,7 @@ export function getDesignVdomTool(server: McpServer) {
               tryGetCurrentUserId(),
             ]);
             const vdomComments = selectComments(versionComments, comments).map((comment) =>
-              toVdomComment(comment, document, board, comments === 'all', currentUserId),
+              toVdomComment(comment, document, card, design, comments === 'all', currentUserId),
             );
             ToolResult.code(JSON.stringify(vdomComments, null, 2), 'json');
           } catch (error) {
