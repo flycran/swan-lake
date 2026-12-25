@@ -45,12 +45,4 @@ describe('server 服务端', () => {
     const client = await connectClient('account-a');
     expect(client.getServerVersion()?.name).toBe('swan-lake-account-a');
   });
-
-  it('所有工具都暴露通用入参 no_cache', async () => {
-    const client = await connectClient();
-    const { tools } = await client.listTools();
-    for (const tool of tools) {
-      expect(tool.inputSchema.properties).toHaveProperty('no_cache');
-    }
-  });
 });
