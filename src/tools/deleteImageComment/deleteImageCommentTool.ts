@@ -5,13 +5,14 @@ import { findImageComment, loadImageComments } from '../../lanhu/comment/image';
 import { getCurrentUserId } from '../../lanhu/comment/user';
 import { ToolError, toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
-import { image_id_required, project_id } from '../../utils/schema';
+import { image_id_required, no_cache, project_id } from '../../utils/schema';
 import deleteImageCommentDescription from './deleteImageComment.md' with { type: 'text' };
 
 const inputSchema = z.object({
   project_id,
   image_id: image_id_required,
   comment_id: z.string().min(1).describe('要删除的评论或回复 id（来自 getDesignVdom 输出）'),
+  no_cache,
 });
 
 export type deleteImageCommentParams = z.output<typeof inputSchema>;

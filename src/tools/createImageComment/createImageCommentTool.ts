@@ -6,7 +6,7 @@ import { findImageComment, loadImageComments, postImageComment } from '../../lan
 import { buildImageCommentText } from '../../lanhu/comment/text';
 import { ToolError, toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
-import { image_id_required, project_id } from '../../utils/schema';
+import { image_id_required, no_cache, project_id } from '../../utils/schema';
 import createImageCommentDescription from './createImageComment.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -31,6 +31,7 @@ const inputSchema = z.object({
     .number()
     .optional()
     .describe('新建根评论时的画板内坐标 y（px，与 getDesignVdom 评论的 y 同坐标系）'),
+  no_cache,
 });
 
 export type createImageCommentParams = z.output<typeof inputSchema>;

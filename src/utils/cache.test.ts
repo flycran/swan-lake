@@ -7,7 +7,12 @@ afterEach(() => {
 
 const ABSTRACT_FILE_LIST_URL = 'https://lanhuapp.com/workbench/api/workbench/abstractfile/list';
 const COMMENT_ANCHOR_MULTI_URL = 'https://lanhuapp.com/api/comment/v1/anchor/multi';
-const READONLY_POST_URLS = [ABSTRACT_FILE_LIST_URL, COMMENT_ANCHOR_MULTI_URL];
+const COMMENT_RESOURCE_MULTI_URL = 'https://lanhuapp.com/api/comment/v1/comment/resource/multi';
+const READONLY_POST_URLS = [
+  ABSTRACT_FILE_LIST_URL,
+  COMMENT_ANCHOR_MULTI_URL,
+  COMMENT_RESOURCE_MULTI_URL,
+];
 
 function jsonResponse(body: string, init?: ResponseInit): Response {
   return new Response(body, {

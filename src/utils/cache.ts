@@ -27,6 +27,8 @@ export function parseCacheTtlMs(raw: string | number | undefined): number {
 export const READONLY_POST_PATHS: ReadonlySet<string> = new Set([
   '/workbench/api/workbench/abstractfile/list',
   '/api/comment/v1/anchor/multi',
+  '/api/comment/v1/comment/multi',
+  '/api/comment/v1/comment/resource/multi',
 ]);
 
 /** 当前调用是否跳过缓存读取；用 AsyncLocalStorage 按调用隔离，并发调用互不影响 */

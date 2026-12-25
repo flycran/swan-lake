@@ -6,7 +6,7 @@ import { buildBoardCommentText } from '../../lanhu/comment/text';
 import { getCurrentUserId } from '../../lanhu/comment/user';
 import { ToolError, toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
-import { project_id } from '../../utils/schema';
+import { no_cache, project_id } from '../../utils/schema';
 import updateBoardCommentDescription from './updateBoardComment.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -16,6 +16,7 @@ const inputSchema = z.object({
     .string()
     .min(1)
     .describe('新的正文；@ 提及写成 @[昵称](用户 id)；普通 @昵称 不会变成提及'),
+  no_cache,
 });
 
 export type updateBoardCommentParams = z.output<typeof inputSchema>;

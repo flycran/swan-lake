@@ -6,7 +6,7 @@ import { findBoardComment, loadProjectComments } from '../../lanhu/comment/board
 import { buildBoardCommentText } from '../../lanhu/comment/text';
 import { ToolError, toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
-import { image_id_required, project_id } from '../../utils/schema';
+import { image_id_required, no_cache, project_id } from '../../utils/schema';
 import createBoardCommentDescription from './createBoardComment.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -31,6 +31,7 @@ const inputSchema = z.object({
     .number()
     .optional()
     .describe('新建评论时的总看板坐标 y（与 getProjectBoardMap 输出里的 y 同坐标系）'),
+  no_cache,
 });
 
 export type createBoardCommentParams = z.output<typeof inputSchema>;

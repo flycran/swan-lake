@@ -6,7 +6,7 @@ import { buildImageCommentText } from '../../lanhu/comment/text';
 import { getCurrentUserId } from '../../lanhu/comment/user';
 import { ToolError, toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
-import { image_id_required, project_id } from '../../utils/schema';
+import { image_id_required, no_cache, project_id } from '../../utils/schema';
 import updateImageCommentDescription from './updateImageComment.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -17,6 +17,7 @@ const inputSchema = z.object({
     .string()
     .min(1)
     .describe('新的正文；@ 提及写成 @[昵称](用户 id)；普通 @昵称 不会变成提及'),
+  no_cache,
 });
 
 export type updateImageCommentParams = z.output<typeof inputSchema>;
