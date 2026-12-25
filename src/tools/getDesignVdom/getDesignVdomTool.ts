@@ -8,7 +8,7 @@ import { formatHtml } from '../../lanhu/render/format';
 import { buildVirtualDOM, type LanhuDocument } from '../../lanhu/render/vdom';
 import { ToolResult, toolWrap } from '../../tool-result';
 import { resolveImageTarget } from '../../utils/designTarget';
-import { css_vars, image_id, name, project_id } from '../../utils/schema';
+import { css_vars, image_id, name, no_cache, project_id } from '../../utils/schema';
 import getDesignVdomDescription from './getDesignVdom.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -38,6 +38,7 @@ const inputSchema = z.object({
       '评论返回模式：none 不返回评论；unread（默认）只返回未读，read 只返回已读，all 返回全部并额外输出 read',
     ),
   css_vars,
+  no_cache,
 });
 
 export type getDesignVdomParams = z.output<typeof inputSchema>;

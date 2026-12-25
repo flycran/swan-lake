@@ -29,7 +29,7 @@ import {
 import { loadDesignTree } from '../../lanhu/design/load';
 import { ToolResult, toolWrap } from '../../tool-result';
 import { resolveImageTarget } from '../../utils/designTarget';
-import { image_id, name, output, project_id } from '../../utils/schema';
+import { image_id, name, no_cache, output, project_id } from '../../utils/schema';
 import compareDesignImageDescription from './compareDesignImage.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -99,6 +99,7 @@ const inputSchema = z.object({
     .default(10_000_000)
     .describe('对比画布像素上限，超出时等比缩小，默认 1000 万'),
   output,
+  no_cache,
 });
 
 export type compareDesignImageParams = z.output<typeof inputSchema>;

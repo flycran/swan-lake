@@ -8,7 +8,7 @@ import { renderDocumentPage } from '../../lanhu/document/browser/render';
 import { documentStoreDir } from '../../lanhu/document/store';
 import { ToolResult, toolWrap } from '../../tool-result';
 import { BrowserMissingError } from '../../utils/browser';
-import { doc_id, output, page_file, project_id, textOutput } from '../../utils/schema';
+import { doc_id, no_cache, output, page_file, project_id, textOutput } from '../../utils/schema';
 import getProductDocumentPageDescription from './getProductDocumentPage.md' with { type: 'text' };
 
 export const page_format = z
@@ -25,6 +25,7 @@ const inputSchema = z.object({
   format: page_format,
   output,
   textOutput,
+  no_cache,
 });
 
 export type getProductDocumentPageParams = z.output<typeof inputSchema>;

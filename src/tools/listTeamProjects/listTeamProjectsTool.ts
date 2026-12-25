@@ -4,7 +4,7 @@ import { listTeamProjects } from '../../api';
 import { toolWrap } from '../../tool-result';
 import { paginateSlice } from '../../utils';
 import { unwrap } from '../../utils/request-result-helpers';
-import { limit, offset, search, team_id_required, text_offset } from '../../utils/schema';
+import { limit, no_cache, offset, search, team_id_required, text_offset } from '../../utils/schema';
 import listTeamProjectsDescription from './listTeamProjects.md' with { type: 'text' };
 
 const parent_id = z
@@ -23,6 +23,7 @@ const inputSchema = z.object({
   offset,
   search,
   text_offset,
+  no_cache,
 });
 
 export type listTeamProjectsParams = z.output<typeof inputSchema>;

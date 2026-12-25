@@ -4,7 +4,7 @@ import { downloadDesignImage } from '../../lanhu/asset/download';
 import { loadDesignTree } from '../../lanhu/design/load';
 import { ToolResult, toolWrap } from '../../tool-result';
 import { resolveImageTarget } from '../../utils/designTarget';
-import { board_scale, image_id, name, output, project_id } from '../../utils/schema';
+import { board_scale, image_id, name, no_cache, output, project_id } from '../../utils/schema';
 import downloadDesignImageDescription from './downloadDesignImage.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -13,6 +13,7 @@ const inputSchema = z.object({
   name,
   scale: board_scale,
   output,
+  no_cache,
 });
 
 export type downloadDesignImageParams = z.output<typeof inputSchema>;

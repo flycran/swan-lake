@@ -7,7 +7,7 @@ import { loadDesignTree } from '../../lanhu/design/load';
 import { ToolError, ToolResult, toolWrap } from '../../tool-result';
 import { formatLayerFailures } from '../../utils';
 import { resolveImageTarget } from '../../utils/designTarget';
-import { image_id, lids, name, output, project_id, scale } from '../../utils/schema';
+import { image_id, lids, name, no_cache, output, project_id, scale } from '../../utils/schema';
 import getDesignNodeImageDescription from './getDesignNodeImage.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -17,6 +17,7 @@ const inputSchema = z.object({
   lids,
   scale,
   output,
+  no_cache,
 });
 
 export type getDesignNodeImageParams = z.output<typeof inputSchema>;

@@ -6,6 +6,7 @@ import { paginateSlice } from '../../utils';
 import { unwrap } from '../../utils/request-result-helpers';
 import {
   limit,
+  no_cache,
   offset,
   project_id,
   search,
@@ -21,6 +22,7 @@ const inputSchema = z.object({
   offset,
   search,
   text_offset,
+  no_cache,
 });
 
 export type listProductDocumentsParams = z.output<typeof inputSchema>;

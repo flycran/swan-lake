@@ -6,7 +6,15 @@ import { supportsCodegen } from '../../lanhu/codegen/model';
 import { toolWrap } from '../../tool-result';
 import { paginateSlice } from '../../utils';
 import { unwrap } from '../../utils/request-result-helpers';
-import { limit, offset, project_id, search, sector_id, text_offset } from '../../utils/schema';
+import {
+  limit,
+  no_cache,
+  offset,
+  project_id,
+  search,
+  sector_id,
+  text_offset,
+} from '../../utils/schema';
 import listProjectImagesDescription from './listProjectImages.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -16,6 +24,7 @@ const inputSchema = z.object({
   offset,
   search,
   text_offset,
+  no_cache,
 });
 
 export type listProjectImagesParams = z.output<typeof inputSchema>;

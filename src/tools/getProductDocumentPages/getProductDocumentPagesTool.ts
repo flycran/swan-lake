@@ -4,7 +4,7 @@ import { loadAxurePage, loadAxureProject } from '../../lanhu/document/axure/load
 import { renderDocumentPages } from '../../lanhu/document/browser/render';
 import { documentStoreDir } from '../../lanhu/document/store';
 import { ToolResult, toolWrap } from '../../tool-result';
-import { doc_id, project_id, with_screenshots } from '../../utils/schema';
+import { doc_id, no_cache, project_id, with_screenshots } from '../../utils/schema';
 import getProductDocumentPagesDescription from './getProductDocumentPages.md' with { type: 'text' };
 
 /** 单次最多截图的页数，避免一次调用渲染过多页面 */
@@ -14,6 +14,7 @@ const inputSchema = z.object({
   project_id,
   doc_id,
   screenshots: with_screenshots,
+  no_cache,
 });
 
 export type getProductDocumentPagesParams = z.output<typeof inputSchema>;

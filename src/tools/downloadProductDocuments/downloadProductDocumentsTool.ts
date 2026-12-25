@@ -3,7 +3,7 @@ import { z } from 'zod/v4';
 import { downloadSourceFile } from '../../lanhu/document/file';
 import { loadProductDocument } from '../../lanhu/document/meta';
 import { ToolResult, toolWrap } from '../../tool-result';
-import { doc_ids, project_id } from '../../utils/schema';
+import { doc_ids, no_cache, project_id } from '../../utils/schema';
 import downloadProductDocumentsDescription from './downloadProductDocuments.md' with {
   type: 'text',
 };
@@ -11,6 +11,7 @@ import downloadProductDocumentsDescription from './downloadProductDocuments.md' 
 const inputSchema = z.object({
   project_id,
   doc_ids,
+  no_cache,
 });
 
 export type downloadProductDocumentsParams = z.output<typeof inputSchema>;

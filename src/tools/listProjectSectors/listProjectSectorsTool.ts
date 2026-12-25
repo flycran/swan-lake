@@ -5,7 +5,7 @@ import { listProjectImages, listProjectSectors } from '../../api';
 import { toolWrap } from '../../tool-result';
 import { paginateSlice } from '../../utils';
 import { unwrap } from '../../utils/request-result-helpers';
-import { limit, offset, project_id, search, text_offset } from '../../utils/schema';
+import { limit, no_cache, offset, project_id, search, text_offset } from '../../utils/schema';
 import listProjectSectorsDescription from './listProjectSectors.md' with { type: 'text' };
 
 const inputSchema = z.object({
@@ -18,6 +18,7 @@ const inputSchema = z.object({
     .boolean()
     .optional()
     .describe('启用后将每个分组的 images_ids 展开为 images（包含画板名称、尺寸、url 等详细信息）'),
+  no_cache,
 });
 
 export type listProjectSectorsParams = z.output<typeof inputSchema>;
