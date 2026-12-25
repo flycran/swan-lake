@@ -1,7 +1,11 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import { deleteComment } from '../../api';
-import { findBoardComment, loadProjectComments } from '../../lanhu/comment/board';
+import {
+  findBoardComment,
+  invalidateBoardCommentCache,
+  loadFreshProjectComments,
+} from '../../lanhu/comment/board';
 import { getCurrentUserId } from '../../lanhu/comment/user';
 import { ToolError, toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
@@ -25,7 +29,7 @@ export function deleteBoardCommentTool(server: McpServer) {
       inputSchema,
     },
     toolWrap(async ({ project_id, comment_id }) => {
-      const source = await loadProjectComments(project_id);
+      const source = await loadFreshProjectComments(project_id);
       const found = findBoardComment(source, comment_id);
       if (!found) throw new ToolError(`评论不存在：${comment_id}`);
       if (found.comment.create_by !== (await getCurrentUserId())) {
@@ -41,6 +45,7 @@ export function deleteBoardCommentTool(server: McpServer) {
           },
         }),
       );
+      invalidateBoardCommentCache();
       return { deleted: true, comment_id };
     }),
   );

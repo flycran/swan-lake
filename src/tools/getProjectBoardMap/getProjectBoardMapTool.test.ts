@@ -427,6 +427,20 @@ describe('getProjectBoardMapTool', () => {
     expect(textOf(result)).toContain('comment failed');
   });
 
+  it('当前用户 / 项目成员查询失败时降级，不影响看板主输出', async () => {
+    mockedApi.getUserDetail.mockRejectedValue(new Error('user failed'));
+    mockedApi.listProjectUsernames.mockRejectedValue(new Error('names failed'));
+
+    const result = await callTool({ project_id });
+
+    expect(result.isError).toBeUndefined();
+    const text = textOf(result);
+    expect(text).toContain('## G1');
+    expect(text).toContain('## Comment:');
+    expect(text).toContain('"name":"张三"');
+    expect(text).toContain('"from_self":false');
+  });
+
   it('业务码非 00000 时报错，正文为 msg', async () => {
     mockedApi.listProjectImages.mockResolvedValue({
       data: { code: '10009', msg: '画板不存在' },

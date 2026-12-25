@@ -393,6 +393,26 @@ describe('getDesignVdomTool', () => {
     expect(comments.map((c: { id: string }) => c.id)).toEqual(['current']);
   });
 
+  it('评论读取失败时降级：vdom 照常返回，评论块为空并给出提示', async () => {
+    mockedLoad.mockResolvedValue({
+      info: {},
+      version: { id: 'version' },
+      tree: textNode([]),
+    } as never);
+    mockedListComments.mockRejectedValue(new Error('comments failed'));
+
+    const result = await callGetDesignVdom(client);
+    const text = result.content
+      .filter((block: { type: string }) => block.type === 'text')
+      .map((block: { text: string }) => block.text)
+      .join('\n');
+
+    expect(text).toContain('```html');
+    expect(jsonBlock(result)).toBe('[]');
+    expect(text).toContain('读取画板评论失败');
+    expect(text).toContain('comments failed');
+  });
+
   it('comments=none 不输出评论块', async () => {
     mockedLoad.mockResolvedValue({
       info: {},

@@ -7,7 +7,9 @@
 import type { CreateImageCommentData, DesignComment } from '../../api';
 import { createImageComment, listImageComments } from '../../api';
 import { ToolError } from '../../tool-result';
+import { runWithoutCacheRead } from '../../utils/cache';
 import { describeError } from '../../utils/request-result-helpers';
+import { invalidateCachedResponses } from '../api/client-config';
 
 /** 读取画板评论树；`versionId` 在本地按版本过滤（接口的 `vid` 参数实测不生效）。 */
 export async function loadImageComments(
@@ -26,6 +28,16 @@ export async function loadImageComments(
     const id = comment.version?.version_id;
     return !id || id === versionId;
   });
+}
+
+/** 写操作前重新读取画板评论：跳过缓存读取，避免刚创建的评论被旧缓存挡住。 */
+export function loadFreshImageComments(imageId: string): Promise<DesignComment[]> {
+  return runWithoutCacheRead(() => loadImageComments(imageId));
+}
+
+/** 写完画板评论后让读缓存失效。 */
+export function invalidateImageCommentCache(): void {
+  invalidateCachedResponses(['/api/project/comment']);
 }
 
 /** 创建画板评论或回复；返回创建后的整张画板评论树（新评论 id 回显请求里的 comment_id）。 */

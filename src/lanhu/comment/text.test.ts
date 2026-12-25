@@ -19,6 +19,17 @@ describe('normalizeBoardCommentText', () => {
   it('多段落、换行与实体转成纯文本', () => {
     expect(normalizeBoardCommentText('<p>第一行</p><p>第二行&amp;</p>')).toBe('第一行\n第二行&');
   });
+
+  it('只处理真正的提及 span，其它带 data-id 的 span 原样保留文字', () => {
+    expect(
+      normalizeBoardCommentText(
+        '<p><span data-id="other">普通 span</span> 和 <span data-type="mention" data-id="u1" data-label="Flycran">@Flycran</span></p>',
+      ),
+    ).toBe('普通 span 和 @[Flycran](u1)');
+    expect(normalizeBoardCommentText('<p><span lh-user-id="u2">@李四</span></p>')).toBe(
+      '@[李四](u2)',
+    );
+  });
 });
 
 describe('normalizeImageCommentText', () => {

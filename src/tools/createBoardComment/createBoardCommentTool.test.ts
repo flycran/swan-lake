@@ -213,6 +213,24 @@ describe('createBoardCommentTool', () => {
     expect(JSON.parse(anchorBody.ext_data)).toMatchObject({ comment_id: 'comment-new' });
   });
 
+  it('锚点回写失败时仍返回已创建的评论并给出提示', async () => {
+    mockedApi.updateCommentAnchor.mockRejectedValue(new Error('anchor update failed'));
+
+    const result = await callTool({
+      project_id,
+      image_id,
+      x: 60,
+      y: 45,
+      content: '请 @[Flycran](u9) 看下',
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(payloadOf(result)).toEqual({ comment_id: 'comment-new', anchor_id: 'anchor-new' });
+    const text = result.content.map((block: { text?: string }) => block.text ?? '').join('\n');
+    expect(text).toContain('评论已创建');
+    expect(text).toContain('anchor update failed');
+  });
+
   it('回复根评论：复用该评论的锚点，type=2 且带 parent_id', async () => {
     const payload = payloadOf(
       await callTool({ project_id, reply_to: 'comment-root', content: '回复一下' }),

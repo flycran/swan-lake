@@ -2,12 +2,11 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import {
   getProjectMultiInfo,
-  getUserDetail,
   listCommentsByResources,
   listProjectImages,
   listProjectSectors,
 } from '../../api';
-import { loadProjectUserNames } from '../../lanhu/comment/user';
+import { loadProjectUserNames, tryGetCurrentUserId } from '../../lanhu/comment/user';
 import { buildBoardMap } from '../../lanhu/grouping/board-map';
 import { toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
@@ -81,8 +80,11 @@ export function getProjectBoardMapTool(server: McpServer) {
                 })
               : Promise.resolve(undefined),
             search ? listProjectSectors({ query: { project_id } }) : Promise.resolve(undefined),
-            include_annotations ? getUserDetail() : Promise.resolve(undefined),
-            include_annotations ? loadProjectUserNames(project_id) : Promise.resolve(undefined),
+            // 作者名与 from_self 都是补充信息，查询失败时降级，不影响看板主输出
+            include_annotations ? tryGetCurrentUserId() : Promise.resolve(undefined),
+            include_annotations
+              ? loadProjectUserNames(project_id).catch(() => undefined)
+              : Promise.resolve(undefined),
           ]);
 
         const images = unwrap(imagesResult).data;
@@ -90,7 +92,7 @@ export function getProjectBoardMapTool(server: McpServer) {
         const links = linksResult ? (unwrap(linksResult).result.links ?? []) : [];
         const comments = commentsResult ? unwrap(commentsResult).result : undefined;
         const sectors = sectorsResult ? unwrap(sectorsResult).data.sectors : [];
-        const currentUserId = userResult ? unwrap(userResult).result.id : undefined;
+        const currentUserId = userResult;
 
         return buildBoardMap(images.images, {
           search,

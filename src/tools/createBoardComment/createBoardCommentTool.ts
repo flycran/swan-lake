@@ -2,9 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import { createComment, getUserDetail, listProjectImages, updateCommentAnchor } from '../../api';
-import { findBoardComment, loadProjectComments } from '../../lanhu/comment/board';
+import {
+  findBoardComment,
+  invalidateBoardCommentCache,
+  loadFreshProjectComments,
+} from '../../lanhu/comment/board';
 import { buildBoardCommentText } from '../../lanhu/comment/text';
-import { ToolError, toolWrap } from '../../tool-result';
+import { ToolError, ToolResult, toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
 import { image_id_required, no_cache, project_id } from '../../utils/schema';
 import createBoardCommentDescription from './createBoardComment.md' with { type: 'text' };
@@ -51,7 +55,7 @@ export function createBoardCommentTool(server: McpServer) {
         if (image_id || x !== undefined || y !== undefined) {
           throw new ToolError('reply_to 不能和 image_id / x / y 同时传');
         }
-        const source = await loadProjectComments(project_id);
+        const source = await loadFreshProjectComments(project_id);
         const found = findBoardComment(source, reply_to);
         if (!found) throw new ToolError(`评论不存在：${reply_to}`);
         if (found.comment.type !== 1) {
@@ -72,6 +76,7 @@ export function createBoardCommentTool(server: McpServer) {
             },
           }),
         ).result;
+        invalidateBoardCommentCache();
         return { comment_id: created.comment_id, anchor_id: created.anchor_id };
       }
 
@@ -132,18 +137,26 @@ export function createBoardCommentTool(server: McpServer) {
         }),
       ).result;
 
-      // 前端新建锚点后会把 comment_id 写进锚点 ext_data，这里保持一致
-      unwrap(
-        await updateCommentAnchor({
-          body: {
-            anchor_id: created.anchor_id,
-            resource_id: image.latest_version,
-            resource_type: 3,
-            op_status: 1,
-            ext_data: JSON.stringify({ ...extData, comment_id: created.comment_id }),
-          },
-        }),
-      );
+      invalidateBoardCommentCache();
+
+      // 前端新建锚点后会把 comment_id 写进锚点 ext_data，这里保持一致；这步失败不影响评论已创建
+      try {
+        unwrap(
+          await updateCommentAnchor({
+            body: {
+              anchor_id: created.anchor_id,
+              resource_id: image.latest_version,
+              resource_type: 3,
+              op_status: 1,
+              ext_data: JSON.stringify({ ...extData, comment_id: created.comment_id }),
+            },
+          }),
+        );
+      } catch (error) {
+        ToolResult.notice(
+          `评论已创建（comment_id=${created.comment_id}），但把 comment_id 写回锚点 ext_data 失败：${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
 
       return { comment_id: created.comment_id, anchor_id: created.anchor_id };
     }),

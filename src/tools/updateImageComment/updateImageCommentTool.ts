@@ -1,7 +1,11 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import { updateImageComment } from '../../api';
-import { findImageComment, loadImageComments } from '../../lanhu/comment/image';
+import {
+  findImageComment,
+  invalidateImageCommentCache,
+  loadFreshImageComments,
+} from '../../lanhu/comment/image';
 import { buildImageCommentText } from '../../lanhu/comment/text';
 import { getCurrentUserId } from '../../lanhu/comment/user';
 import { ToolError, toolWrap } from '../../tool-result';
@@ -31,7 +35,7 @@ export function updateImageCommentTool(server: McpServer) {
       inputSchema,
     },
     toolWrap(async ({ project_id, image_id, comment_id, content }) => {
-      const comments = await loadImageComments(image_id);
+      const comments = await loadFreshImageComments(image_id);
       const found = findImageComment(comments, comment_id);
       if (!found) throw new ToolError(`评论不存在：${comment_id}`);
       if (found.comment.user.id !== (await getCurrentUserId())) {
@@ -59,6 +63,7 @@ export function updateImageCommentTool(server: McpServer) {
       }
 
       unwrap(await updateImageComment({ body }));
+      invalidateImageCommentCache();
       return { comment_id };
     }),
   );

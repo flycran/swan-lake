@@ -34,6 +34,21 @@ function createFetchCounter(response: () => Response) {
 }
 
 describe('createCachedFetch 请求缓存', () => {
+  it('invalidatePaths 只清掉指定路径的缓存条目', async () => {
+    const { state, fetch } = createFetchCounter(() => jsonResponse('{"a":1}'));
+    const cachedFetch = createCachedFetch({ fetch });
+    const commentUrl = 'https://lanhuapp.com/api/comment/v1/comment/resource/multi';
+    const otherUrl = 'https://lanhuapp.com/api/other';
+
+    await cachedFetch(commentUrl, { method: 'POST', body: '{}' });
+    await cachedFetch(otherUrl);
+    cachedFetch.invalidatePaths(['/api/comment/v1/comment/resource/multi']);
+    await cachedFetch(commentUrl, { method: 'POST', body: '{}' });
+    await cachedFetch(otherUrl);
+
+    expect(state.calls).toBe(3);
+  });
+
   it('重复的 GET 请求命中缓存', async () => {
     const { state, fetch } = createFetchCounter(() => jsonResponse('{"a":1}'));
     const cachedFetch = createCachedFetch({ fetch });

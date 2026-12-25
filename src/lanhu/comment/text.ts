@@ -107,7 +107,10 @@ function parseCommentContent(content: string): CommentSegment[] {
 function normalizeCommentHtml(html: string): string {
   const { document } = parseHTML(`<!DOCTYPE html><html><body>${html}</body></html>`);
   for (const span of document.querySelectorAll('span')) {
-    const id = span.getAttribute('data-id') ?? span.getAttribute('lh-user-id');
+    // 总看板提及是 `data-type="mention"` + `data-id`；画板提及只带 `lh-user-id`；其它 span 不处理
+    const mentionId =
+      span.getAttribute('data-type') === 'mention' ? span.getAttribute('data-id') : null;
+    const id = mentionId ?? span.getAttribute('lh-user-id');
     if (!id) continue;
     const label = span.getAttribute('data-label') ?? (span.textContent ?? '').replace(/^@/, '');
     span.replaceWith(`@[${label.trim()}](${id})`);

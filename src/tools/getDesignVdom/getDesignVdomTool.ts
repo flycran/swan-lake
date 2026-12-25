@@ -5,7 +5,7 @@ import { downloadDesignImage } from '../../lanhu/asset/download';
 import { supportsCodegen } from '../../lanhu/codegen/model';
 import { loadImageComments } from '../../lanhu/comment/image';
 import { normalizeImageCommentText } from '../../lanhu/comment/text';
-import { getCurrentUserId } from '../../lanhu/comment/user';
+import { tryGetCurrentUserId } from '../../lanhu/comment/user';
 import { loadDesignTree } from '../../lanhu/design/load';
 import { formatHtml } from '../../lanhu/render/format';
 import { buildVirtualDOM, type LanhuDocument } from '../../lanhu/render/vdom';
@@ -78,7 +78,7 @@ function toBoardPoint(comment: DesignComment, board: BoardSize) {
 function toVdomReply(
   comment: DesignComment,
   includeRead: boolean,
-  currentUserId: string,
+  currentUserId: string | undefined,
 ): VdomReply {
   const date =
     comment.create_time === undefined
@@ -104,7 +104,7 @@ function toVdomComment(
   document: LanhuDocument,
   board: BoardSize,
   includeRead: boolean,
-  currentUserId: string,
+  currentUserId: string | undefined,
 ): VdomComment {
   const { x, y } = toBoardPoint(comment, board);
   return {
@@ -155,14 +155,22 @@ export function getDesignVdomTool(server: McpServer) {
         ToolResult.code(formatHtml(document.body), 'html');
         const board = { width: tree.width ?? 0, height: tree.height ?? 0 };
         if (comments !== 'none') {
-          const [versionComments, currentUserId] = await Promise.all([
-            loadImageComments(target.imageId, version.id),
-            getCurrentUserId(),
-          ]);
-          const vdomComments = selectComments(versionComments, comments).map((comment) =>
-            toVdomComment(comment, document, board, comments === 'all', currentUserId),
-          );
-          ToolResult.code(JSON.stringify(vdomComments, null, 2), 'json');
+          try {
+            const [versionComments, currentUserId] = await Promise.all([
+              loadImageComments(target.imageId, version.id),
+              tryGetCurrentUserId(),
+            ]);
+            const vdomComments = selectComments(versionComments, comments).map((comment) =>
+              toVdomComment(comment, document, board, comments === 'all', currentUserId),
+            );
+            ToolResult.code(JSON.stringify(vdomComments, null, 2), 'json');
+          } catch (error) {
+            // 评论读取失败只降级评论块，已经生成的底图和 vdom 照常返回
+            ToolResult.code('[]', 'json');
+            ToolResult.notice(
+              `读取画板评论失败：${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
         }
         if (supportsCodegen(info)) {
           ToolResult.notice(

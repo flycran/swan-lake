@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import { listProjectImages } from '../../api';
-import { findImageComment, loadImageComments, postImageComment } from '../../lanhu/comment/image';
+import {
+  findImageComment,
+  invalidateImageCommentCache,
+  loadFreshImageComments,
+  postImageComment,
+} from '../../lanhu/comment/image';
 import { buildImageCommentText } from '../../lanhu/comment/text';
 import { ToolError, toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
@@ -60,7 +65,7 @@ export function createImageCommentTool(server: McpServer) {
         if (x !== undefined || y !== undefined) {
           throw new ToolError('回复评论不需要 x / y');
         }
-        const comments = await loadImageComments(image_id);
+        const comments = await loadFreshImageComments(image_id);
         const found = findImageComment(comments, reply_to);
         if (!found) throw new ToolError(`评论不存在：${reply_to}`);
         if (found.parent) {
@@ -81,6 +86,7 @@ export function createImageCommentTool(server: McpServer) {
         if (!findImageComment(result, comment_id)) {
           throw new ToolError('创建回复后接口未返回新回复');
         }
+        invalidateImageCommentCache();
         return { comment_id };
       }
 
@@ -113,6 +119,7 @@ export function createImageCommentTool(server: McpServer) {
       if (!findImageComment(result, comment_id)) {
         throw new ToolError('创建评论后接口未返回新评论');
       }
+      invalidateImageCommentCache();
       return { comment_id };
     }),
   );
