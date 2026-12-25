@@ -236,7 +236,10 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
     </tr>
     <tr>
       <td><code>downloadDesignSlice</code></td>
-      <td>按 <code>lid</code> 导出切图（PNG / SVG）</td>
+      <td>
+        按 <code>lid</code> 导出切图（PNG / SVG / 自动），<code>lids</code>
+        省略时导出整张画板全部切图
+      </td>
     </tr>
     <tr>
       <td><code>getDesignNodeImage</code></td>
