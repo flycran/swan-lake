@@ -162,6 +162,8 @@ Claude Code 可以直接用命令注册：
 claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@latest
 ```
 
+响应缓存默认 600 秒，可在 `args` 里追加 `--cache-ttl <秒>` 调整（如 `["-y", "@swan-lake/mcp@latest", "--cache-ttl", "60"]`），`--cache-ttl 0` 表示禁用缓存。
+
 ### 3. 开始使用
 
 直接把蓝湖链接发给 Agent，或者用自然语言描述需求即可：

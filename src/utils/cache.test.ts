@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createCachedFetch, runWithoutCacheRead } from './cache';
+import { createCachedFetch, parseCacheTtlMs, runWithoutCacheRead } from './cache';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -197,5 +197,37 @@ describe('createCachedFetch 请求缓存', () => {
     await cachedFetch(url, init);
 
     expect(state.calls).toBe(3);
+  });
+
+  it('ttlMs 为 0 时禁用缓存：GET 与白名单 POST 都直通上游', async () => {
+    const { state, fetch } = createFetchCounter(() => jsonResponse('{}'));
+    const cachedFetch = createCachedFetch({ ttlMs: 0, fetch });
+    const init = { method: 'POST', body: '{}' };
+
+    await cachedFetch('https://lanhuapp.com/api/x');
+    await cachedFetch('https://lanhuapp.com/api/x');
+    await cachedFetch(ABSTRACT_FILE_LIST_URL, init);
+    await cachedFetch(ABSTRACT_FILE_LIST_URL, init);
+
+    expect(state.calls).toBe(4);
+  });
+});
+
+describe('parseCacheTtlMs', () => {
+  it('不传时取默认 10 分钟（600000 毫秒）', () => {
+    expect(parseCacheTtlMs(undefined)).toBe(600_000);
+  });
+
+  it('按秒换算为毫秒，0 表示禁用缓存', () => {
+    expect(parseCacheTtlMs('60')).toBe(60_000);
+    expect(parseCacheTtlMs(60)).toBe(60_000);
+    expect(parseCacheTtlMs('0')).toBe(0);
+    expect(parseCacheTtlMs(0)).toBe(0);
+  });
+
+  it('负数或非整数报错', () => {
+    for (const raw of ['-1', -1, '1.5', 1.5, 'abc', '', '1e3']) {
+      expect(() => parseCacheTtlMs(raw)).toThrow('无效的 --cache-ttl');
+    }
   });
 });

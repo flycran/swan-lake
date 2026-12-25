@@ -5,8 +5,13 @@ const LANHU_BASE_URL = 'https://lanhuapp.com';
 const DDS_BASE_URL = new URL('https://dds.lanhuapp.com');
 const cookie: string | undefined = process.env.LANHU_COOKIE;
 
-/** 全局 GET 响应缓存：所有 SDK 函数（含 DDS）自动生效，无需逐个包装 */
-const cachedFetch = createCachedFetch();
+/** 全局响应缓存：所有 SDK 函数（含 DDS）自动生效，无需逐个包装 */
+let cachedFetch = createCachedFetch();
+
+/** 设置全局响应缓存 TTL（毫秒），0 表示禁用缓存；由 CLI --cache-ttl 在服务启动前调用 */
+export function configureCacheTtl(ttlMs: number): void {
+  cachedFetch = createCachedFetch({ ttlMs });
+}
 
 /** DDS 接口在主站契约中以 /api/dds/ 前缀区分，传输时才改写到独立域名 */
 export function routeDdsRequest(request: Request): Request {

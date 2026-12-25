@@ -9,6 +9,20 @@ export const DEFAULT_CACHE_MAX_ENTRIES = 200;
 /** 不缓存过大的响应，避免设计大 JSON 撑爆内存 */
 export const DEFAULT_MAX_RESPONSE_BYTES = 1 * 1024 * 1024;
 
+/**
+ * 解析 CLI `--cache-ttl`（秒）为 createCachedFetch 的 ttlMs：不传取默认 10 分钟，0 表示禁用缓存。
+ * 只接受非负整数秒。
+ */
+export function parseCacheTtlMs(raw: string | number | undefined): number {
+  if (raw === undefined) return DEFAULT_CACHE_TTL_MS;
+  const text = String(raw).trim();
+  const seconds = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(seconds * 1000)) {
+    throw new Error(`无效的 --cache-ttl：${raw}，需要非负整数秒（0 表示禁用缓存）`);
+  }
+  return seconds * 1000;
+}
+
 /** 读型 POST 白名单：这些 pathname 的 POST 与 GET 一样参与缓存 */
 export const READONLY_POST_PATHS: ReadonlySet<string> = new Set([
   '/workbench/api/workbench/abstractfile/list',
@@ -46,13 +60,18 @@ interface CachedResponse {
  * 在 fetch 层缓存 GET 和只读 POST 响应。
  * 只读 POST 的缓存 key 包含请求体原文，同 URL 不同 body 互不影响。
  * 被 runWithoutCacheRead 包裹的调用跳过缓存读取，成功响应仍会写入缓存。
+ * ttlMs 为 0 表示禁用缓存：不读也不写。
  */
 export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
   const doFetch = options.fetch ?? globalThis.fetch;
-  const cache = new QuickLRU<string, CachedResponse>({
-    maxSize: options.maxEntries ?? DEFAULT_CACHE_MAX_ENTRIES,
-    maxAge: options.ttlMs ?? DEFAULT_CACHE_TTL_MS,
-  });
+  const ttlMs = options.ttlMs ?? DEFAULT_CACHE_TTL_MS;
+  const cache =
+    ttlMs === 0
+      ? undefined
+      : new QuickLRU<string, CachedResponse>({
+          maxSize: options.maxEntries ?? DEFAULT_CACHE_MAX_ENTRIES,
+          maxAge: ttlMs,
+        });
   const maxResponseBytes = options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
   const varyHeaders = (options.varyHeaders ?? ['cookie', 'authorization']).map((name) =>
     name.toLowerCase(),
@@ -60,6 +79,10 @@ export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
 
   return async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
+
+    if (!cache) {
+      return doFetch(request);
+    }
 
     const isPost = request.method === 'POST';
     // GET 全部缓存，POST 只缓存白名单内的读接口
