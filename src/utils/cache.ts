@@ -8,6 +8,12 @@ export const DEFAULT_CACHE_MAX_ENTRIES = 200;
 /** 不缓存过大的响应，避免设计大 JSON 撑爆内存 */
 export const DEFAULT_MAX_RESPONSE_BYTES = 1 * 1024 * 1024;
 
+/** 读型 POST 白名单：这些 pathname 的 POST 与 GET 一样参与缓存 */
+export const READONLY_POST_PATHS: ReadonlySet<string> = new Set([
+  '/workbench/api/workbench/abstractfile/list',
+  '/api/comment/v1/anchor/multi',
+]);
+
 export interface CachedFetchOptions {
   ttlMs?: number;
   maxEntries?: number;
@@ -26,7 +32,8 @@ interface CachedResponse {
 }
 
 /**
- * 在 fetch 层缓存 GET 响应。
+ * 在 fetch 层缓存 GET 和只读 POST 响应。
+ * 只读 POST 的缓存 key 包含请求体原文，同 URL 不同 body 互不影响。
  */
 export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
   const doFetch = options.fetch ?? globalThis.fetch;
@@ -42,14 +49,21 @@ export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
   return async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
 
-    // 只缓存 GET
-    if (request.method !== 'GET') {
+    const isPost = request.method === 'POST';
+    // GET 全部缓存，POST 只缓存白名单内的读接口
+    if (
+      request.method !== 'GET' &&
+      !(isPost && READONLY_POST_PATHS.has(new URL(request.url).pathname))
+    ) {
       return doFetch(request);
     }
 
     // 不同 Cookie / Authorization 视为不同缓存，避免账号串数据
     const vary = varyHeaders.map((name) => `${name}=${request.headers.get(name) ?? ''}`).join('&');
-    const key = `${request.url}#${vary}`;
+    // POST 的 body 只能读一次：clone 后读取，原始 request 的 body 仍可发给上游
+    const key = isPost
+      ? `${request.url}#POST#${vary}#${await request.clone().text()}`
+      : `${request.url}#${vary}`;
 
     const hit = cache.get(key);
     if (hit) {
@@ -62,7 +76,7 @@ export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
 
     const response = await doFetch(request);
 
-    // 只缓存成功的 GET；204/205 无 body，构造带 body 的 Response 会抛错
+    // 只缓存成功的 GET / 只读 POST；204/205 无 body，构造带 body 的 Response 会抛错
     if (response.ok && response.status !== 204 && response.status !== 205) {
       const body = await response.clone().arrayBuffer();
       if (body.byteLength <= maxResponseBytes) {
