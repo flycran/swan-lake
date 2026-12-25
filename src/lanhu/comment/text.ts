@@ -7,7 +7,8 @@
  *
  * 对调用方统一用 `@[昵称](用户 id)` 表示提及：读取时归一化成这个形式，写入时再按系统生成对应 HTML。
  */
-import { decodeHtmlEntities, escapeHtml } from '../../utils/html';
+import { parseHTML } from 'linkedom';
+import { escapeHtml } from '../../utils/html';
 
 /** `@[昵称](用户 id)`：昵称不含 `]` 和换行，用户 id 不含空白和 `)`。 */
 const MENTION_MARK = /@\[([^\]\n]+)\]\(([^)\s]+)\)/g;
@@ -71,7 +72,8 @@ export interface ImageCommentText {
 /** 写入：把 `@[昵称](用户 id)` 正文转成画板评论的 `content` / `content_rich_text` / `users_id`。 */
 export function buildImageCommentText(content: string): ImageCommentText {
   const userIds: string[] = [];
-  const rich = parseCommentContent(content)
+  const segments = parseCommentContent(content);
+  const rich = segments
     .map((segment) => {
       if (segment.type === 'text') return escapeHtml(segment.text).replaceAll('\n', '<br>');
       if (!userIds.includes(segment.id)) userIds.push(segment.id);
@@ -79,14 +81,9 @@ export function buildImageCommentText(content: string): ImageCommentText {
       return `<span contenteditable="false" lh-user-id="${escapeHtml(segment.id)}">@${label}</span>`;
     })
     .join('');
-
-  // 纯文本 version：<br> 转换行、&nbsp; 变空格、去标签，再把实体还原成纯文本
-  const plain = decodeHtmlEntities(
-    rich
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replaceAll('&nbsp;', ' ')
-      .replace(/<[^>]*>/g, ''),
-  );
+  const plain = segments
+    .map((segment) => (segment.type === 'text' ? segment.text : `@${segment.label}`))
+    .join('');
   return { content: plain, contentRichText: rich, userIds };
 }
 
@@ -108,30 +105,19 @@ function parseCommentContent(content: string): CommentSegment[] {
 }
 
 function normalizeCommentHtml(html: string): string {
-  const withMentions = html.replace(/<span\b[^>]*>([\s\S]*?)<\/span>/gi, (span, inner: string) => {
-    const id = attribute(span, 'data-id') ?? attribute(span, 'lh-user-id');
-    if (!id) return span;
-    const label = attribute(span, 'data-label') ?? stripTags(inner).replace(/^@/, '');
-    return `@[${decodeHtmlEntities(label).trim()}](${id})`;
-  });
+  const { document } = parseHTML(`<!DOCTYPE html><html><body>${html}</body></html>`);
+  for (const span of document.querySelectorAll('span')) {
+    const id = span.getAttribute('data-id') ?? span.getAttribute('lh-user-id');
+    if (!id) continue;
+    const label = span.getAttribute('data-label') ?? (span.textContent ?? '').replace(/^@/, '');
+    span.replaceWith(`@[${label.trim()}](${id})`);
+  }
+  for (const br of document.querySelectorAll('br')) br.replaceWith('\n');
+  for (const block of document.querySelectorAll('p, div, li')) block.append('\n');
 
-  return decodeHtmlEntities(
-    withMentions
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/(?:p|div|li)>/gi, '\n')
-      .replace(/<[^>]*>/g, ''),
-  )
-    .replaceAll('&nbsp;', ' ')
+  return (document.body?.textContent ?? '')
     .replaceAll('\u00a0', ' ')
     .replace(/[ \t]*\n[ \t]*/g, '\n')
     .replace(/\n{2,}/g, '\n')
     .trim();
-}
-
-function attribute(tag: string, name: string): string | undefined {
-  return new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
-}
-
-function stripTags(html: string): string {
-  return html.replace(/<[^>]*>/g, '');
 }
