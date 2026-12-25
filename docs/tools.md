@@ -14,7 +14,7 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 
 - **定位项目**：`listTeams` → `listTeamProjects` → `listProjectSectors` / `listProjectImages`。用户没给 ID 时从这里开始，产出 `project_id` 和 `image_id`，其余所有工具都用这两个 ID。
 - **理解产品**：`getProjectBoardMap` 看页面分区、文字卡片、连线与评论，理解产品流程和页面关系；需要需求细节或原型时再读 `listProductDocuments` → `getProductDocumentPages` / `getProductDocumentPage`，PDF / Office 用 `downloadProductDocuments`。总看板和产品文档可能互补，总看板也可能直接承担流程说明。
-- **读设计图**：`getDesignVdom` 拿底图、虚拟 DOM 和评论；要精确数值时 `runDesignRuntime`；要资产时 `downloadDesignImage` / `downloadDesignSlice` / `getDesignNodeImage`。后两类工具依赖 `getDesignVdom` 输出的 `lid`。
+- **读设计图**：`getDesignVdom` 拿底图、虚拟 DOM 和评论；要精确数值时 `runDesignRuntime`；要资产时 `downloadDesignImage` / `downloadDesignSlice` / `getDesignNodeImage`。后两类工具按 `getDesignVdom` 输出的 `lid` 导出或截图，`downloadDesignSlice` 省略 `lids` 时导出整张画板的全部切图。
 - **设计图转代码**：`generateDesignCode` 直接按蓝湖的转代码元数据生成 HTML / CSS / Tailwind；画板需已开启该能力。
 - **走查**：`compareDesignImage`。输入是设计图和实现截图，输出的候选 `lid` 可以回到 `getDesignVdom` / `runDesignRuntime` 看样式。
 
