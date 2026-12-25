@@ -1,5 +1,5 @@
 // request-result-helpers.ts
-import type { Envelope } from '../api';
+import type { NumberEnvelope, StringEnvelope } from '../api';
 import type { RequestResult } from '../api/client';
 import { ToolError } from '../tool-result';
 
@@ -42,7 +42,9 @@ export function isBusinessSuccess<
 }
 
 /** 把 api 层的传输/业务失败塌缩为抛出，成功时直接返回响应 */
-export function unwrap<T extends { code: string | number; msg: string } = Envelope>(
+export function unwrap<
+  T extends { code: string | number; msg: string } = StringEnvelope | NumberEnvelope,
+>(
   res: (
     | {
         data: undefined;
