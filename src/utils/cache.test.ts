@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createCachedFetch } from './cache';
+import { createCachedFetch, runWithoutCacheRead } from './cache';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -149,5 +149,53 @@ describe('createCachedFetch 请求缓存', () => {
     await cachedFetch(ABSTRACT_FILE_LIST_URL, init);
 
     expect(state.calls).toBe(2);
+  });
+
+  it('no_cache（runWithoutCacheRead）跳过缓存读取并刷新缓存', async () => {
+    let value = 'v1';
+    const { state, fetch } = createFetchCounter(() => jsonResponse(value));
+    const cachedFetch = createCachedFetch({ fetch });
+    const url = 'https://lanhuapp.com/api/x';
+
+    expect(await (await cachedFetch(url)).text()).toBe('v1');
+    expect(await (await cachedFetch(url)).text()).toBe('v1');
+    expect(state.calls).toBe(1);
+
+    value = 'v2';
+    expect(await (await runWithoutCacheRead(() => cachedFetch(url))).text()).toBe('v2');
+    expect(state.calls).toBe(2);
+
+    expect(await (await cachedFetch(url)).text()).toBe('v2');
+    expect(state.calls).toBe(2);
+  });
+
+  it('白名单 POST 的 no_cache 同样跳过读取并刷新缓存', async () => {
+    let value = 'v1';
+    const { state, fetch } = createFetchCounter(() => jsonResponse(value));
+    const cachedFetch = createCachedFetch({ fetch });
+    const init = { method: 'POST', body: '{"parentId":0}' };
+
+    expect(await (await cachedFetch(ABSTRACT_FILE_LIST_URL, init)).text()).toBe('v1');
+    value = 'v2';
+    expect(
+      await (await runWithoutCacheRead(() => cachedFetch(ABSTRACT_FILE_LIST_URL, init))).text(),
+    ).toBe('v2');
+    expect(state.calls).toBe(2);
+
+    expect(await (await cachedFetch(ABSTRACT_FILE_LIST_URL, init)).text()).toBe('v2');
+    expect(state.calls).toBe(2);
+  });
+
+  it('非白名单 POST 的 no_cache 行为不变：仍直通且不写缓存', async () => {
+    const { state, fetch } = createFetchCounter(() => jsonResponse('{}'));
+    const cachedFetch = createCachedFetch({ fetch });
+    const url = 'https://lanhuapp.com/api/x';
+    const init = { method: 'POST', body: '{}' };
+
+    await runWithoutCacheRead(() => cachedFetch(url, init));
+    await cachedFetch(url, init);
+    await cachedFetch(url, init);
+
+    expect(state.calls).toBe(3);
   });
 });

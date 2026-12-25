@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import QuickLRU from 'quick-lru';
 
 /** fetch 的调用签名；bun 类型下的 typeof fetch 额外要求静态 preconnect，这里只约束调用形态 */
@@ -13,6 +14,16 @@ export const READONLY_POST_PATHS: ReadonlySet<string> = new Set([
   '/workbench/api/workbench/abstractfile/list',
   '/api/comment/v1/anchor/multi',
 ]);
+
+/** 当前调用是否跳过缓存读取；用 AsyncLocalStorage 按调用隔离，并发调用互不影响 */
+const skipCacheRead = new AsyncLocalStorage<true>();
+
+/**
+ * 在 fn 执行期间跳过缓存读取：请求照常发往上游，成功响应仍写入缓存刷新旧条目。
+ */
+export function runWithoutCacheRead<T>(fn: () => T): T {
+  return skipCacheRead.run(true, fn);
+}
 
 export interface CachedFetchOptions {
   ttlMs?: number;
@@ -34,6 +45,7 @@ interface CachedResponse {
 /**
  * 在 fetch 层缓存 GET 和只读 POST 响应。
  * 只读 POST 的缓存 key 包含请求体原文，同 URL 不同 body 互不影响。
+ * 被 runWithoutCacheRead 包裹的调用跳过缓存读取，成功响应仍会写入缓存。
  */
 export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
   const doFetch = options.fetch ?? globalThis.fetch;
@@ -65,7 +77,8 @@ export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
       ? `${request.url}#POST#${vary}#${await request.clone().text()}`
       : `${request.url}#${vary}`;
 
-    const hit = cache.get(key);
+    // no_cache 调用只跳过读取，下面的缓存写入照常进行
+    const hit = skipCacheRead.getStore() ? undefined : cache.get(key);
     if (hit) {
       return new Response(hit.body, {
         status: hit.status,

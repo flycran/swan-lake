@@ -10,6 +10,7 @@ import { v4 } from 'uuid';
 import packageJson from '../package.json';
 import { getNewerVersion, kickUpdateCheck, releaseUrl } from './update-check';
 import { type AppMimeType, extractExt, TEMP_NAMESPACE, toBuffer } from './utils/assetOutput';
+import { runWithoutCacheRead } from './utils/cache';
 
 /** 工具异常 */
 export class ToolError extends Error {
@@ -152,11 +153,14 @@ export function toolWrap<Args, Ctx>(
 ): (args: Args, ctx: Ctx) => Promise<CallToolResult> {
   return async (args, ctx) => {
     kickUpdateCheck();
-    // text_offset 是管线约定的通用入参，工具入参类型不感知它
-    const offset = (args as { text_offset?: number } | undefined)?.text_offset;
+    // text_offset / no_cache 是管线约定的通用入参，工具入参类型不感知它们
+    const { text_offset: offset, no_cache: noCache } =
+      (args as { text_offset?: number; no_cache?: boolean } | undefined) ?? {};
     const store: ToolStore = { blocks: [], notices: [], resources: [], offset };
     try {
-      const returned = await toolStore.run(store, () => handler(args, ctx));
+      const returned = await toolStore.run(store, () =>
+        noCache === true ? runWithoutCacheRead(() => handler(args, ctx)) : handler(args, ctx),
+      );
       // 返回值注入与普通注入同规则（含 offset 截断），故先注入再取 notices
       if (typeof returned === 'string') pushText(returned, store);
       else if (returned !== undefined) pushText(JSON.stringify(returned), store);
