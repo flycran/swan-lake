@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BatchUpdateCommentAnchorsData, BatchUpdateCommentAnchorsResponses, CreateCommentData, CreateCommentResponses, CreateImageCommentData, CreateImageCommentResponses, DeleteCommentAnchorData, DeleteCommentAnchorResponses, DeleteCommentData, DeleteCommentResponses, DeleteImageCommentData, DeleteImageCommentResponses, FetchDesignJsonData, FetchDesignJsonResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, GetUserDetailData, GetUserDetailResponses, ListCommentAnchorsData, ListCommentAnchorsResponses, ListCommentsByAnchorsData, ListCommentsByAnchorsResponses, ListCommentsByResourcesData, ListCommentsByResourcesResponses, ListImageCommentsData, ListImageCommentsResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, ListTeamProjectsData, ListTeamProjectsResponses, ListUserTeamsData, ListUserTeamsResponses, SearchTeamUsersData, SearchTeamUsersResponses, StoreSchemaReviseData, StoreSchemaReviseResponses, UpdateCommentAnchorData, UpdateCommentAnchorResourceData, UpdateCommentAnchorResourceResponses, UpdateCommentAnchorResponses, UpdateCommentData, UpdateCommentResponses, UpdateImageCommentData, UpdateImageCommentResponses } from './types.gen';
+import type { BatchUpdateCommentAnchorsData, BatchUpdateCommentAnchorsResponses, CreateCommentData, CreateCommentResponses, CreateImageCommentData, CreateImageCommentResponses, DeleteCommentAnchorData, DeleteCommentAnchorResponses, DeleteCommentData, DeleteCommentResponses, DeleteImageCommentData, DeleteImageCommentResponses, FetchDesignJsonData, FetchDesignJsonResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, GetUserDetailData, GetUserDetailResponses, ListCommentAnchorsData, ListCommentAnchorsResponses, ListCommentsByAnchorsData, ListCommentsByAnchorsResponses, ListCommentsByResourcesData, ListCommentsByResourcesResponses, ListImageCommentsData, ListImageCommentsResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, ListProjectUsernamesData, ListProjectUsernamesResponses, ListTeamProjectsData, ListTeamProjectsResponses, ListUserTeamsData, ListUserTeamsResponses, SearchTeamUsersData, SearchTeamUsersResponses, StoreSchemaReviseData, StoreSchemaReviseResponses, UpdateCommentAnchorData, UpdateCommentAnchorResourceData, UpdateCommentAnchorResourceResponses, UpdateCommentAnchorResponses, UpdateCommentData, UpdateCommentResponses, UpdateImageCommentData, UpdateImageCommentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -256,6 +256,19 @@ export const getUserDetail = <ThrowOnError extends boolean = false>(options?: Op
 export const listUserTeams = <ThrowOnError extends boolean = false>(options?: Options<ListUserTeamsData, ThrowOnError>): RequestResult<ListUserTeamsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListUserTeamsResponses, unknown, ThrowOnError>({
     security: [{ name: 'Cookie', type: 'apiKey' }],
     url: '/api/account/user_teams',
+    ...options
+});
+
+/**
+ * 项目成员用户名列表（用户 id → 显示名）
+ *
+ * 返回项目内成员及其 `id` / `username`（完整名，与 `DesignComment.user.name` 一致）/ `nickname`（团队内昵称），用于把评论的 `create_by` 用户 id 解析成真实显示名。
+ * `project_id` 必填、`team_id` 实测可省略（不传也返回同样结果）；响应没有 `code`/`msg`，直接是 `{result: [...]}`。
+ *
+ */
+export const listProjectUsernames = <ThrowOnError extends boolean = false>(options: Options<ListProjectUsernamesData, ThrowOnError>): RequestResult<ListProjectUsernamesResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListProjectUsernamesResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/account/project_usernames',
     ...options
 });
 

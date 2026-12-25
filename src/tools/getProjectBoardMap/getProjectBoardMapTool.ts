@@ -7,6 +7,7 @@ import {
   listProjectImages,
   listProjectSectors,
 } from '../../api';
+import { loadProjectUserNames } from '../../lanhu/comment/user';
 import { buildBoardMap } from '../../lanhu/grouping/board-map';
 import { toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
@@ -47,7 +48,7 @@ export function getProjectBoardMapTool(server: McpServer) {
     },
     toolWrap(
       async ({ project_id, search, image_id, group, include_links, include_annotations }) => {
-        const [imagesResult, linksResult, commentsResult, sectorsResult, userResult] =
+        const [imagesResult, linksResult, commentsResult, sectorsResult, userResult, userNames] =
           await Promise.all([
             listProjectImages({
               query: {
@@ -81,6 +82,7 @@ export function getProjectBoardMapTool(server: McpServer) {
               : Promise.resolve(undefined),
             search ? listProjectSectors({ query: { project_id } }) : Promise.resolve(undefined),
             include_annotations ? getUserDetail() : Promise.resolve(undefined),
+            include_annotations ? loadProjectUserNames(project_id) : Promise.resolve(undefined),
           ]);
 
         const images = unwrap(imagesResult).data;
@@ -97,6 +99,7 @@ export function getProjectBoardMapTool(server: McpServer) {
           links,
           comments,
           currentUserId,
+          userNames,
           sectors,
         }).markdown;
       },

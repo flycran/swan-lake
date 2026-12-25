@@ -7,15 +7,16 @@ import type {
   EnvelopeOfCommentDeleted,
   EnvelopeOfCommentResourceMulti,
 } from '../../api';
-import { deleteComment, listCommentsByResources } from '../../api';
+import { deleteComment, getUserDetail, listCommentsByResources } from '../../api';
 import { createServer } from '../../server';
 
 vi.mock('../../api', () => ({
   deleteComment: vi.fn(),
+  getUserDetail: vi.fn(),
   listCommentsByResources: vi.fn(),
 }));
 
-const mockedApi = vi.mocked({ deleteComment, listCommentsByResources });
+const mockedApi = vi.mocked({ deleteComment, getUserDetail, listCommentsByResources });
 
 const project_id = '11111111-1111-4111-8111-111111111111';
 
@@ -68,6 +69,9 @@ let client: Client;
 beforeEach(async () => {
   vi.clearAllMocks();
   mockedApi.listCommentsByResources.mockResolvedValue({ data: commentsEnvelope } as never);
+  mockedApi.getUserDetail.mockResolvedValue({
+    data: { code: '00000', msg: 'success', result: { id: 'u1', name: '张三', nickname: '张三' } },
+  } as never);
   mockedApi.deleteComment.mockResolvedValue({ data: deletedEnvelope } as never);
   client = await connectClient();
 });
@@ -92,6 +96,22 @@ describe('deleteBoardCommentTool', () => {
 
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('评论不存在：missing');
+    expect(mockedApi.deleteComment).not.toHaveBeenCalled();
+  });
+
+  it('只能删除自己创建的评论', async () => {
+    mockedApi.getUserDetail.mockResolvedValue({
+      data: {
+        code: '00000',
+        msg: 'success',
+        result: { id: 'someone-else', name: '李四', nickname: '李四' },
+      },
+    } as never);
+
+    const result = await callTool({ project_id, comment_id: 'comment-1' });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('只能删除自己创建的评论');
     expect(mockedApi.deleteComment).not.toHaveBeenCalled();
   });
 });

@@ -7,6 +7,7 @@
 import type { CreateImageCommentData, DesignComment } from '../../api';
 import { createImageComment, listImageComments } from '../../api';
 import { ToolError } from '../../tool-result';
+import { describeError } from '../../utils/request-result-helpers';
 
 /** 读取画板评论树；`versionId` 在本地按版本过滤（接口的 `vid` 参数实测不生效）。 */
 export async function loadImageComments(
@@ -53,15 +54,4 @@ export function findImageComment(
     if (reply) return { comment: reply, parent: comment };
   }
   return undefined;
-}
-
-/** 非封套接口的 HTTP 错误体形如 `{code, msg}`，取 msg 给调用方。 */
-export function describeError(error: unknown): string {
-  if (typeof error === 'object' && error !== null) {
-    const record = error as Record<string, unknown>;
-    const code = record.code === undefined ? '' : String(record.code);
-    const msg = typeof record.msg === 'string' ? record.msg : '';
-    if (code || msg) return [code, msg].filter(Boolean).join(' ');
-  }
-  return String(error);
 }

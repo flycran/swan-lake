@@ -50,6 +50,8 @@ export interface BoardMapOptions extends BoardMapFilter {
   comments?: BoardMapCommentSource;
   /** 当前登录用户 id，用于给评论标记 `from_self` */
   currentUserId?: string;
+  /** 项目成员 id → 显示名，用于把评论的 `create_by` 解析成真实 display name */
+  userNames?: ReadonlyMap<string, string>;
   /** 仅在 search 筛选时需要；sector 名称命中后，其全部 images 都算搜索命中。 */
   sectors?: readonly BoardMapSectorInput[];
 }
@@ -124,7 +126,7 @@ export function buildBoardMap(
 
   const links = options.links ? filterLinks(options.links, selectedImageIds) : [];
   const comments = options.comments
-    ? buildComments(options.comments, selectedImages, options.currentUserId)
+    ? buildComments(options.comments, selectedImages, options.currentUserId, options.userNames)
     : [];
 
   const groups = selected.map(({ group, index }) => {
@@ -276,6 +278,7 @@ function buildComments(
   source: BoardMapCommentSource,
   selectedImages: readonly ImageSummary[],
   currentUserId: string | undefined,
+  userNames: ReadonlyMap<string, string> | undefined,
 ): BoardMapComment[] {
   const selectedById = new Map(selectedImages.map((item) => [item.id, item]));
   const commentsByAnchor = groupCommentsByAnchor(source.comments);
@@ -303,19 +306,18 @@ function buildComments(
     const anchorComments = commentsByAnchor.get(anchor.anchor_id);
     if (!anchorComments) continue;
 
-    const anchorAuthor = commentator(ext, anchor.create_by);
     for (const root of buildCommentTree(anchorComments)) {
       result.push({
         id: root.comment.comment_id,
         imageId,
         x: Math.round(x),
         y: Math.round(y),
-        name: commentator(parseJsonObject(root.comment.ext_data), anchorAuthor),
+        name: authorName(root.comment, anchor.ext_data, userNames),
         content: normalizeBoardCommentText(root.comment.comment_text),
         date: isoTime(root.comment.create_time),
         from_self: root.comment.create_by === currentUserId,
         ...(root.replies.length > 0
-          ? { replies: root.replies.map((node) => toBoardReply(node, currentUserId)) }
+          ? { replies: root.replies.map((node) => toBoardReply(node, currentUserId, userNames)) }
           : {}),
       });
     }
@@ -353,20 +355,40 @@ function buildCommentTree(comments: readonly CommentItem[]): CommentNode[] {
   return roots;
 }
 
-function toBoardReply(node: CommentNode, currentUserId: string | undefined): BoardMapReply {
+function toBoardReply(
+  node: CommentNode,
+  currentUserId: string | undefined,
+  userNames: ReadonlyMap<string, string> | undefined,
+): BoardMapReply {
   return {
     id: node.comment.comment_id,
-    name: commentator(parseJsonObject(node.comment.ext_data), node.comment.create_by),
+    name: authorName(node.comment, undefined, userNames),
     content: normalizeBoardCommentText(node.comment.comment_text),
     date: isoTime(node.comment.create_time),
     from_self: node.comment.create_by === currentUserId,
     ...(node.replies.length > 0
-      ? { replies: node.replies.map((child) => toBoardReply(child, currentUserId)) }
+      ? {
+          replies: node.replies.map((child) => toBoardReply(child, currentUserId, userNames)),
+        }
       : {}),
   };
 }
 
-function commentator(ext: Record<string, unknown> | undefined, fallback: string): string {
+/** 评论作者显示名：优先项目成员表（id → 真实姓名），其次评论/锚点 ext_data 里的 user，匿名时为空字符串。 */
+function authorName(
+  comment: CommentItem,
+  anchorExtData: string | undefined,
+  userNames: ReadonlyMap<string, string> | undefined,
+): string {
+  return (
+    userNames?.get(comment.create_by) ??
+    usernameOf(parseJsonObject(comment.ext_data)) ??
+    (anchorExtData ? usernameOf(parseJsonObject(anchorExtData)) : undefined) ??
+    ''
+  );
+}
+
+function usernameOf(ext: Record<string, unknown> | undefined): string | undefined {
   const user = ext?.user;
   if (typeof user === 'string' && user.trim()) return user.trim();
   if (typeof user === 'object' && user !== null && !Array.isArray(user)) {
@@ -376,7 +398,7 @@ function commentator(ext: Record<string, unknown> | undefined, fallback: string)
       if (typeof value === 'string' && value.trim()) return value.trim();
     }
   }
-  return fallback;
+  return undefined;
 }
 
 function isoTime(unixSeconds: number): string {

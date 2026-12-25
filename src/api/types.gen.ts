@@ -1203,6 +1203,40 @@ export type ImageCommentCreated = {
     result: Array<DesignComment>;
 };
 
+export type ProjectUser = {
+    /**
+     * 用户 id。
+     */
+    id: string;
+    /**
+     * 用户完整名称，如 `Flycran.星宿`（与 `DesignComment.user.name` 一致）。
+     */
+    username: string;
+    /**
+     * 团队内昵称，如 `Flycran`。
+     */
+    nickname: string;
+    /**
+     * 头像 URL；样本为 null。
+     */
+    avatar?: string | null;
+    /**
+     * 头像颜色；样本为 `purple`。
+     */
+    color?: string;
+    /**
+     * 用户邮箱；接口返回完整资料，注意不要透出敏感信息。
+     */
+    email?: string;
+};
+
+export type ProjectUsernames = {
+    /**
+     * 项目成员列表。
+     */
+    result: Array<ProjectUser>;
+};
+
 export type ListProjectImagesData = {
     body?: never;
     headers?: {
@@ -1720,6 +1754,35 @@ export type ListUserTeamsResponses = {
 };
 
 export type ListUserTeamsResponse = ListUserTeamsResponses[keyof ListUserTeamsResponses];
+
+export type ListProjectUsernamesData = {
+    body?: never;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query: {
+        /**
+         * 项目 id。
+         */
+        project_id: string;
+        /**
+         * 团队 id；实测可省略。
+         */
+        team_id?: string;
+    };
+    url: '/api/account/project_usernames';
+};
+
+export type ListProjectUsernamesResponses = {
+    /**
+     * {result: ProjectUser[]}
+     */
+    200: ProjectUsernames;
+};
+
+export type ListProjectUsernamesResponse = ListProjectUsernamesResponses[keyof ListProjectUsernamesResponses];
 
 export type SearchTeamUsersData = {
     body?: never;

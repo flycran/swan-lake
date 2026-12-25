@@ -55,7 +55,7 @@ image: image-a
 - `codegen: true`：该画板已开启设计图转代码，可直接调用 `generateDesignCode`；未出现该字段表示未确认支持或未开启。
 - `### 附近`：按距离从近到远排序的邻组，`distance` 输出时四舍五入为整数，为负表示包围盒重叠；`direction` 是八方位之一。`images` 只在邻组没出现在返回结果时提供。
 - `## Links`：画板间连线，表示存在关联。
-- `## Comment:`：挂在画板上的评论，结构与 `getDesignVdom` 的评论类似（`id`、`name`、`content`、`date`），`x/y` 是总看板画布坐标（与行里的 `x/y` 同坐标系，来自锚点 `ext_data.position`），输出时四舍五入为整数；`replies` 是嵌套回复，只带评论信息，没有坐标；未落在画板上的评论（包括画板已删除后残留的锚点）不输出。评论正文是归一化后的纯文本：接口 `comment_text` 里真实提及的 span（`<span data-type="mention" ... data-id="<用户 id>" data-label="<昵称>">`）会变成 `@[昵称](用户 id)`，普通文本里的 `@xxx` 保持原样；HTML 标签和实体都已去掉，换行保留。`from_self` 表示该评论/回复是否当前登录用户发的。日期是 ISO 8601。总看板评论与画板评论（`getDesignVdom`）是两套独立数据，互不可见；写/改/删用 `createBoardComment` / `updateBoardComment` / `deleteBoardComment`（`updateBoardComment` 只能修改 `from_self` 为 true 的评论）。
+- `## Comment:`：挂在画板上的评论，结构与 `getDesignVdom` 的评论类似（`id`、`name`、`content`、`date`），`x/y` 是总看板画布坐标（与行里的 `x/y` 同坐标系，来自锚点 `ext_data.position`），输出时四舍五入为整数；`replies` 是嵌套回复，只带评论信息，没有坐标；未落在画板上的评论（包括画板已删除后残留的锚点）不输出。评论正文是归一化后的纯文本：接口 `comment_text` 里真实提及的 span（`<span data-type="mention" ... data-id="<用户 id>" data-label="<昵称>">`）会变成 `@[昵称](用户 id)`，普通文本里的 `@xxx` 保持原样；HTML 标签和实体都已去掉，换行保留。`name` 是作者显示名（项目成员表 `id → username`，解析不到时用评论/锚点 `ext_data.user` 里的名字）；`from_self` 表示该评论/回复是否当前登录用户发的。日期是 ISO 8601。总看板评论与画板评论（`getDesignVdom`）是两套独立数据，互不可见；写/改/删用 `createBoardComment` / `updateBoardComment` / `deleteBoardComment`（修改/删除只能操作 `from_self` 为 true 的评论）。
 
 ## 使用建议
 

@@ -1,7 +1,9 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import { deleteImageComment } from '../../api';
-import { toolWrap } from '../../tool-result';
+import { findImageComment, loadImageComments } from '../../lanhu/comment/image';
+import { getCurrentUserId } from '../../lanhu/comment/user';
+import { ToolError, toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
 import { image_id_required, project_id } from '../../utils/schema';
 import deleteImageCommentDescription from './deleteImageComment.md' with { type: 'text' };
@@ -23,6 +25,13 @@ export function deleteImageCommentTool(server: McpServer) {
       inputSchema,
     },
     toolWrap(async ({ project_id, image_id, comment_id }) => {
+      const comments = await loadImageComments(image_id);
+      const found = findImageComment(comments, comment_id);
+      if (!found) throw new ToolError(`评论不存在：${comment_id}`);
+      if (found.comment.user.id !== (await getCurrentUserId())) {
+        throw new ToolError('只能删除自己创建的评论');
+      }
+
       unwrap(
         await deleteImageComment({
           query: { comment_id, image_id, project_id, update_time: 1 },

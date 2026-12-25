@@ -67,3 +67,14 @@ export function unwrap<
   }
   return res.data;
 }
+
+/** 非封套接口的 HTTP 错误体形如 `{code, msg}`，取 msg 给调用方。 */
+export function describeError(error: unknown): string {
+  if (typeof error === 'object' && error !== null) {
+    const record = error as Record<string, unknown>;
+    const code = record.code === undefined ? '' : String(record.code);
+    const msg = typeof record.msg === 'string' ? record.msg : '';
+    if (code || msg) return [code, msg].filter(Boolean).join(' ');
+  }
+  return String(error);
+}

@@ -16,6 +16,7 @@ import {
   listCommentsByResources,
   listProjectImages,
   listProjectSectors,
+  listProjectUsernames,
 } from '../../api';
 import { createServer } from '../../server';
 
@@ -25,6 +26,7 @@ vi.mock('../../api', () => ({
   getUserDetail: vi.fn(),
   listCommentsByResources: vi.fn(),
   listProjectSectors: vi.fn(),
+  listProjectUsernames: vi.fn(),
 }));
 
 const mockedApi = vi.mocked({
@@ -33,6 +35,7 @@ const mockedApi = vi.mocked({
   getUserDetail,
   listCommentsByResources,
   listProjectSectors,
+  listProjectUsernames,
 });
 
 const project_id = 'a86a31db-bea8-4b51-a83e-17fec430679f';
@@ -220,6 +223,14 @@ function mockSuccess(): void {
       result: { id: 'user-id', name: '张三', nickname: '张三' },
     },
   } as never);
+  mockedApi.listProjectUsernames.mockResolvedValue({
+    data: {
+      result: [
+        { id: 'user-id', username: '张三', nickname: '张三' },
+        { id: 'user-2', username: '李四', nickname: '李四' },
+      ],
+    },
+  } as never);
   mockedApi.listProjectSectors.mockResolvedValue({ data: sectorsEnvelope } as never);
 }
 
@@ -291,7 +302,7 @@ describe('getProjectBoardMapTool', () => {
     expect(text).toContain('## Comment:');
     expect(text).toContain('image: login');
     expect(text).toContain(
-      '{"id":"comment-login","name":"张三","content":"@[Flycran](u1)间距不对","date":"1970-01-01T00:00:01.000Z","from_self":true,"x":12,"y":34,"replies":[{"id":"reply-login","name":"user-2","content":"已修改","date":"1970-01-01T00:00:01.000Z","from_self":false}]}',
+      '{"id":"comment-login","name":"张三","content":"@[Flycran](u1)间距不对","date":"1970-01-01T00:00:01.000Z","from_self":true,"x":12,"y":34,"replies":[{"id":"reply-login","name":"李四","content":"已修改","date":"1970-01-01T00:00:01.000Z","from_self":false}]}',
     );
     expect(text).toContain('image: detail');
     expect(text).toContain(
@@ -346,6 +357,7 @@ describe('getProjectBoardMapTool', () => {
     expect(mockedApi.getProjectMultiInfo).not.toHaveBeenCalled();
     expect(mockedApi.listCommentsByResources).not.toHaveBeenCalled();
     expect(mockedApi.getUserDetail).not.toHaveBeenCalled();
+    expect(mockedApi.listProjectUsernames).not.toHaveBeenCalled();
   });
 
   it('搜索命中的一个 image 时保留整个组，并在附近列出未命中组', async () => {
