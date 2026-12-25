@@ -112,6 +112,8 @@ Swan Lake 内置项目和团队查询能力，需要的时候 Agent 可以自主
 
 部分 Agent 会用 MCP `initialize` 响应里的 `serverInfo.name`（而不是配置里的实例名）给工具加命名空间。默认名称是 `swan-lake`，多实例共存时可在 MCP 配置的 `args` 里加 `--name-suffix <后缀>`，名称会变成 `swan-lake-<后缀>`，例如 `--name-suffix account-a` 对应 `swan-lake-account-a`。
 
+写入类工具（评论的增删改：`createBoardComment` / `updateBoardComment` / `deleteBoardComment` / `createImageComment` / `updateImageComment` / `deleteImageComment`）默认不注册，按需在 MCP 配置的 `args` 里加 `--write` 开启。
+
 ## 📋要求
 
 - 使用：Node.js 20+
@@ -253,10 +255,43 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
       <td><code>compareDesignImage</code></td>
       <td>设计图与实现截图对比，返回差异区域与候选图层</td>
     </tr>
+    <tr>
+      <td rowspan="8">评论</td>
+      <td><code>getCurrentUser</code></td>
+      <td>获取当前登录用户的显示名与昵称（不返回用户 id）</td>
+    </tr>
+    <tr>
+      <td><code>searchTeamUsers</code></td>
+      <td>按关键词搜索团队成员，用于评论 @ 提及查用户 id</td>
+    </tr>
+    <tr>
+      <td><code>createBoardComment</code></td>
+      <td>在总看板新建评论或回复</td>
+    </tr>
+    <tr>
+      <td><code>updateBoardComment</code></td>
+      <td>编辑总看板评论或回复正文</td>
+    </tr>
+    <tr>
+      <td><code>deleteBoardComment</code></td>
+      <td>删除总看板评论或回复</td>
+    </tr>
+    <tr>
+      <td><code>createImageComment</code></td>
+      <td>在画板新建评论或回复</td>
+    </tr>
+    <tr>
+      <td><code>updateImageComment</code></td>
+      <td>编辑画板评论或回复正文</td>
+    </tr>
+    <tr>
+      <td><code>deleteImageComment</code></td>
+      <td>删除画板评论或回复</td>
+    </tr>
   </tbody>
 </table>
 
-详见[tools.md](docs/tools.md)。
+详见[tools.md](docs/tools.md)。评论写入类工具需加 `--write` 启动参数。
 
 ## 🔒安全提示
 

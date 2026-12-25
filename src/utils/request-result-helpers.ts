@@ -1,5 +1,5 @@
 // request-result-helpers.ts
-import type { Envelope } from '../api';
+import type { NumberEnvelope, StringEnvelope } from '../api';
 import type { RequestResult } from '../api/client';
 import { ToolError } from '../tool-result';
 
@@ -42,7 +42,9 @@ export function isBusinessSuccess<
 }
 
 /** 把 api 层的传输/业务失败塌缩为抛出，成功时直接返回响应 */
-export function unwrap<T extends { code: string | number; msg: string } = Envelope>(
+export function unwrap<
+  T extends { code: string | number; msg: string } = StringEnvelope | NumberEnvelope,
+>(
   res: (
     | {
         data: undefined;
@@ -64,4 +66,15 @@ export function unwrap<T extends { code: string | number; msg: string } = Envelo
     throw new ToolError(res.data.msg ?? '接口返回业务失败');
   }
   return res.data;
+}
+
+/** 非封套接口的 HTTP 错误体形如 `{code, msg}`，取 msg 给调用方。 */
+export function describeError(error: unknown): string {
+  if (typeof error === 'object' && error !== null) {
+    const record = error as Record<string, unknown>;
+    const code = record.code === undefined ? '' : String(record.code);
+    const msg = typeof record.msg === 'string' ? record.msg : '';
+    if (code || msg) return [code, msg].filter(Boolean).join(' ');
+  }
+  return String(error);
 }

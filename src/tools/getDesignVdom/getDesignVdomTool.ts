@@ -3,6 +3,9 @@ import { z } from 'zod/v4';
 import type { DesignComment } from '../../api';
 import { downloadDesignImage } from '../../lanhu/asset/download';
 import { supportsCodegen } from '../../lanhu/codegen/model';
+import { loadImageComments } from '../../lanhu/comment/image';
+import { normalizeImageCommentText } from '../../lanhu/comment/text';
+import { tryGetCurrentUserId } from '../../lanhu/comment/user';
 import { loadDesignTree } from '../../lanhu/design/load';
 import { formatHtml } from '../../lanhu/render/format';
 import { buildVirtualDOM, type LanhuDocument } from '../../lanhu/render/vdom';
@@ -48,6 +51,8 @@ type VdomReply = {
   name: string;
   content: string;
   date?: string;
+  /** 是否当前登录用户发的评论 */
+  from_self: boolean;
   read?: boolean;
   replies?: VdomReply[];
 };
@@ -58,19 +63,24 @@ type VdomComment = VdomReply & {
   lid?: string;
 };
 
-interface BoardSize {
+interface Size {
   width: number;
   height: number;
 }
 
-function toBoardPoint(comment: DesignComment, board: BoardSize) {
+/** 百分比 → 像素坐标。评论对外用卡片逻辑尺寸，`lid` 命中用设计坐标，两者只差一个百分比。 */
+function toPoint(comment: DesignComment, size: Size) {
   return {
-    x: Math.trunc((comment.position_x ?? 0) * board.width),
-    y: Math.trunc((comment.position_y ?? 0) * board.height),
+    x: Math.trunc((comment.position_x ?? 0) * size.width),
+    y: Math.trunc((comment.position_y ?? 0) * size.height),
   };
 }
 
-function toVdomReply(comment: DesignComment, includeRead: boolean): VdomReply {
+function toVdomReply(
+  comment: DesignComment,
+  includeRead: boolean,
+  currentUserId: string | undefined,
+): VdomReply {
   const date =
     comment.create_time === undefined
       ? undefined
@@ -78,13 +88,14 @@ function toVdomReply(comment: DesignComment, includeRead: boolean): VdomReply {
   const value: VdomReply = {
     id: comment.id,
     name: comment.user.name,
-    content: comment.content,
+    content: normalizeImageCommentText(comment),
     date,
+    from_self: comment.user.id === currentUserId,
   };
 
   if (includeRead) value.read = comment.read === true;
   if (comment.replies.length > 0) {
-    value.replies = comment.replies.map((reply) => toVdomReply(reply, includeRead));
+    value.replies = comment.replies.map((reply) => toVdomReply(reply, includeRead, currentUserId));
   }
   return value;
 }
@@ -92,15 +103,18 @@ function toVdomReply(comment: DesignComment, includeRead: boolean): VdomReply {
 function toVdomComment(
   comment: DesignComment,
   document: LanhuDocument,
-  board: BoardSize,
+  card: Size,
+  design: Size,
   includeRead: boolean,
+  currentUserId: string | undefined,
 ): VdomComment {
-  const { x, y } = toBoardPoint(comment, board);
+  const { x, y } = toPoint(comment, card);
+  const hit = toPoint(comment, design);
   return {
-    ...toVdomReply(comment, includeRead),
+    ...toVdomReply(comment, includeRead, currentUserId),
     x,
     y,
-    lid: document.elementFromPoint(x, y)?.lid,
+    lid: document.elementFromPoint(hit.x, hit.y)?.lid,
   };
 }
 
@@ -142,12 +156,28 @@ export function getDesignVdomTool(server: McpServer) {
           ToolResult.image(asset.data, asset.mimeType);
         }
         ToolResult.code(formatHtml(document.body), 'html');
-        const board = { width: tree.width ?? 0, height: tree.height ?? 0 };
+        const design = { width: tree.width ?? 0, height: tree.height ?? 0 };
+        const card = { width: info.width ?? 0, height: info.height ?? 0 };
+        ToolResult.notice(
+          `画板尺寸：设计坐标 ${design.width}×${design.height}，卡片逻辑尺寸 ${card.width}×${card.height}`,
+        );
         if (comments !== 'none') {
-          const vdomComments = selectComments(version.comments ?? [], comments).map((comment) =>
-            toVdomComment(comment, document, board, comments === 'all'),
-          );
-          ToolResult.code(JSON.stringify(vdomComments, null, 2), 'json');
+          try {
+            const [versionComments, currentUserId] = await Promise.all([
+              loadImageComments(target.imageId, version.id),
+              tryGetCurrentUserId(),
+            ]);
+            const vdomComments = selectComments(versionComments, comments).map((comment) =>
+              toVdomComment(comment, document, card, design, comments === 'all', currentUserId),
+            );
+            ToolResult.code(JSON.stringify(vdomComments, null, 2), 'json');
+          } catch (error) {
+            // 评论读取失败只降级评论块，已经生成的底图和 vdom 照常返回
+            ToolResult.code('[]', 'json');
+            ToolResult.notice(
+              `读取画板评论失败：${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
         }
         if (supportsCodegen(info)) {
           ToolResult.notice(

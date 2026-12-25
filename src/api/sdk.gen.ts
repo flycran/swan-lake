@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { FetchDesignJsonData, FetchDesignJsonResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, ListCommentAnchorsData, ListCommentAnchorsResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, ListTeamProjectsData, ListTeamProjectsResponses, ListUserTeamsData, ListUserTeamsResponses, StoreSchemaReviseData, StoreSchemaReviseResponses } from './types.gen';
+import type { BatchUpdateCommentAnchorsData, BatchUpdateCommentAnchorsResponses, CreateCommentData, CreateCommentResponses, CreateImageCommentData, CreateImageCommentResponses, DeleteCommentAnchorData, DeleteCommentAnchorResponses, DeleteCommentData, DeleteCommentResponses, DeleteImageCommentData, DeleteImageCommentResponses, FetchDesignJsonData, FetchDesignJsonResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, GetUserDetailData, GetUserDetailResponses, ListCommentAnchorsData, ListCommentAnchorsResponses, ListCommentsByAnchorsData, ListCommentsByAnchorsResponses, ListCommentsByResourcesData, ListCommentsByResourcesResponses, ListImageCommentsData, ListImageCommentsResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, ListProjectUsernamesData, ListProjectUsernamesResponses, ListTeamProjectsData, ListTeamProjectsResponses, ListUserTeamsData, ListUserTeamsResponses, SearchTeamUsersData, SearchTeamUsersResponses, StoreSchemaReviseData, StoreSchemaReviseResponses, UpdateCommentAnchorData, UpdateCommentAnchorResourceData, UpdateCommentAnchorResourceResponses, UpdateCommentAnchorResponses, UpdateCommentData, UpdateCommentResponses, UpdateImageCommentData, UpdateImageCommentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -61,6 +61,8 @@ export const listProjectSectors = <ThrowOnError extends boolean = false>(options
  * `version_info`（不透明的展示信息，结构 UNVERIFIED）
  * - `type` 为 "axure"|"pdf"|"word"|"ppt"|"excel" 表示该文档不是设计画板；
  * UI 设计画板观察到其他取值。
+ * - `versions[].comments` 是画板评论（与 `/api/comment*` 的总看板评论是独立的两套数据，互不可见）；
+ * 正文和 @ 提及格式见 `DesignComment`。
  * 错误码 10009 = 画板不存在（文档重新上传后旧 docId 失效）。
  * 引用 `url` 可能携带 OSS 的 `x-oss-process` 变换查询参数；
  * 剥离该参数即得原始光栅。观察到的引用光栅为逻辑画布的 2 倍
@@ -108,6 +110,77 @@ export const listProductDocuments = <ThrowOnError extends boolean = false>(optio
     security: [{ name: 'Cookie', type: 'apiKey' }],
     url: '/api/project/product_documents',
     ...options
+});
+
+/**
+ * 删除画板评论或回复
+ *
+ * 删除画板评论或回复，参数在 query 里（不是 JSON body）。
+ * 删根评论会一并删除其 `replies`（实测）。
+ * `comment_id` 必须是 POST 创建的 comment_id / `GET /api/project/comment` 的 `id`；不存在或不允许删除时返回 `{code: "10012", msg: "Comment is empty or not allowed"}`。
+ * 成功返回 `{code: "00000", msg: "success"}`。
+ *
+ */
+export const deleteImageComment = <ThrowOnError extends boolean = false>(options: Options<DeleteImageCommentData, ThrowOnError>): RequestResult<DeleteImageCommentResponses, unknown, ThrowOnError> => (options.client ?? client).delete<DeleteImageCommentResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/project/comment',
+    ...options
+});
+
+/**
+ * 画板评论列表（按画板）
+ *
+ * 查询一张画板的评论树（根评论带嵌套 `replies`）。
+ * `id` 是编辑/删除/回复用的 `comment_id`；与 `GET /api/project/image` 的 `versions[].comments` 内容相同但不是同一套 id——拿后者的 id 调 `PUT /api/project/comment` 会静默成功但不生效、调 `DELETE` 返回 code=10012。
+ * 前端固定传 `all=true&page=1&pageSize=10000&image_id=`；`pageSize` 较小时会分页（`has_next`/`total`，`total` 是根评论数）。
+ * `vid` 参数实测不过滤（仍返回全部评论），前端本地按 `comment.version.version_id` 过滤。
+ * 响应没有 `code`/`msg`，直接是 `{has_comment, has_next, total, result}`。
+ *
+ */
+export const listImageComments = <ThrowOnError extends boolean = false>(options: Options<ListImageCommentsData, ThrowOnError>): RequestResult<ListImageCommentsResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListImageCommentsResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/project/comment',
+    ...options
+});
+
+/**
+ * 创建画板评论或回复
+ *
+ * 创建画板评论或回复（画板独立评论系统，与 `/api/comment*` 的总看板评论互不可见）。
+ * 不带 `reply_id` 是新建根评论（带图钉位置）；带 `reply_id`（根评论 id）是回复，不需要位置字段。
+ * 实测必填：`comment_id`、`project_id`、`p_name`、`version_id`、`image_id`、`content`、`content_rich_text`（缺 `p_name` 返回 code=40000 参数错误，Go validator 报错）；`team_id` 实测可省略。
+ * 响应没有 `code`/`msg`，是 `{result: DesignComment[]}`（整张画板的评论树），新评论的 `id` 回显请求里的 `comment_id`。
+ * @ 提及：`content_rich_text` 里写 `<span contenteditable="false" lh-user-id="<用户 id>">@<昵称></span>`，`users_id` 是这些 id 去重后的数组，`content` 是去标签后的纯文本。
+ *
+ */
+export const createImageComment = <ThrowOnError extends boolean = false>(options: Options<CreateImageCommentData, ThrowOnError>): RequestResult<CreateImageCommentResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateImageCommentResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/project/comment',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 编辑画板评论或回复（也用于已读 / 移动 / 改序号）
+ *
+ * 编辑画板评论或回复的正文；也用于标记已读、移动位置和改角标序号（同一接口，按传的字段区分）。
+ * 按 `comment_id` 匹配：必须是 POST 创建时传的 comment_id（= `GET /api/project/comment` 的 `id`）；传 `GET /api/project/image` 的 `id` 会返回 00000 但不生效（实测静默）。
+ * 编辑根评论时前端会带原 `position_x/position_y/scale_x/scale_y/width/height`；编辑回复只传正文相关字段。
+ * 已读：`{project_id, comment_id, read: true, team_id, update_time: 1}`；移动：`{project_id, comment_id, position_x, position_y, width, height, update_time: 1}`；改序号：`{project_id, comment_id, text: n, team_id, update_time: 1}`。
+ * 响应是 `{code: "00000", msg: "success"}`（字符串 code，没有 result）。
+ *
+ */
+export const updateImageComment = <ThrowOnError extends boolean = false>(options: Options<UpdateImageCommentData, ThrowOnError>): RequestResult<UpdateImageCommentResponses, unknown, ThrowOnError> => (options.client ?? client).put<UpdateImageCommentResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/project/comment',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -159,6 +232,20 @@ export const listTeamProjects = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
+ * 当前登录账号的用户信息
+ *
+ * 当前登录账号的用户信息，payload 在 `result` 下。
+ * 可选 `team_id`：传入时返回团队相关字段——`role`、`seats`、`user_in_team_time` 和团队内昵称；不传时 `seats` 为 null、没有 `role`。
+ * 实测不存在的 `team_id` 不报错（`code="00000"`），只是不返回 `role`。
+ *
+ */
+export const getUserDetail = <ThrowOnError extends boolean = false>(options?: Options<GetUserDetailData, ThrowOnError>): RequestResult<GetUserDetailResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetUserDetailResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/account/user/detail',
+    ...options
+});
+
+/**
  * 当前账号加入的团队列表
  *
  * payload 在 `result` 下。`expire_time` 为 RFC 2822 GMT 字符串；
@@ -173,16 +260,216 @@ export const listUserTeams = <ThrowOnError extends boolean = false>(options?: Op
 });
 
 /**
+ * 项目成员用户名列表（用户 id → 显示名）
+ *
+ * 返回项目内成员及其 `id` / `username`（完整名，与 `DesignComment.user.name` 一致）/ `nickname`（团队内昵称），用于把评论的 `create_by` 用户 id 解析成真实显示名。
+ * `project_id` 必填、`team_id` 实测可省略（不传也返回同样结果）；响应没有 `code`/`msg`，直接是 `{result: [...]}`。
+ *
+ */
+export const listProjectUsernames = <ThrowOnError extends boolean = false>(options: Options<ListProjectUsernamesData, ThrowOnError>): RequestResult<ListProjectUsernamesResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListProjectUsernamesResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/account/project_usernames',
+    ...options
+});
+
+/**
+ * 搜索团队成员（评论 @ 提及的成员列表）
+ *
+ * 按关键词搜索团队成员，评论里 @ 提及时用它拉候选成员；payload 在 `result` 下。
+ * `team_id` 必填（不传返回 `code=30000`「团队信息获取失败」）；`keyword` 省略或为空字符串时返回默认成员列表（实测 3 人）。
+ * `page_size` 不传时 `records` 为 null，传了才返回数组；`total` 为命中总数。
+ * `records[].user_id` 即评论 `at_list` 和 mention span `data-id` 的值；展示名取 `nickname`（没有就 `username`）。
+ * 成功时 `msg` 为 `Success`（与其它接口的「成功」不同）。
+ *
+ */
+export const searchTeamUsers = <ThrowOnError extends boolean = false>(options: Options<SearchTeamUsersData, ThrowOnError>): RequestResult<SearchTeamUsersResponses, unknown, ThrowOnError> => (options.client ?? client).get<SearchTeamUsersResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/dayu/design/globalsearch/user',
+    ...options
+});
+
+/**
  * 批量查询评论锚点
  *
  * 读取型 POST；分页参数在请求体中，payload 在 `result` 下。
- * 观察到的请求以同一个资源 id 同时作为 `resource_id` 与 `group_id`，`resource_type`/`group_type` 均为 7。
- * 响应中的锚点可能挂在版本资源（观察到 `resource_type=3`）或分组资源（观察到 `resource_type=7`）上。
+ * 请求的 `resources` 实测只按 `group_id` / `group_type` 过滤：`resource_id` / `resource_type` 传 image id、版本 id 或项目 id 都返回同一批锚点；`group_type` 不是 7 时返回 code=300「无权限」。
+ * `op_status` 传 1 才返回锚点（省略、0、2~12 均返回空列表），前端默认传 1；完整取值语义 UNVERIFIED。
+ * 响应中的锚点可能挂在版本资源（观察到 `resource_type=3`）或分组资源（观察到 `resource_type=7`）上。锚点对应的设计图被删除后锚点仍会返回；锚点移动/换绑资源时 `ext_data` 里的 `position`、`image_id`、`version_id` 等会随之更新，但 `ext_data.content_text` 是创建时写死的文本快照、编辑评论后不更新，评论正文需另取 `/api/comment/v1/comment/multi` 或 `/api/comment/v1/comment/resource/multi`。
  *
  */
 export const listCommentAnchors = <ThrowOnError extends boolean = false>(options: Options<ListCommentAnchorsData, ThrowOnError>): RequestResult<ListCommentAnchorsResponses, unknown, ThrowOnError> => (options.client ?? client).post<ListCommentAnchorsResponses, unknown, ThrowOnError>({
     security: [{ name: 'Cookie', type: 'apiKey' }],
     url: '/api/comment/v1/anchor/multi',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 按锚点批量查询评论与回复
+ *
+ * 读取型 POST；分页参数在请求体中，payload 在 `result` 下。
+ * 按 `anchor_ids` 批量查询评论，`comments` 里混排根评论（`type=1`）和回复（`type=2`，带 `parent_id` 指向根评论的 `comment_id`）；蓝湖界面不支持嵌套回复。
+ * `resource_id` / `resource_type` 必填且必须与锚点自身的 `resource_id` / `resource_type` 一致（样本为版本 id + 3），缺失或不一致返回 code=101「获取评论失败」；锚点对应的设计图已删除时返回 code=300「无权限」，此时可改用 `/api/comment/v1/comment/resource/multi` 取评论。
+ * 正文在 `comment_text`（富文本 HTML）；锚点 `ext_data.content_text` 是创建时快照、编辑后不更新（`ext_data` 里的位置等锚点信息会随锚点移动更新），不能当正文。
+ *
+ */
+export const listCommentsByAnchors = <ThrowOnError extends boolean = false>(options: Options<ListCommentsByAnchorsData, ThrowOnError>): RequestResult<ListCommentsByAnchorsResponses, unknown, ThrowOnError> => (options.client ?? client).post<ListCommentsByAnchorsResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/comment/v1/comment/multi',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 按资源批量查询评论锚点与评论
+ *
+ * 读取型 POST；分页参数在请求体中，payload 在 `result` 下。
+ * 一次返回 `anchors`（`CommentAnchor`）与这些锚点下的 `comments`（`CommentItem`，含回复），`count` 为锚点数量。
+ * 与 `/api/comment/v1/anchor/multi` 不同：没有 `op_status` 参数，且锚点对应的设计图已删除时仍会返回锚点与评论。
+ * 请求的 `resources` 实测只按 `group_id` / `group_type` 过滤（`group_type` 必须为 7，否则返回空结果）；`resource_id` / `resource_type` 不参与过滤，传版本 id 或项目 id 返回同一批数据。
+ * `comments` 里 `type=1` 为根评论、`type=2` 为回复（`parent_id` 指向根评论 `comment_id`；蓝湖界面不支持嵌套回复）；前端 SDK 在本地按 `anchor_id` / `comment_id` 组装成树。
+ *
+ */
+export const listCommentsByResources = <ThrowOnError extends boolean = false>(options: Options<ListCommentsByResourcesData, ThrowOnError>): RequestResult<ListCommentsByResourcesResponses, unknown, ThrowOnError> => (options.client ?? client).post<ListCommentsByResourcesResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/comment/v1/comment/resource/multi',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 删除评论或回复
+ *
+ * 删除评论或回复（`comment_id` 可以是根评论或回复的 id）。实测：删掉锚点下最后一条评论后，锚点也会一起消失（`anchor/multi` 的条目数减少）；锚点/评论已不存在时返回 code=106「删除评论或回复失败」。
+ * 请求体是 DELETE 的 JSON body（不是 query）：`comment_id`、`resource_id`、`resource_type`。
+ * 响应 `result` 为 null。
+ * `resource_id` / `resource_type` 必须与评论所属锚点一致（实测缺失或只传 `anchor_id` 会返回 code=300「无权限」）；请求体不需要 `anchor_id`。
+ *
+ */
+export const deleteComment = <ThrowOnError extends boolean = false>(options: Options<DeleteCommentData, ThrowOnError>): RequestResult<DeleteCommentResponses, unknown, ThrowOnError> => (options.client ?? client).delete<DeleteCommentResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/comment/v1/comment',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 创建评论或回复
+ *
+ * 同一个接口同时用于：新建锚点并写根评论（`type=1`，不传 `anchor_id`，传 `anchor_uuid` + `group_id`/`group_type`）、给已有锚点加根评论（`type=1`，传 `anchor_id` + `anchor_uuid`）、以及回复（`type=2`，传 `anchor_id` + `anchor_uuid` + `parent_id`）。
+ * 响应 `result` 返回新建的 `comment_id` 和 `anchor_id` + `anchor_uuid`；前端新建锚点后会再调 `PUT /api/comment/v1/anchor` 把 `comment_id` 写进锚点 `ext_data`。
+ * 评论和回复是同一张表，靠 `type` 区分（1 根评论 / 2 回复，回复用 `parent_id` 指向根评论的 `comment_id`）；正文在 `comment_text`（富文本 HTML）。
+ * 实测：`anchor_uuid` 用新 UUID 时服务端会创建锚点；带已有 `anchor_id` 时挂到该锚点下。
+ * 回复不支持嵌套：蓝湖界面只能回复根评论（`type=1`），`parent_id` 传根评论的 `comment_id`（前端固定用锚点的根评论 id），不会产生“回复的回复”。接口本身不校验这一点——实测 `parent_id` 指向一条回复也能创建成功（`type=2`），`comment/multi` 会原样返回，属于 UI 不支持的形态。
+ * @ 提及：`comment_text` 里写成 `<span data-type="mention" class="lh-comment-mention" data-id="<user_id>" data-label="<昵称>">@<昵称></span>`，`at_list` 是这些 `data-id` 去重后的用户 id 字符串数组；候选成员用 `GET /api/dayu/design/globalsearch/user` 搜索。
+ *
+ */
+export const createComment = <ThrowOnError extends boolean = false>(options: Options<CreateCommentData, ThrowOnError>): RequestResult<CreateCommentResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateCommentResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/comment/v1/comment',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 编辑评论或回复正文
+ *
+ * 编辑评论或回复的正文；`comment_id` 可以是根评论或回复的 id。
+ * 只更新 `comment_text` / `at_list`，不会回写锚点 `ext_data.content_text`（该字段仍是创建时快照）。
+ * 响应 `result` 只返回 `comment_id` 与 `update_time`。
+ * 编辑时 `comment_text` 的 mention span 与 `at_list`（用户 id 数组）与创建时同样处理。
+ * `resource_id` / `resource_type` 必须与评论所属锚点一致（实测缺失、只传其一或传错都会返回 code=2「参数错误」）；请求体不需要 `anchor_id`。
+ *
+ */
+export const updateComment = <ThrowOnError extends boolean = false>(options: Options<UpdateCommentData, ThrowOnError>): RequestResult<UpdateCommentResponses, unknown, ThrowOnError> => (options.client ?? client).put<UpdateCommentResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/comment/v1/comment',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 删除评论锚点
+ *
+ * 删除锚点，同时删除它下面的评论/回复（实测：删除后 `comment/multi` 返回 101「获取评论失败」，再删评论返回 106「删除评论或回复失败」）。
+ * 请求体是 DELETE 的 JSON body（不是 query）：`anchor_id`、`resource_id`、`resource_type`。
+ * 响应 `result` 为 null；锚点已不存在时返回 code=108「删除锚点失败」。
+ *
+ */
+export const deleteCommentAnchor = <ThrowOnError extends boolean = false>(options: Options<DeleteCommentAnchorData, ThrowOnError>): RequestResult<DeleteCommentAnchorResponses, unknown, ThrowOnError> => (options.client ?? client).delete<DeleteCommentAnchorResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/comment/v1/anchor',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 更新评论锚点（位置 / 状态 / ext_data）
+ *
+ * 更新锚点的 `op_status` 和 `ext_data`；`ext_data` 是整段 JSON 字符串（覆盖写，不是局部合并），提交时要带完整内容。
+ * 总看板里评论在原对象内拖动时前端调用本接口：`resource_id` / `resource_type` 不变，只更新 `ext_data` 里的 `position`、`position_x`、`position_y`。拖到别的对象或空白画布换绑资源走 `PUT /api/comment/v1/anchor/resource`。
+ * 响应 `result` 返回更新后的锚点字段（`anchor_id`、`op_status`、`op_time`、`op_by`、`ext_data`、`update_time`、`update_by`）。
+ *
+ */
+export const updateCommentAnchor = <ThrowOnError extends boolean = false>(options: Options<UpdateCommentAnchorData, ThrowOnError>): RequestResult<UpdateCommentAnchorResponses, unknown, ThrowOnError> => (options.client ?? client).put<UpdateCommentAnchorResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/comment/v1/anchor',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 换绑锚点挂载的资源
+ *
+ * 把锚点从旧资源换绑到新资源，并更新 `ext_data`。
+ * 总看板里把评论拖到另一张图 / 文字卡片 / 空白画布时前端调用本接口：拖到设计图 → `new_resource_type=3`、`new_resource_id=该图 latestVersion`，`ext_data.image_id` / `version_id` 换成新设计图和新版本；拖到文字卡片 → `6` + 卡片 id；拖到超级文档 / 思维云图 → `4` / `5` + 卡片 id；拖到空白画布 → `7` + 项目 id（`image_id` / `version_id` 清空为 ""）。
+ * `ext_data` 是重新算过的完整 JSON（position、position_x、position_y、image_id、version_id）。`anchor_uuid`、`group_id` 不变。响应 `result` 为 null。
+ *
+ */
+export const updateCommentAnchorResource = <ThrowOnError extends boolean = false>(options: Options<UpdateCommentAnchorResourceData, ThrowOnError>): RequestResult<UpdateCommentAnchorResourceResponses, unknown, ThrowOnError> => (options.client ?? client).put<UpdateCommentAnchorResourceResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/comment/v1/anchor/resource',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 批量更新评论锚点
+ *
+ * 与 `PUT /api/comment/v1/anchor` 字段相同，但请求体是**数组**（直接数组，不是对象包数组）；前端把多个锚点更新排队后一次提交。
+ * 响应 `result` 为 `true`。
+ *
+ */
+export const batchUpdateCommentAnchors = <ThrowOnError extends boolean = false>(options: Options<BatchUpdateCommentAnchorsData, ThrowOnError>): RequestResult<BatchUpdateCommentAnchorsResponses, unknown, ThrowOnError> => (options.client ?? client).put<BatchUpdateCommentAnchorsResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/comment/v2/anchor',
     ...options,
     headers: {
         'Content-Type': 'application/json',

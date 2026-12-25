@@ -1,0 +1,117 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  CommentAnchor,
+  CommentItem,
+  EnvelopeOfCommentDeleted,
+  EnvelopeOfCommentResourceMulti,
+} from '../../api';
+import { deleteComment, getUserDetail, listCommentsByResources } from '../../api';
+import { createServer } from '../../server';
+
+vi.mock('../../api', () => ({
+  deleteComment: vi.fn(),
+  getUserDetail: vi.fn(),
+  listCommentsByResources: vi.fn(),
+}));
+
+const mockedApi = vi.mocked({ deleteComment, getUserDetail, listCommentsByResources });
+
+const project_id = '11111111-1111-4111-8111-111111111111';
+
+const anchor: CommentAnchor = {
+  anchor_id: 'anchor-1',
+  anchor_uuid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  op_status: 1,
+  op_time: 1,
+  op_by: 'u1',
+  create_by: 'u1',
+  create_time: 1,
+  update_time: 1,
+  ext_data: '{}',
+  group_id: project_id,
+  group_type: 7,
+  resource_id: 'version-1',
+  resource_type: 3,
+};
+
+const comment: CommentItem = {
+  comment_id: 'comment-1',
+  type: 1,
+  anchor_id: 'anchor-1',
+  comment_text: '<p>old</p>',
+  at_list: [],
+  create_by: 'u1',
+  create_time: 1,
+  update_time: 1,
+  ext_data: '',
+};
+
+const commentsEnvelope: EnvelopeOfCommentResourceMulti = {
+  code: 0,
+  msg: 'success',
+  result: { anchors: [anchor], comments: [comment], count: 1 },
+};
+
+const deletedEnvelope: EnvelopeOfCommentDeleted = { code: 0, msg: '成功', result: null };
+
+async function connectClient(): Promise<Client> {
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const server = createServer({ writable: true });
+  const client = new Client({ name: 'test-client', version: '0.0.0' });
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  return client;
+}
+
+let client: Client;
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  mockedApi.listCommentsByResources.mockResolvedValue({ data: commentsEnvelope } as never);
+  mockedApi.getUserDetail.mockResolvedValue({
+    data: { code: '00000', msg: 'success', result: { id: 'u1', name: '张三', nickname: '张三' } },
+  } as never);
+  mockedApi.deleteComment.mockResolvedValue({ data: deletedEnvelope } as never);
+  client = await connectClient();
+});
+
+function callTool(args: Record<string, unknown>): Promise<any> {
+  return client.callTool({ name: 'deleteBoardComment', arguments: args });
+}
+
+describe('deleteBoardCommentTool', () => {
+  it('反查锚点拿到 resource 后删除评论', async () => {
+    const result = await callTool({ project_id, comment_id: 'comment-1' });
+
+    expect(result.isError).toBeUndefined();
+    expect(JSON.parse(result.content[0].text)).toEqual({ deleted: true, comment_id: 'comment-1' });
+    expect(mockedApi.deleteComment).toHaveBeenCalledWith({
+      body: { comment_id: 'comment-1', resource_id: 'version-1', resource_type: 3 },
+    });
+  });
+
+  it('评论不存在时报错且不调删除接口', async () => {
+    const result = await callTool({ project_id, comment_id: 'missing' });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('评论不存在：missing');
+    expect(mockedApi.deleteComment).not.toHaveBeenCalled();
+  });
+
+  it('只能删除自己创建的评论', async () => {
+    mockedApi.getUserDetail.mockResolvedValue({
+      data: {
+        code: '00000',
+        msg: 'success',
+        result: { id: 'someone-else', name: '李四', nickname: '李四' },
+      },
+    } as never);
+
+    const result = await callTool({ project_id, comment_id: 'comment-1' });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('只能删除自己创建的评论');
+    expect(mockedApi.deleteComment).not.toHaveBeenCalled();
+  });
+});

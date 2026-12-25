@@ -13,7 +13,8 @@ cli
   .command('')
   .option('--name-suffix <suffix>', 'serverInfo.name 后缀，最终名称为 swan-lake-<suffix>')
   .option('--cache-ttl <seconds>', '响应缓存时长（秒），0 表示禁用缓存，默认 600')
-  .action((options: { nameSuffix?: string; cacheTtl?: string | number }) => {
+  .option('--write', '开启评论写入类工具（增删改）')
+  .action((options: { nameSuffix?: string; cacheTtl?: string | number; write?: boolean }) => {
     let ttlMs: number;
     try {
       ttlMs = parseCacheTtlMs(options.cacheTtl);
@@ -24,7 +25,9 @@ cli
     }
     configureCacheTtl(ttlMs);
 
-    void serveStdio(() => createServer(options.nameSuffix));
+    void serveStdio(() =>
+      createServer({ nameSuffix: options.nameSuffix, writable: options.write === true }),
+    );
     console.error('swan-lake MCP server running on stdio');
   });
 

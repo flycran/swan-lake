@@ -1,13 +1,12 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import {
-  type EnvelopeOfCommentAnchorMulti,
-  type EnvelopeOfMultiInfo,
   getProjectMultiInfo,
-  listCommentAnchors,
+  listCommentsByResources,
   listProjectImages,
   listProjectSectors,
 } from '../../api';
+import { loadProjectUserNames, tryGetCurrentUserId } from '../../lanhu/comment/user';
 import { buildBoardMap } from '../../lanhu/grouping/board-map';
 import { toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
@@ -48,69 +47,64 @@ export function getProjectBoardMapTool(server: McpServer) {
     },
     toolWrap(
       async ({ project_id, search, image_id, group, include_links, include_annotations }) => {
-        const [imagesResult, linksResult, anchorsResult, sectorsResult] = await Promise.all([
-          listProjectImages({
-            query: {
-              project_id,
-              dds_status: '1',
-              position: '1',
-              show_cb_src: '1',
-              comment: '1',
-            },
-          }),
-          include_links
-            ? getProjectMultiInfo({
-                query: { project_id, detach: '1', links: '1' },
-              })
-            : Promise.resolve(undefined),
-          include_annotations
-            ? listCommentAnchors({
-                body: {
-                  resources: [
-                    {
-                      resource_id: project_id,
-                      resource_type: 7,
-                      group_id: project_id,
-                      group_type: 7,
-                    },
-                  ],
-                  per_page: COMMENT_PER_PAGE,
-                  page_num: 1,
-                },
-              })
-            : Promise.resolve(undefined),
-          search ? listProjectSectors({ query: { project_id } }) : Promise.resolve(undefined),
-        ]);
+        const [imagesResult, linksResult, commentsResult, sectorsResult, userResult, userNames] =
+          await Promise.all([
+            listProjectImages({
+              query: {
+                project_id,
+                dds_status: '1',
+                position: '1',
+                show_cb_src: '1',
+                comment: '1',
+              },
+            }),
+            include_links
+              ? getProjectMultiInfo({
+                  query: { project_id, detach: '1', links: '1' },
+                })
+              : Promise.resolve(undefined),
+            include_annotations
+              ? listCommentsByResources({
+                  body: {
+                    resources: [
+                      {
+                        resource_id: project_id,
+                        resource_type: 7,
+                        group_id: project_id,
+                        group_type: 7,
+                      },
+                    ],
+                    per_page: COMMENT_PER_PAGE,
+                    page_num: 1,
+                  },
+                })
+              : Promise.resolve(undefined),
+            search ? listProjectSectors({ query: { project_id } }) : Promise.resolve(undefined),
+            // 作者名与 from_self 都是补充信息，查询失败时降级，不影响看板主输出
+            include_annotations ? tryGetCurrentUserId() : Promise.resolve(undefined),
+            include_annotations
+              ? loadProjectUserNames(project_id).catch(() => undefined)
+              : Promise.resolve(undefined),
+          ]);
 
         const images = unwrap(imagesResult).data;
-        const links = linksResult ? requireLinks(unwrap(linksResult)) : [];
-        const anchors = anchorsResult ? requireAnchors(unwrap(anchorsResult)) : [];
+        // 项目没有连线时接口返回 links: null，按空数组处理。
+        const links = linksResult ? (unwrap(linksResult).result.links ?? []) : [];
+        const comments = commentsResult ? unwrap(commentsResult).result : undefined;
         const sectors = sectorsResult ? unwrap(sectorsResult).data.sectors : [];
+        const currentUserId = userResult;
 
         return buildBoardMap(images.images, {
           search,
           image_id,
           group,
           links,
-          comments: anchors,
+          comments,
+          currentUserId,
+          userNames,
           sectors,
         }).markdown;
       },
     ),
   );
-}
-
-function requireLinks(envelope: EnvelopeOfMultiInfo) {
-  if (!envelope.result) {
-    throw new TypeError('multi_info.result.links 缺失');
-  }
-  // 项目没有连线时接口返回 links: null，按空数组处理。
-  return envelope.result.links ?? [];
-}
-
-function requireAnchors(envelope: EnvelopeOfCommentAnchorMulti) {
-  if (!Array.isArray(envelope.result.anchors)) {
-    throw new TypeError('comment_anchor_multi.result.anchors 缺失');
-  }
-  return envelope.result.anchors;
 }

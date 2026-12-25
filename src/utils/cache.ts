@@ -4,6 +4,12 @@ import QuickLRU from 'quick-lru';
 /** fetch 的调用签名；bun 类型下的 typeof fetch 额外要求静态 preconnect，这里只约束调用形态 */
 type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
+/** 带缓存管理的 fetch：除调用外还能让指定路径的缓存条目失效 */
+export type CachedFetch = FetchLike & {
+  /** 删除 URL pathname 命中给定路径的缓存条目 */
+  invalidatePaths(paths: readonly string[]): void;
+};
+
 export const DEFAULT_CACHE_TTL_MS = 10 * 60_000;
 export const DEFAULT_CACHE_MAX_ENTRIES = 200;
 /** 不缓存过大的响应，避免设计大 JSON 撑爆内存 */
@@ -27,6 +33,8 @@ export function parseCacheTtlMs(raw: string | number | undefined): number {
 export const READONLY_POST_PATHS: ReadonlySet<string> = new Set([
   '/workbench/api/workbench/abstractfile/list',
   '/api/comment/v1/anchor/multi',
+  '/api/comment/v1/comment/multi',
+  '/api/comment/v1/comment/resource/multi',
 ]);
 
 /** 当前调用是否跳过缓存读取；用 AsyncLocalStorage 按调用隔离，并发调用互不影响 */
@@ -62,7 +70,7 @@ interface CachedResponse {
  * 被 runWithoutCacheRead 包裹的调用跳过缓存读取，成功响应仍会写入缓存。
  * ttlMs 为 0 表示禁用缓存：不读也不写。
  */
-export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
+export function createCachedFetch(options: CachedFetchOptions = {}): CachedFetch {
   const doFetch = options.fetch ?? globalThis.fetch;
   const ttlMs = options.ttlMs ?? DEFAULT_CACHE_TTL_MS;
   const cache =
@@ -77,7 +85,7 @@ export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
     name.toLowerCase(),
   );
 
-  return async (input, init) => {
+  const cachedFetch = (async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
 
     if (!cache) {
@@ -126,5 +134,17 @@ export function createCachedFetch(options: CachedFetchOptions = {}): FetchLike {
     }
 
     return response;
+  }) as CachedFetch;
+
+  cachedFetch.invalidatePaths = (paths) => {
+    if (!cache) return;
+    const targets = new Set(paths);
+    for (const key of cache.keys()) {
+      const urlEnd = key.indexOf('#');
+      const url = urlEnd === -1 ? key : key.slice(0, urlEnd);
+      if (targets.has(new URL(url).pathname)) cache.delete(key);
+    }
   };
+
+  return cachedFetch;
 }

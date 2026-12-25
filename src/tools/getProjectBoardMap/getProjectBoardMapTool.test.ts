@@ -3,7 +3,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   CommentAnchor,
-  EnvelopeOfCommentAnchorMulti,
+  CommentItem,
+  EnvelopeOfCommentResourceMulti,
   EnvelopeOfMultiInfo,
   EnvelopeOfProjectImages,
   EnvelopeOfSectors,
@@ -11,24 +12,30 @@ import type {
 } from '../../api';
 import {
   getProjectMultiInfo,
-  listCommentAnchors,
+  getUserDetail,
+  listCommentsByResources,
   listProjectImages,
   listProjectSectors,
+  listProjectUsernames,
 } from '../../api';
 import { createServer } from '../../server';
 
 vi.mock('../../api', () => ({
   listProjectImages: vi.fn(),
   getProjectMultiInfo: vi.fn(),
-  listCommentAnchors: vi.fn(),
+  getUserDetail: vi.fn(),
+  listCommentsByResources: vi.fn(),
   listProjectSectors: vi.fn(),
+  listProjectUsernames: vi.fn(),
 }));
 
 const mockedApi = vi.mocked({
   listProjectImages,
   getProjectMultiInfo,
-  listCommentAnchors,
+  getUserDetail,
+  listCommentsByResources,
   listProjectSectors,
+  listProjectUsernames,
 });
 
 const project_id = 'a86a31db-bea8-4b51-a83e-17fec430679f';
@@ -102,12 +109,7 @@ const linksEnvelope: EnvelopeOfMultiInfo = {
   },
 };
 
-function commentAnchor(input: {
-  id: string;
-  commentId: string;
-  imageId: string;
-  content: string;
-}): CommentAnchor {
+function commentAnchor(input: { id: string; imageId: string }): CommentAnchor {
   return {
     anchor_id: input.id,
     anchor_uuid: input.id,
@@ -121,14 +123,36 @@ function commentAnchor(input: {
       position: { x: 12, y: 34 },
       image_id: input.imageId,
       version_id: 'version-image',
-      comment_id: input.commentId,
+      comment_id: `comment-${input.imageId}`,
       user: '张三',
-      content_text: input.content,
+      content_text: '创建时的正文快照',
     }),
     group_id: project_id,
     group_type: 7,
     resource_id: 'version-image',
     resource_type: 3,
+  };
+}
+
+function commentItem(input: {
+  id: string;
+  anchorId: string;
+  content: string;
+  type?: number;
+  parentId?: string;
+  createBy?: string;
+}): CommentItem {
+  return {
+    comment_id: input.id,
+    type: input.type ?? 1,
+    anchor_id: input.anchorId,
+    ...(input.parentId ? { parent_id: input.parentId } : {}),
+    comment_text: input.content,
+    at_list: [],
+    create_by: input.createBy ?? 'user-id',
+    create_time: 1,
+    update_time: 1,
+    ext_data: '',
   };
 }
 
@@ -153,24 +177,36 @@ function looseAnchor(): CommentAnchor {
   };
 }
 
-const anchorsEnvelope: EnvelopeOfCommentAnchorMulti = {
+const commentsEnvelope: EnvelopeOfCommentResourceMulti = {
   code: 0,
   msg: 'success',
   result: {
     anchors: [
-      commentAnchor({
-        id: 'anchor-login',
-        commentId: 'comment-login',
-        imageId: 'login',
-        content: '间距不对',
-      }),
-      commentAnchor({
-        id: 'anchor-detail',
-        commentId: 'comment-detail',
-        imageId: 'detail',
-        content: '详情评论',
-      }),
+      commentAnchor({ id: 'anchor-login', imageId: 'login' }),
+      commentAnchor({ id: 'anchor-detail', imageId: 'detail' }),
       looseAnchor(),
+    ],
+    comments: [
+      commentItem({
+        id: 'comment-login',
+        anchorId: 'anchor-login',
+        content:
+          '<p><span data-type="mention" class="lh-comment-mention" data-id="u1" data-label="Flycran">@Flycran</span>间距不对</p>',
+      }),
+      commentItem({
+        id: 'reply-login',
+        anchorId: 'anchor-login',
+        parentId: 'comment-login',
+        type: 2,
+        content: '<p>已修改</p>',
+        createBy: 'user-2',
+      }),
+      commentItem({
+        id: 'comment-detail',
+        anchorId: 'anchor-detail',
+        content: '<p>详情评论</p>',
+      }),
+      commentItem({ id: 'comment-loose', anchorId: 'anchor-loose', content: '<p>游离评论</p>' }),
     ],
     count: 3,
   },
@@ -179,7 +215,22 @@ const anchorsEnvelope: EnvelopeOfCommentAnchorMulti = {
 function mockSuccess(): void {
   mockedApi.listProjectImages.mockResolvedValue({ data: imagesEnvelope } as never);
   mockedApi.getProjectMultiInfo.mockResolvedValue({ data: linksEnvelope } as never);
-  mockedApi.listCommentAnchors.mockResolvedValue({ data: anchorsEnvelope } as never);
+  mockedApi.listCommentsByResources.mockResolvedValue({ data: commentsEnvelope } as never);
+  mockedApi.getUserDetail.mockResolvedValue({
+    data: {
+      code: '00000',
+      msg: 'success',
+      result: { id: 'user-id', name: '张三', nickname: '张三' },
+    },
+  } as never);
+  mockedApi.listProjectUsernames.mockResolvedValue({
+    data: {
+      result: [
+        { id: 'user-id', username: '张三', nickname: '张三' },
+        { id: 'user-2', username: '李四', nickname: '李四' },
+      ],
+    },
+  } as never);
   mockedApi.listProjectSectors.mockResolvedValue({ data: sectorsEnvelope } as never);
 }
 
@@ -218,8 +269,8 @@ describe('getProjectBoardMapTool', () => {
     expect(mockedApi.getProjectMultiInfo).toHaveBeenCalledWith({
       query: { project_id, detach: '1', links: '1' },
     });
-    expect(mockedApi.listCommentAnchors).toHaveBeenCalledTimes(1);
-    expect(mockedApi.listCommentAnchors).toHaveBeenCalledWith({
+    expect(mockedApi.listCommentsByResources).toHaveBeenCalledTimes(1);
+    expect(mockedApi.listCommentsByResources).toHaveBeenCalledWith({
       body: {
         resources: [
           {
@@ -251,8 +302,13 @@ describe('getProjectBoardMapTool', () => {
     expect(text).toContain('## Comment:');
     expect(text).toContain('image: login');
     expect(text).toContain(
-      '{"id":"comment-login","x":12,"y":34,"name":"张三","content":"间距不对"}',
+      '{"id":"comment-login","name":"张三","content":"@[Flycran](u1)间距不对","date":"1970-01-01T00:00:01.000Z","from_self":true,"x":12,"y":34,"replies":[{"id":"reply-login","name":"李四","content":"已修改","date":"1970-01-01T00:00:01.000Z","from_self":false}]}',
     );
+    expect(text).toContain('image: detail');
+    expect(text).toContain(
+      '{"id":"comment-detail","name":"张三","content":"详情评论","date":"1970-01-01T00:00:01.000Z","from_self":true,"x":12,"y":34}',
+    );
+    expect(text).not.toContain('创建时的正文快照');
     expect(text).not.toContain('游离评论');
     expect(mockedApi.listProjectImages).toHaveBeenCalledWith({
       query: {
@@ -299,7 +355,9 @@ describe('getProjectBoardMapTool', () => {
     expect(text).not.toContain('## Links');
     expect(text).not.toContain('## Comment:');
     expect(mockedApi.getProjectMultiInfo).not.toHaveBeenCalled();
-    expect(mockedApi.listCommentAnchors).not.toHaveBeenCalled();
+    expect(mockedApi.listCommentsByResources).not.toHaveBeenCalled();
+    expect(mockedApi.getUserDetail).not.toHaveBeenCalled();
+    expect(mockedApi.listProjectUsernames).not.toHaveBeenCalled();
   });
 
   it('搜索命中的一个 image 时保留整个组，并在附近列出未命中组', async () => {
@@ -363,10 +421,24 @@ describe('getProjectBoardMapTool', () => {
   });
 
   it('附加接口失败时直接抛出异常', async () => {
-    mockedApi.listCommentAnchors.mockRejectedValue(new Error('comment failed'));
+    mockedApi.listCommentsByResources.mockRejectedValue(new Error('comment failed'));
     const result = await callTool({ project_id });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('comment failed');
+  });
+
+  it('当前用户 / 项目成员查询失败时降级，不影响看板主输出', async () => {
+    mockedApi.getUserDetail.mockRejectedValue(new Error('user failed'));
+    mockedApi.listProjectUsernames.mockRejectedValue(new Error('names failed'));
+
+    const result = await callTool({ project_id });
+
+    expect(result.isError).toBeUndefined();
+    const text = textOf(result);
+    expect(text).toContain('## G1');
+    expect(text).toContain('## Comment:');
+    expect(text).toContain('"name":"张三"');
+    expect(text).toContain('"from_self":false');
   });
 
   it('业务码非 00000 时报错，正文为 msg', async () => {

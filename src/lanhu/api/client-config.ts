@@ -13,6 +13,11 @@ export function configureCacheTtl(ttlMs: number): void {
   cachedFetch = createCachedFetch({ ttlMs });
 }
 
+/** 写操作后让指定 URL pathname 的读缓存失效，避免后续读到写入前的旧数据 */
+export function invalidateCachedResponses(paths: readonly string[]): void {
+  cachedFetch.invalidatePaths(paths);
+}
+
 /** DDS 接口在主站契约中以 /api/dds/ 前缀区分，传输时才改写到独立域名 */
 export function routeDdsRequest(request: Request): Request {
   const url = new URL(request.url);

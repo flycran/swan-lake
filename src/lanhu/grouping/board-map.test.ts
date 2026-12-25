@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CommentAnchor, ImageSummary } from '../../api';
-import { buildBoardMap } from './board-map';
+import type { CommentAnchor, CommentItem, ImageSummary } from '../../api';
+import { type BoardMapCommentSource, buildBoardMap } from './board-map';
 
 const image = (
   id: string,
@@ -25,7 +25,14 @@ const image = (
   ...overrides,
 });
 
-const comment = (imageId: string, x: number, y: number): CommentAnchor => ({
+const noComments: BoardMapCommentSource = { anchors: [], comments: [] };
+
+const anchor = (
+  imageId: string,
+  x: number,
+  y: number,
+  overrides: Partial<CommentAnchor> = {},
+): CommentAnchor => ({
   anchor_id: 'anchor-1',
   anchor_uuid: 'anchor-1',
   op_status: 1,
@@ -37,28 +44,47 @@ const comment = (imageId: string, x: number, y: number): CommentAnchor => ({
   ext_data: JSON.stringify({
     position: { x, y },
     image_id: imageId,
-    comment_id: 'comment-1',
     user: '张三',
-    content_text: '间距不对',
   }),
   group_id: 'project-id',
   group_type: 7,
   resource_id: 'version-id',
   resource_type: 3,
+  ...overrides,
+});
+
+const commentItem = (
+  commentId: string,
+  anchorId: string,
+  overrides: Partial<CommentItem> = {},
+): CommentItem => ({
+  comment_id: commentId,
+  type: 1,
+  anchor_id: anchorId,
+  comment_text: '<p>间距不对</p>',
+  at_list: [],
+  create_by: 'user-id',
+  create_time: 1,
+  update_time: 1,
+  ext_data: '',
+  ...overrides,
 });
 
 describe('buildBoardMap', () => {
   it('拒绝非法几何和重复 id', () => {
     expect(() =>
-      buildBoardMap([image('bad', 'Bad', Number.NaN, 0, 100, 100)], { links: [], comments: [] }),
+      buildBoardMap([image('bad', 'Bad', Number.NaN, 0, 100, 100)], {
+        links: [],
+        comments: noComments,
+      }),
     ).toThrow('bad.position_x 必须是有限数字');
     expect(() =>
-      buildBoardMap([image('bad', 'Bad', 0, 0, 0, 100)], { links: [], comments: [] }),
+      buildBoardMap([image('bad', 'Bad', 0, 0, 0, 100)], { links: [], comments: noComments }),
     ).toThrow('bad.width 和 bad.height 必须大于 0');
     expect(() =>
       buildBoardMap([image('same', 'A', 0, 0, 100, 100), image('same', 'B', 200, 0, 100, 100)], {
         links: [],
-        comments: [],
+        comments: noComments,
       }),
     ).toThrow('image id 重复：same');
   });
@@ -76,7 +102,7 @@ describe('buildBoardMap', () => {
       },
     ];
 
-    const byName = buildBoardMap(images, { search: 'A / B', links: [], comments: [] });
+    const byName = buildBoardMap(images, { search: 'A / B', links: [], comments: noComments });
     expect(byName.groups).toHaveLength(1);
     expect(byName.selectedImages[0]?.id).toBe('encoded');
 
@@ -84,7 +110,7 @@ describe('buildBoardMap', () => {
       search: '用户 & 权限',
       sectors,
       links: [],
-      comments: [],
+      comments: noComments,
     });
     expect(bySector.groups).toHaveLength(1);
     expect(bySector.selectedImages[0]?.id).toBe('sector-image');
@@ -102,10 +128,10 @@ describe('buildBoardMap', () => {
       }),
     ];
 
-    const byText = buildBoardMap(images, { search: '住院医生站', links: [], comments: [] });
+    const byText = buildBoardMap(images, { search: '住院医生站', links: [], comments: noComments });
     expect(byText.selectedImages.map((item) => item.id)).toEqual(['text']);
 
-    const byDesc = buildBoardMap(images, { search: '使用说明', links: [], comments: [] });
+    const byDesc = buildBoardMap(images, { search: '使用说明', links: [], comments: noComments });
     expect(byDesc.selectedImages.map((item) => item.id)).toEqual(['link']);
   });
 
@@ -114,7 +140,7 @@ describe('buildBoardMap', () => {
       image('left', '左组', 0, 0, 1000, 1000),
       image('right', '右组', 2500, 0, 100, 100),
     ];
-    const result = buildBoardMap(images, { links: [], comments: [] });
+    const result = buildBoardMap(images, { links: [], comments: noComments });
 
     expect(result.groups).toHaveLength(2);
     expect(result.groups[0]?.nearby[0]?.label).toBe('G2');
@@ -125,7 +151,14 @@ describe('buildBoardMap', () => {
 
   it('画板坐标、评论坐标和附近距离输出为整数', () => {
     const images = [image('left', '左组', 10.49, 20.51), image('right', '右组', 300.51, 20.6)];
-    const result = buildBoardMap(images, { links: [], comments: [comment('left', 5.6, 7.4)] });
+    const result = buildBoardMap(images, {
+      links: [],
+      currentUserId: 'user-id',
+      comments: {
+        anchors: [anchor('left', 5.6, 7.4)],
+        comments: [commentItem('comment-1', 'anchor-1')],
+      },
+    });
 
     expect(result.markdown).toContain(
       '{"name":"左组","id":"left","x":10,"y":21,"width":100,"height":100}',
@@ -133,7 +166,80 @@ describe('buildBoardMap', () => {
     expect(result.groups[0]?.nearby[0]?.distance).toBe(90);
     expect(result.markdown).toContain('"name":"G2","direction":"right","distance":90');
     expect(result.comments[0]).toMatchObject({ x: 6, y: 7 });
-    expect(result.markdown).toContain('{"id":"comment-1","x":6,"y":7,"name":"张三"');
+    expect(result.markdown).toContain(
+      '{"id":"comment-1","name":"张三","content":"间距不对","date":"1970-01-01T00:00:01.000Z","from_self":true,"x":6,"y":7}',
+    );
+  });
+
+  it('评论按锚点组装回复树，回复嵌套在根评论的 replies 下', () => {
+    const images = [image('left', '左组', 0, 0)];
+    const result = buildBoardMap(images, {
+      links: [],
+      currentUserId: 'user-id',
+      comments: {
+        anchors: [
+          anchor('left', 12, 34, { anchor_id: 'anchor-1' }),
+          anchor('left', 56, 78, { anchor_id: 'anchor-2' }),
+        ],
+        comments: [
+          commentItem('comment-a', 'anchor-1', {
+            comment_text: '<p>第一行</p><p>第二行</p>',
+            create_time: 100,
+          }),
+          commentItem('reply-a', 'anchor-1', {
+            type: 2,
+            parent_id: 'comment-a',
+            comment_text: '<p>已修改</p>',
+            create_by: 'user-2',
+            create_time: 200,
+            ext_data: JSON.stringify({ user: { name: '李四' } }),
+          }),
+          commentItem('comment-b', 'anchor-2'),
+        ],
+      },
+    });
+
+    expect(result.comments).toHaveLength(2);
+    expect(result.comments[0]).toMatchObject({
+      id: 'comment-a',
+      imageId: 'left',
+      content: '第一行\n第二行',
+      from_self: true,
+      replies: [{ id: 'reply-a', name: '李四', content: '已修改', from_self: false }],
+    });
+    expect(result.markdown).toContain(
+      '- {"id":"comment-a","name":"张三","content":"第一行\\n第二行","date":"1970-01-01T00:01:40.000Z","from_self":true,"x":12,"y":34,"replies":[{"id":"reply-a","name":"李四","content":"已修改","date":"1970-01-01T00:03:20.000Z","from_self":false}]}',
+    );
+    expect(result.markdown).toContain(
+      '- {"id":"comment-b","name":"张三","content":"间距不对","date":"1970-01-01T00:00:01.000Z","from_self":true,"x":56,"y":78}',
+    );
+  });
+
+  it('没有评论的锚点、非设计图锚点、未选中或已删除画板的评论都不输出', () => {
+    const images = [image('left', '左组', 0, 0), image('right', '右组', 300, 0)];
+    const result = buildBoardMap(images, {
+      links: [],
+      image_id: 'left',
+      comments: {
+        anchors: [
+          anchor('left', 1, 1, { anchor_id: 'anchor-empty' }),
+          anchor('left', 2, 2, { anchor_id: 'anchor-project', resource_type: 7 }),
+          anchor('right', 3, 3, { anchor_id: 'anchor-other' }),
+          anchor('deleted', 4, 4, { anchor_id: 'anchor-deleted' }),
+        ],
+        comments: [
+          commentItem('comment-project', 'anchor-project'),
+          commentItem('comment-other', 'anchor-other'),
+          commentItem('comment-deleted', 'anchor-deleted', {
+            comment_text: '<p>已删除画板的评论</p>',
+          }),
+        ],
+      },
+    });
+
+    expect(result.comments).toEqual([]);
+    expect(result.markdown).not.toContain('## Comment:');
+    expect(result.markdown).not.toContain('已删除画板的评论');
   });
 
   it('区分文字卡片和链接卡片，设计图不输出 type', () => {
@@ -153,7 +259,7 @@ describe('buildBoardMap', () => {
         }),
       }),
     ];
-    const result = buildBoardMap(images, { links: [], comments: [] });
+    const result = buildBoardMap(images, { links: [], comments: noComments });
 
     expect(result.markdown).toContain(
       '{"name":"首页","id":"design","x":0,"y":0,"width":375,"height":812}',
@@ -174,7 +280,7 @@ describe('buildBoardMap', () => {
       image('unsupported', '不支持', 200, 0, 100, 100, { dds_jump_status: 4 }),
     ];
 
-    const result = buildBoardMap(images, { links: [], comments: [] });
+    const result = buildBoardMap(images, { links: [], comments: noComments });
 
     expect(result.markdown).toContain(
       '{"name":"支持","id":"supported","x":0,"y":0,"width":100,"height":100,"codegen":true}',

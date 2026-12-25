@@ -17,6 +17,7 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 - **读设计图**：`getDesignVdom` 拿底图、虚拟 DOM 和评论；要精确数值时 `runDesignRuntime`；要资产时 `downloadDesignImage` / `downloadDesignSlice` / `getDesignNodeImage`。后两类工具按 `getDesignVdom` 输出的 `lid` 导出或截图，`downloadDesignSlice` 省略 `lids` 时导出整张画板的全部切图。
 - **设计图转代码**：`generateDesignCode` 直接按蓝湖的转代码元数据生成 HTML / CSS / Tailwind；画板需已开启该能力。
 - **走查**：`compareDesignImage`。输入是设计图和实现截图，输出的候选 `lid` 可以回到 `getDesignVdom` / `runDesignRuntime` 看样式。
+- **写评论**（需启动加 `--write`）：总看板评论用 `createBoardComment` / `updateBoardComment` / `deleteBoardComment`，画板评论用 `createImageComment` / `updateImageComment` / `deleteImageComment`；读评论仍走 `getProjectBoardMap`（总看板）和 `getDesignVdom`（画板）。`createImageComment` 传图层 `lid` 就能把评论挂到该图层右上角，`x`/`y`（卡片逻辑尺寸）是兜底。两套评论互不可见；正文里的 @ 提及统一写成 `@[昵称](用户 id)`，用户 id 用 `searchTeamUsers` 查。
 
 定位项目是多数任务的前置；总看板和产品文档共同构成产品资料，设计图用于查看具体页面；设计图转代码和走查都以具体画板为起点。
 
@@ -63,9 +64,13 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 
 ## 坐标与倍率
 
-所有坐标都是画板坐标系，单位 px。
+坐标有两套，单位都是 px，比例由蓝湖按画板生成、不固定（同一项目里也可能不同）。
 
-- 底图默认 1x：像素和设计坐标 1:1，LLM 目测的像素坐标可以直接当设计坐标用。
+- **设计坐标**：设计源画板的尺寸（如 1440×1160）。底图默认 1x，像素和设计坐标 1:1，LLM 目测的像素坐标可以直接当设计坐标用；虚拟 DOM 的 `position-x`/`position-y`、`runDesignRuntime`、`compareDesignImage`、切图都用这套。
+- **卡片逻辑尺寸**：画板在总看板和评论里的尺寸（如 360×290，等于 `listProjectImages` 的 `width`/`height`）。总看板的卡片坐标、`createBoardComment`、画板评论的 `x`/`y` 用这套。
+
+两套之间只差百分比：评论的 `position_x`/`position_y` 是 0~1，乘哪套尺寸就是哪套坐标。`getDesignVdom` 的输出会用提示给出两个尺寸，写画板评论用卡片逻辑尺寸。
+
 - 切图和节点截图默认 2x：源切图通常是 2x / 3x，2x 是画质和体积的平衡；`scale` 可以显式改倍率，源不是目标倍率时重采样。SVG 是矢量，原样返回。
 
 ## 输出约定
