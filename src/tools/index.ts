@@ -23,8 +23,13 @@ import { searchTeamUsersTool } from './searchTeamUsers/searchTeamUsersTool';
 import { updateBoardCommentTool } from './updateBoardComment/updateBoardCommentTool';
 import { updateImageCommentTool } from './updateImageComment/updateImageCommentTool';
 
-/** 汇总注册全部工具，新增工具时在此追加 */
-export function registerTools(server: McpServer): void {
+export interface RegisterToolsOptions {
+  /** 是否注册写入类工具（评论增删改）；默认关闭 */
+  writable?: boolean;
+}
+
+/** 汇总注册工具；写入类工具只在 writable 开启时注册 */
+export function registerTools(server: McpServer, options: RegisterToolsOptions = {}): void {
   listTeamsTool(server);
   listTeamProjectsTool(server);
   listProjectImagesTool(server);
@@ -42,6 +47,8 @@ export function registerTools(server: McpServer): void {
   getProductDocumentPagesTool(server);
   getProductDocumentPageTool(server);
   searchTeamUsersTool(server);
+
+  if (!options.writable) return;
   createBoardCommentTool(server);
   updateBoardCommentTool(server);
   deleteBoardCommentTool(server);
