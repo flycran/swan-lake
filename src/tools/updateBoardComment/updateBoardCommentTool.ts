@@ -3,6 +3,7 @@ import { z } from 'zod/v4';
 import { updateComment } from '../../api';
 import { findBoardComment, loadProjectComments } from '../../lanhu/comment/board';
 import { buildBoardCommentText } from '../../lanhu/comment/text';
+import { getCurrentUserId } from '../../lanhu/comment/user';
 import { ToolError, toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
 import { project_id } from '../../utils/schema';
@@ -32,6 +33,9 @@ export function updateBoardCommentTool(server: McpServer) {
       const source = await loadProjectComments(project_id);
       const found = findBoardComment(source, comment_id);
       if (!found) throw new ToolError(`评论不存在：${comment_id}`);
+      if (found.comment.create_by !== (await getCurrentUserId())) {
+        throw new ToolError('只能修改自己创建的评论');
+      }
 
       const updated = unwrap(
         await updateComment({

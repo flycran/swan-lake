@@ -2,15 +2,16 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DesignComment, ImageCommentList } from '../../api';
-import { listImageComments, updateImageComment } from '../../api';
+import { getUserDetail, listImageComments, updateImageComment } from '../../api';
 import { createServer } from '../../server';
 
 vi.mock('../../api', () => ({
+  getUserDetail: vi.fn(),
   listImageComments: vi.fn(),
   updateImageComment: vi.fn(),
 }));
 
-const mockedApi = vi.mocked({ listImageComments, updateImageComment });
+const mockedApi = vi.mocked({ getUserDetail, listImageComments, updateImageComment });
 
 const project_id = '11111111-1111-4111-8111-111111111111';
 const image_id = '22222222-2222-4222-8222-222222222222';
@@ -58,6 +59,9 @@ let client: Client;
 beforeEach(async () => {
   vi.clearAllMocks();
   mockedApi.listImageComments.mockResolvedValue({ data: commentsResult([rootComment]) } as never);
+  mockedApi.getUserDetail.mockResolvedValue({
+    data: { code: '00000', msg: 'success', result: { id: 'u1', name: '张三', nickname: '张三' } },
+  } as never);
   mockedApi.updateImageComment.mockResolvedValue({
     data: { code: '00000', msg: 'success' },
   } as never);
@@ -122,6 +126,27 @@ describe('updateImageCommentTool', () => {
 
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('评论不存在：missing');
+    expect(mockedApi.updateImageComment).not.toHaveBeenCalled();
+  });
+
+  it('只能修改自己创建的评论', async () => {
+    mockedApi.getUserDetail.mockResolvedValue({
+      data: {
+        code: '00000',
+        msg: 'success',
+        result: { id: 'someone-else', name: '李四', nickname: '李四' },
+      },
+    } as never);
+
+    const result = await callTool({
+      project_id,
+      image_id,
+      comment_id: 'comment-root',
+      content: 'x',
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('只能修改自己创建的评论');
     expect(mockedApi.updateImageComment).not.toHaveBeenCalled();
   });
 });

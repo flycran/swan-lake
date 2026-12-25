@@ -7,15 +7,16 @@ import type {
   EnvelopeOfCommentResourceMulti,
   EnvelopeOfCommentUpdated,
 } from '../../api';
-import { listCommentsByResources, updateComment } from '../../api';
+import { getUserDetail, listCommentsByResources, updateComment } from '../../api';
 import { createServer } from '../../server';
 
 vi.mock('../../api', () => ({
+  getUserDetail: vi.fn(),
   listCommentsByResources: vi.fn(),
   updateComment: vi.fn(),
 }));
 
-const mockedApi = vi.mocked({ listCommentsByResources, updateComment });
+const mockedApi = vi.mocked({ getUserDetail, listCommentsByResources, updateComment });
 
 const project_id = '11111111-1111-4111-8111-111111111111';
 
@@ -72,6 +73,9 @@ let client: Client;
 beforeEach(async () => {
   vi.clearAllMocks();
   mockedApi.listCommentsByResources.mockResolvedValue({ data: commentsEnvelope } as never);
+  mockedApi.getUserDetail.mockResolvedValue({
+    data: { code: '00000', msg: 'success', result: { id: 'u1', name: '张三', nickname: '张三' } },
+  } as never);
   mockedApi.updateComment.mockResolvedValue({ data: updatedEnvelope } as never);
   client = await connectClient();
 });
@@ -110,6 +114,22 @@ describe('updateBoardCommentTool', () => {
 
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('评论不存在：missing');
+    expect(mockedApi.updateComment).not.toHaveBeenCalled();
+  });
+
+  it('只能修改自己创建的评论', async () => {
+    mockedApi.getUserDetail.mockResolvedValue({
+      data: {
+        code: '00000',
+        msg: 'success',
+        result: { id: 'someone-else', name: '李四', nickname: '李四' },
+      },
+    } as never);
+
+    const result = await callTool({ project_id, comment_id: 'comment-1', content: 'x' });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('只能修改自己创建的评论');
     expect(mockedApi.updateComment).not.toHaveBeenCalled();
   });
 });

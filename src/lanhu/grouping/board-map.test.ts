@@ -153,6 +153,7 @@ describe('buildBoardMap', () => {
     const images = [image('left', '左组', 10.49, 20.51), image('right', '右组', 300.51, 20.6)];
     const result = buildBoardMap(images, {
       links: [],
+      currentUserId: 'user-id',
       comments: {
         anchors: [anchor('left', 5.6, 7.4)],
         comments: [commentItem('comment-1', 'anchor-1')],
@@ -166,7 +167,7 @@ describe('buildBoardMap', () => {
     expect(result.markdown).toContain('"name":"G2","direction":"right","distance":90');
     expect(result.comments[0]).toMatchObject({ x: 6, y: 7 });
     expect(result.markdown).toContain(
-      '{"id":"comment-1","name":"张三","content":"间距不对","date":"1970-01-01T00:00:01.000Z","x":6,"y":7}',
+      '{"id":"comment-1","name":"张三","content":"间距不对","date":"1970-01-01T00:00:01.000Z","from_self":true,"x":6,"y":7}',
     );
   });
 
@@ -174,6 +175,7 @@ describe('buildBoardMap', () => {
     const images = [image('left', '左组', 0, 0)];
     const result = buildBoardMap(images, {
       links: [],
+      currentUserId: 'user-id',
       comments: {
         anchors: [
           anchor('left', 12, 34, { anchor_id: 'anchor-1' }),
@@ -202,13 +204,14 @@ describe('buildBoardMap', () => {
       id: 'comment-a',
       imageId: 'left',
       content: '第一行\n第二行',
-      replies: [{ id: 'reply-a', name: '李四', content: '已修改' }],
+      from_self: true,
+      replies: [{ id: 'reply-a', name: '李四', content: '已修改', from_self: false }],
     });
     expect(result.markdown).toContain(
-      '- {"id":"comment-a","name":"张三","content":"第一行\\n第二行","date":"1970-01-01T00:01:40.000Z","x":12,"y":34,"replies":[{"id":"reply-a","name":"李四","content":"已修改","date":"1970-01-01T00:03:20.000Z"}]}',
+      '- {"id":"comment-a","name":"张三","content":"第一行\\n第二行","date":"1970-01-01T00:01:40.000Z","from_self":true,"x":12,"y":34,"replies":[{"id":"reply-a","name":"李四","content":"已修改","date":"1970-01-01T00:03:20.000Z","from_self":false}]}',
     );
     expect(result.markdown).toContain(
-      '- {"id":"comment-b","name":"张三","content":"间距不对","date":"1970-01-01T00:00:01.000Z","x":56,"y":78}',
+      '- {"id":"comment-b","name":"张三","content":"间距不对","date":"1970-01-01T00:00:01.000Z","from_self":true,"x":56,"y":78}',
     );
   });
 

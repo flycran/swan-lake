@@ -12,6 +12,7 @@ import type {
 } from '../../api';
 import {
   getProjectMultiInfo,
+  getUserDetail,
   listCommentsByResources,
   listProjectImages,
   listProjectSectors,
@@ -21,6 +22,7 @@ import { createServer } from '../../server';
 vi.mock('../../api', () => ({
   listProjectImages: vi.fn(),
   getProjectMultiInfo: vi.fn(),
+  getUserDetail: vi.fn(),
   listCommentsByResources: vi.fn(),
   listProjectSectors: vi.fn(),
 }));
@@ -28,6 +30,7 @@ vi.mock('../../api', () => ({
 const mockedApi = vi.mocked({
   listProjectImages,
   getProjectMultiInfo,
+  getUserDetail,
   listCommentsByResources,
   listProjectSectors,
 });
@@ -210,6 +213,13 @@ function mockSuccess(): void {
   mockedApi.listProjectImages.mockResolvedValue({ data: imagesEnvelope } as never);
   mockedApi.getProjectMultiInfo.mockResolvedValue({ data: linksEnvelope } as never);
   mockedApi.listCommentsByResources.mockResolvedValue({ data: commentsEnvelope } as never);
+  mockedApi.getUserDetail.mockResolvedValue({
+    data: {
+      code: '00000',
+      msg: 'success',
+      result: { id: 'user-id', name: '张三', nickname: '张三' },
+    },
+  } as never);
   mockedApi.listProjectSectors.mockResolvedValue({ data: sectorsEnvelope } as never);
 }
 
@@ -281,11 +291,11 @@ describe('getProjectBoardMapTool', () => {
     expect(text).toContain('## Comment:');
     expect(text).toContain('image: login');
     expect(text).toContain(
-      '{"id":"comment-login","name":"张三","content":"@[Flycran](u1)间距不对","date":"1970-01-01T00:00:01.000Z","x":12,"y":34,"replies":[{"id":"reply-login","name":"user-2","content":"已修改","date":"1970-01-01T00:00:01.000Z"}]}',
+      '{"id":"comment-login","name":"张三","content":"@[Flycran](u1)间距不对","date":"1970-01-01T00:00:01.000Z","from_self":true,"x":12,"y":34,"replies":[{"id":"reply-login","name":"user-2","content":"已修改","date":"1970-01-01T00:00:01.000Z","from_self":false}]}',
     );
     expect(text).toContain('image: detail');
     expect(text).toContain(
-      '{"id":"comment-detail","name":"张三","content":"详情评论","date":"1970-01-01T00:00:01.000Z","x":12,"y":34}',
+      '{"id":"comment-detail","name":"张三","content":"详情评论","date":"1970-01-01T00:00:01.000Z","from_self":true,"x":12,"y":34}',
     );
     expect(text).not.toContain('创建时的正文快照');
     expect(text).not.toContain('游离评论');
@@ -335,6 +345,7 @@ describe('getProjectBoardMapTool', () => {
     expect(text).not.toContain('## Comment:');
     expect(mockedApi.getProjectMultiInfo).not.toHaveBeenCalled();
     expect(mockedApi.listCommentsByResources).not.toHaveBeenCalled();
+    expect(mockedApi.getUserDetail).not.toHaveBeenCalled();
   });
 
   it('搜索命中的一个 image 时保留整个组，并在附近列出未命中组', async () => {

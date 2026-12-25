@@ -8,6 +8,7 @@ import { downloadDesignImageTool } from './downloadDesignImage/downloadDesignIma
 import { downloadDesignSliceTool } from './downloadDesignSlice/downloadDesignSliceTool';
 import { downloadProductDocumentsTool } from './downloadProductDocuments/downloadProductDocumentsTool';
 import { generateDesignCodeTool } from './generateDesignCode/generateDesignCodeTool';
+import { getCurrentUserTool } from './getCurrentUser/getCurrentUserTool';
 import { getDesignNodeImageTool } from './getDesignNodeImage/getDesignNodeImageTool';
 import { getDesignVdomTool } from './getDesignVdom/getDesignVdomTool';
 import { getProductDocumentPageTool } from './getProductDocumentPage/getProductDocumentPageTool';
@@ -46,6 +47,7 @@ export function registerTools(server: McpServer, options: RegisterToolsOptions =
   downloadProductDocumentsTool(server);
   getProductDocumentPagesTool(server);
   getProductDocumentPageTool(server);
+  getCurrentUserTool(server);
   searchTeamUsersTool(server);
 
   if (!options.writable) return;

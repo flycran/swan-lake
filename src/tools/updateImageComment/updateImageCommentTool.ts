@@ -3,6 +3,7 @@ import { z } from 'zod/v4';
 import { updateImageComment } from '../../api';
 import { findImageComment, loadImageComments } from '../../lanhu/comment/image';
 import { buildImageCommentText } from '../../lanhu/comment/text';
+import { getCurrentUserId } from '../../lanhu/comment/user';
 import { ToolError, toolWrap } from '../../tool-result';
 import { unwrap } from '../../utils/request-result-helpers';
 import { image_id_required, project_id } from '../../utils/schema';
@@ -32,6 +33,9 @@ export function updateImageCommentTool(server: McpServer) {
       const comments = await loadImageComments(image_id);
       const found = findImageComment(comments, comment_id);
       if (!found) throw new ToolError(`评论不存在：${comment_id}`);
+      if (found.comment.user.id !== (await getCurrentUserId())) {
+        throw new ToolError('只能修改自己创建的评论');
+      }
 
       const text = buildImageCommentText(content);
       const body: Parameters<typeof updateImageComment>[0]['body'] = {

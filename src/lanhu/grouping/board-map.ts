@@ -25,6 +25,8 @@ export interface BoardMapReply {
   name: string;
   content: string;
   date: string;
+  /** 是否当前登录用户发的评论 */
+  from_self: boolean;
   replies?: BoardMapReply[];
 }
 
@@ -46,6 +48,8 @@ export type BoardMapSectorInput = ProjectSectors['sectors'][number];
 export interface BoardMapOptions extends BoardMapFilter {
   links?: readonly BoardMapLinkInput[];
   comments?: BoardMapCommentSource;
+  /** 当前登录用户 id，用于给评论标记 `from_self` */
+  currentUserId?: string;
   /** 仅在 search 筛选时需要；sector 名称命中后，其全部 images 都算搜索命中。 */
   sectors?: readonly BoardMapSectorInput[];
 }
@@ -119,7 +123,9 @@ export function buildBoardMap(
   const selectedImageIds = new Set(selectedImages.map((item) => item.id));
 
   const links = options.links ? filterLinks(options.links, selectedImageIds) : [];
-  const comments = options.comments ? buildComments(options.comments, selectedImages) : [];
+  const comments = options.comments
+    ? buildComments(options.comments, selectedImages, options.currentUserId)
+    : [];
 
   const groups = selected.map(({ group, index }) => {
     const bounds = groupBounds(group);
@@ -269,6 +275,7 @@ function filterLinks(
 function buildComments(
   source: BoardMapCommentSource,
   selectedImages: readonly ImageSummary[],
+  currentUserId: string | undefined,
 ): BoardMapComment[] {
   const selectedById = new Map(selectedImages.map((item) => [item.id, item]));
   const commentsByAnchor = groupCommentsByAnchor(source.comments);
@@ -306,8 +313,9 @@ function buildComments(
         name: commentator(parseJsonObject(root.comment.ext_data), anchorAuthor),
         content: normalizeBoardCommentText(root.comment.comment_text),
         date: isoTime(root.comment.create_time),
+        from_self: root.comment.create_by === currentUserId,
         ...(root.replies.length > 0
-          ? { replies: root.replies.map((node) => toBoardReply(node)) }
+          ? { replies: root.replies.map((node) => toBoardReply(node, currentUserId)) }
           : {}),
       });
     }
@@ -345,14 +353,15 @@ function buildCommentTree(comments: readonly CommentItem[]): CommentNode[] {
   return roots;
 }
 
-function toBoardReply(node: CommentNode): BoardMapReply {
+function toBoardReply(node: CommentNode, currentUserId: string | undefined): BoardMapReply {
   return {
     id: node.comment.comment_id,
     name: commentator(parseJsonObject(node.comment.ext_data), node.comment.create_by),
     content: normalizeBoardCommentText(node.comment.comment_text),
     date: isoTime(node.comment.create_time),
+    from_self: node.comment.create_by === currentUserId,
     ...(node.replies.length > 0
-      ? { replies: node.replies.map((child) => toBoardReply(child)) }
+      ? { replies: node.replies.map((child) => toBoardReply(child, currentUserId)) }
       : {}),
   };
 }
@@ -511,6 +520,7 @@ function formatMarkdown(
             name: comment.name,
             content: comment.content,
             date: comment.date,
+            from_self: comment.from_self,
             x: comment.x,
             y: comment.y,
             ...(comment.replies ? { replies: comment.replies } : {}),

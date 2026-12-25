@@ -36,6 +36,7 @@ describe('server 服务端', () => {
       'downloadProductDocuments',
       'getProductDocumentPages',
       'getProductDocumentPage',
+      'getCurrentUser',
       'searchTeamUsers',
     ]);
   });

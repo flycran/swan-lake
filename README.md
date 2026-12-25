@@ -256,7 +256,11 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
       <td>设计图与实现截图对比，返回差异区域与候选图层</td>
     </tr>
     <tr>
-      <td rowspan="7">评论</td>
+      <td rowspan="8">评论</td>
+      <td><code>getCurrentUser</code></td>
+      <td>获取当前登录用户的显示名与昵称（不返回用户 id）</td>
+    </tr>
+    <tr>
       <td><code>searchTeamUsers</code></td>
       <td>按关键词搜索团队成员，用于评论 @ 提及查用户 id</td>
     </tr>

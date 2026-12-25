@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import {
   getProjectMultiInfo,
+  getUserDetail,
   listCommentsByResources,
   listProjectImages,
   listProjectSectors,
@@ -46,45 +47,48 @@ export function getProjectBoardMapTool(server: McpServer) {
     },
     toolWrap(
       async ({ project_id, search, image_id, group, include_links, include_annotations }) => {
-        const [imagesResult, linksResult, commentsResult, sectorsResult] = await Promise.all([
-          listProjectImages({
-            query: {
-              project_id,
-              dds_status: '1',
-              position: '1',
-              show_cb_src: '1',
-              comment: '1',
-            },
-          }),
-          include_links
-            ? getProjectMultiInfo({
-                query: { project_id, detach: '1', links: '1' },
-              })
-            : Promise.resolve(undefined),
-          include_annotations
-            ? listCommentsByResources({
-                body: {
-                  resources: [
-                    {
-                      resource_id: project_id,
-                      resource_type: 7,
-                      group_id: project_id,
-                      group_type: 7,
-                    },
-                  ],
-                  per_page: COMMENT_PER_PAGE,
-                  page_num: 1,
-                },
-              })
-            : Promise.resolve(undefined),
-          search ? listProjectSectors({ query: { project_id } }) : Promise.resolve(undefined),
-        ]);
+        const [imagesResult, linksResult, commentsResult, sectorsResult, userResult] =
+          await Promise.all([
+            listProjectImages({
+              query: {
+                project_id,
+                dds_status: '1',
+                position: '1',
+                show_cb_src: '1',
+                comment: '1',
+              },
+            }),
+            include_links
+              ? getProjectMultiInfo({
+                  query: { project_id, detach: '1', links: '1' },
+                })
+              : Promise.resolve(undefined),
+            include_annotations
+              ? listCommentsByResources({
+                  body: {
+                    resources: [
+                      {
+                        resource_id: project_id,
+                        resource_type: 7,
+                        group_id: project_id,
+                        group_type: 7,
+                      },
+                    ],
+                    per_page: COMMENT_PER_PAGE,
+                    page_num: 1,
+                  },
+                })
+              : Promise.resolve(undefined),
+            search ? listProjectSectors({ query: { project_id } }) : Promise.resolve(undefined),
+            include_annotations ? getUserDetail() : Promise.resolve(undefined),
+          ]);
 
         const images = unwrap(imagesResult).data;
         // 项目没有连线时接口返回 links: null，按空数组处理。
         const links = linksResult ? (unwrap(linksResult).result.links ?? []) : [];
         const comments = commentsResult ? unwrap(commentsResult).result : undefined;
         const sectors = sectorsResult ? unwrap(sectorsResult).data.sectors : [];
+        const currentUserId = userResult ? unwrap(userResult).result.id : undefined;
 
         return buildBoardMap(images.images, {
           search,
@@ -92,6 +96,7 @@ export function getProjectBoardMapTool(server: McpServer) {
           group,
           links,
           comments,
+          currentUserId,
           sectors,
         }).markdown;
       },

@@ -2,20 +2,21 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DesignComment } from '../../api';
-import { listImageComments } from '../../api';
+import { getUserDetail, listImageComments } from '../../api';
 import { downloadDesignImage } from '../../lanhu/asset/download';
 import { loadDesignTree } from '../../lanhu/design/load';
 import type { SketchColor, SketchTextStyle } from '../../lanhu/design/model';
 import type { SketchLayerNode } from '../../lanhu/design/tree';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({ listImageComments: vi.fn() }));
+vi.mock('../../api', () => ({ getUserDetail: vi.fn(), listImageComments: vi.fn() }));
 vi.mock('../../lanhu/design/load', () => ({ loadDesignTree: vi.fn() }));
 vi.mock('../../lanhu/asset/download', () => ({ downloadDesignImage: vi.fn() }));
 
 const mockedLoad = vi.mocked(loadDesignTree);
 const mockedDownload = vi.mocked(downloadDesignImage);
 const mockedListComments = vi.mocked(listImageComments);
+const mockedGetUserDetail = vi.mocked(getUserDetail);
 
 function mockComments(comments: DesignComment[]): void {
   mockedListComments.mockResolvedValue({
@@ -112,6 +113,9 @@ let client: Client;
 beforeEach(async () => {
   vi.clearAllMocks();
   mockComments([]);
+  mockedGetUserDetail.mockResolvedValue({
+    data: { code: '00000', msg: 'success', result: { id: 'user', name: '张三', nickname: '张三' } },
+  } as never);
   client = await connectClient();
 });
 
@@ -276,9 +280,10 @@ describe('getDesignVdomTool', () => {
       id: 'unread',
       name: '张三',
       content: '间距不对',
+      date: '2026-12-16T17:22:21.000Z',
+      from_self: true,
       x: 123,
       y: 65,
-      date: '2026-12-16T17:22:21.000Z',
       lid: 'comment-target',
       replies: [
         {
@@ -286,6 +291,7 @@ describe('getDesignVdomTool', () => {
           name: '张三',
           content: '回复',
           date: '2026-12-16T17:22:21.000Z',
+          from_self: true,
         },
       ],
     });
@@ -327,6 +333,7 @@ describe('getDesignVdomTool', () => {
             name: '张三',
             content: '回复',
             date: '2026-12-16T17:22:21.000Z',
+            from_self: true,
             read: true,
           },
         ],

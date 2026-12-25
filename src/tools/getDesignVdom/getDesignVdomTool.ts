@@ -5,6 +5,7 @@ import { downloadDesignImage } from '../../lanhu/asset/download';
 import { supportsCodegen } from '../../lanhu/codegen/model';
 import { loadImageComments } from '../../lanhu/comment/image';
 import { normalizeImageCommentText } from '../../lanhu/comment/text';
+import { getCurrentUserId } from '../../lanhu/comment/user';
 import { loadDesignTree } from '../../lanhu/design/load';
 import { formatHtml } from '../../lanhu/render/format';
 import { buildVirtualDOM, type LanhuDocument } from '../../lanhu/render/vdom';
@@ -50,6 +51,8 @@ type VdomReply = {
   name: string;
   content: string;
   date?: string;
+  /** 是否当前登录用户发的评论 */
+  from_self: boolean;
   read?: boolean;
   replies?: VdomReply[];
 };
@@ -72,7 +75,11 @@ function toBoardPoint(comment: DesignComment, board: BoardSize) {
   };
 }
 
-function toVdomReply(comment: DesignComment, includeRead: boolean): VdomReply {
+function toVdomReply(
+  comment: DesignComment,
+  includeRead: boolean,
+  currentUserId: string,
+): VdomReply {
   const date =
     comment.create_time === undefined
       ? undefined
@@ -82,11 +89,12 @@ function toVdomReply(comment: DesignComment, includeRead: boolean): VdomReply {
     name: comment.user.name,
     content: normalizeImageCommentText(comment),
     date,
+    from_self: comment.user.id === currentUserId,
   };
 
   if (includeRead) value.read = comment.read === true;
   if (comment.replies.length > 0) {
-    value.replies = comment.replies.map((reply) => toVdomReply(reply, includeRead));
+    value.replies = comment.replies.map((reply) => toVdomReply(reply, includeRead, currentUserId));
   }
   return value;
 }
@@ -96,10 +104,11 @@ function toVdomComment(
   document: LanhuDocument,
   board: BoardSize,
   includeRead: boolean,
+  currentUserId: string,
 ): VdomComment {
   const { x, y } = toBoardPoint(comment, board);
   return {
-    ...toVdomReply(comment, includeRead),
+    ...toVdomReply(comment, includeRead, currentUserId),
     x,
     y,
     lid: document.elementFromPoint(x, y)?.lid,
@@ -146,9 +155,12 @@ export function getDesignVdomTool(server: McpServer) {
         ToolResult.code(formatHtml(document.body), 'html');
         const board = { width: tree.width ?? 0, height: tree.height ?? 0 };
         if (comments !== 'none') {
-          const versionComments = await loadImageComments(target.imageId, version.id);
+          const [versionComments, currentUserId] = await Promise.all([
+            loadImageComments(target.imageId, version.id),
+            getCurrentUserId(),
+          ]);
           const vdomComments = selectComments(versionComments, comments).map((comment) =>
-            toVdomComment(comment, document, board, comments === 'all'),
+            toVdomComment(comment, document, board, comments === 'all', currentUserId),
           );
           ToolResult.code(JSON.stringify(vdomComments, null, 2), 'json');
         }
