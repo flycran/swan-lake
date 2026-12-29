@@ -13,7 +13,7 @@ const UNGROUPED_SECTOR_NAME = '未分组';
 
 /** 读取目录。 */
 export async function loadCatalog(): Promise<Catalog> {
-  const teams = unwrap(await listUserTeams({ query: { need_open_related: 'true' } })).result ?? [];
+  const teams = unwrap(await listUserTeams({ query: { need_open_related: 'true' } })).result;
   return { teams: await Promise.all(teams.map(loadTeam)) };
 }
 

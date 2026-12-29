@@ -176,6 +176,7 @@ describe('buildBoardMap', () => {
     const result = buildBoardMap(images, {
       links: [],
       currentUserId: 'user-id',
+      userNames: new Map([['user-2', '李四']]),
       comments: {
         anchors: [
           anchor('left', 12, 34, { anchor_id: 'anchor-1' }),
@@ -192,7 +193,6 @@ describe('buildBoardMap', () => {
             comment_text: '<p>已修改</p>',
             create_by: 'user-2',
             create_time: 200,
-            ext_data: JSON.stringify({ user: { name: '李四' } }),
           }),
           commentItem('comment-b', 'anchor-2'),
         ],
@@ -213,6 +213,22 @@ describe('buildBoardMap', () => {
     expect(result.markdown).toContain(
       '- {"id":"comment-b","name":"张三","content":"间距不对","date":"1970-01-01T00:00:01.000Z","from_self":true,"x":56,"y":78}',
     );
+  });
+
+  it('锚点 ext_data 缺少必需字段或不是 JSON 时跳过', () => {
+    const images = [image('left', '左组', 0, 0)];
+    const result = buildBoardMap(images, {
+      links: [],
+      comments: {
+        anchors: [
+          anchor('left', 1, 1, { anchor_id: 'anchor-a', ext_data: '{"image_id":"left"}' }),
+          anchor('left', 2, 2, { anchor_id: 'anchor-b', ext_data: 'not json' }),
+        ],
+        comments: [commentItem('comment-a', 'anchor-a'), commentItem('comment-b', 'anchor-b')],
+      },
+    });
+
+    expect(result.comments).toEqual([]);
   });
 
   it('没有评论的锚点、非设计图锚点、未选中或已删除画板的评论都不输出', () => {

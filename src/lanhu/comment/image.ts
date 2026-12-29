@@ -8,7 +8,7 @@ import type { CreateImageCommentData, DesignComment } from '../../api';
 import { createImageComment, listImageComments } from '../../api';
 import { ToolError } from '../../tool-result';
 import { runWithoutCacheRead } from '../../utils/cache';
-import { describeError } from '../../utils/request-result-helpers';
+import { describeError, isSuccessResult } from '../../utils/request-result-helpers';
 import { invalidateCachedResponses } from '../api/client-config';
 
 /** 读取画板评论树；`versionId` 在本地按版本过滤（接口的 `vid` 参数实测不生效）。 */
@@ -19,13 +19,11 @@ export async function loadImageComments(
   const res = await listImageComments({
     query: { image_id: imageId, all: 'true', page: 1, pageSize: 10000 },
   });
-  if (res.error) throw new ToolError(`拉取画板评论失败：${describeError(res.error)}`);
-  const data = res.data;
-  if (!data) throw new ToolError('画板评论接口未返回内容');
-  const comments = data.result;
+  if (!isSuccessResult(res)) throw new ToolError(`拉取画板评论失败：${describeError(res.error)}`);
+  const comments = res.data.result;
   if (!versionId) return comments;
   return comments.filter((comment) => {
-    const id = comment.version?.version_id;
+    const id = comment.version.version_id;
     return !id || id === versionId;
   });
 }
@@ -45,8 +43,8 @@ export async function postImageComment(
   body: CreateImageCommentData['body'],
 ): Promise<DesignComment[]> {
   const res = await createImageComment({ body });
-  if (res.error) throw new ToolError(`创建画板评论失败：${describeError(res.error)}`);
-  return res.data?.result ?? [];
+  if (!isSuccessResult(res)) throw new ToolError(`创建画板评论失败：${describeError(res.error)}`);
+  return res.data.result;
 }
 
 export interface LocatedImageComment {

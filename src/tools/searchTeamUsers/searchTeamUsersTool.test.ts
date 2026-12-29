@@ -69,9 +69,9 @@ describe('searchTeamUsersTool', () => {
     });
   });
 
-  it('透传关键词与 limit，records 为 null 时返回空列表', async () => {
+  it('透传关键词与 limit', async () => {
     mockedApi.searchTeamUsers.mockResolvedValue({
-      data: { code: 0, msg: 'Success', result: { total: 0, records: null } },
+      data: { code: 0, msg: 'Success', result: { total: 0, records: [] } },
     } as never);
 
     const payload = payloadOf(await callTool({ team_id, keyword: 'Fly', limit: 5 }));

@@ -35,7 +35,7 @@ export function searchTeamUsersTool(server: McpServer) {
 
       return {
         total: result.total,
-        users: (result.records ?? []).map((user) => ({
+        users: result.records.map((user) => ({
           user_id: user.user_id,
           username: user.username,
           nickname: user.nickname,

@@ -91,15 +91,10 @@ describe('loadCodeMetadata', () => {
     );
   });
 
-  it('元数据请求失败或没有数据时拒绝', async () => {
+  it('元数据请求失败时拒绝', async () => {
     mockedMetadata.mockResolvedValue({ error: new Error('metadata down') } as never);
     await expect(loadCodeMetadata(projectId, imageId)).rejects.toThrow(
       '拉取设计图转代码元数据失败：Error: metadata down',
-    );
-
-    mockedMetadata.mockResolvedValue({ data: undefined } as never);
-    await expect(loadCodeMetadata(projectId, imageId)).rejects.toThrow(
-      '拉取设计图转代码元数据失败：接口未返回数据',
     );
   });
 });

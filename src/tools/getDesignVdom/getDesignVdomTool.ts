@@ -50,7 +50,7 @@ type VdomReply = {
   id: string;
   name: string;
   content: string;
-  date?: string;
+  date: string;
   /** 是否当前登录用户发的评论 */
   from_self: boolean;
   read?: boolean;
@@ -71,8 +71,8 @@ interface Size {
 /** 百分比 → 像素坐标。评论对外用卡片逻辑尺寸，`lid` 命中用设计坐标，两者只差一个百分比。 */
 function toPoint(comment: DesignComment, size: Size) {
   return {
-    x: Math.trunc((comment.position_x ?? 0) * size.width),
-    y: Math.trunc((comment.position_y ?? 0) * size.height),
+    x: Math.trunc(comment.position_x * size.width),
+    y: Math.trunc(comment.position_y * size.height),
   };
 }
 
@@ -81,10 +81,7 @@ function toVdomReply(
   includeRead: boolean,
   currentUserId: string | undefined,
 ): VdomReply {
-  const date =
-    comment.create_time === undefined
-      ? undefined
-      : new Date(comment.create_time * 1000).toISOString();
+  const date = new Date(comment.create_time * 1000).toISOString();
   const value: VdomReply = {
     id: comment.id,
     name: comment.user.name,
@@ -156,8 +153,8 @@ export function getDesignVdomTool(server: McpServer) {
           ToolResult.image(asset.data, asset.mimeType);
         }
         ToolResult.code(formatHtml(document.body), 'html');
-        const design = { width: tree.width ?? 0, height: tree.height ?? 0 };
-        const card = { width: info.width ?? 0, height: info.height ?? 0 };
+        const design = { width: tree.width, height: tree.height };
+        const card = { width: info.width, height: info.height };
         ToolResult.notice(
           `画板尺寸：设计坐标 ${design.width}×${design.height}，卡片逻辑尺寸 ${card.width}×${card.height}`,
         );

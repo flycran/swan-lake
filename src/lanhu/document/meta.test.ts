@@ -51,10 +51,7 @@ describe('loadProductDocument', () => {
     await expect(loadProductDocument(projectId, docId)).rejects.toThrow('文档不存在');
   });
 
-  it('缺少 result 或版本时报告缺少版本信息', async () => {
-    mockedApi.mockResolvedValue(success(undefined) as never);
-    await expect(loadProductDocument(projectId, docId)).rejects.toThrow('文档缺少版本信息');
-
+  it('缺少版本时报告缺少版本信息', async () => {
     mockedApi.mockResolvedValue(success({ type: 'axure', versions: [] }) as never);
     await expect(loadProductDocument(projectId, docId)).rejects.toThrow('文档缺少版本信息');
   });

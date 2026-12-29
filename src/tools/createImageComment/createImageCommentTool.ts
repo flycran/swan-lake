@@ -59,9 +59,8 @@ export type createImageCommentParams = z.output<typeof inputSchema>;
 /** 按 lid 取图层在设计坐标里的右上角，换算成接口要的 0~1 百分比（节点超出画板时钳到边界）。 */
 async function layerCornerPosition(projectId: string, imageId: string, lid: string) {
   const { tree } = await loadDesignTree(projectId, imageId);
-  const designWidth = tree.width ?? 0;
-  const designHeight = tree.height ?? 0;
-  if (designWidth <= 0 || designHeight <= 0) throw new ToolError(`画板 ${imageId} 尺寸无效`);
+  const designWidth = tree.width;
+  const designHeight = tree.height;
 
   const { byId, duplicated } = indexLayerTree(tree);
   if (duplicated.has(lid)) throw new ToolError(duplicateLayerReason());
@@ -82,7 +81,7 @@ async function layerCornerPosition(projectId: string, imageId: string, lid: stri
 async function designSizeText(projectId: string, imageId: string): Promise<string> {
   try {
     const { tree } = await loadDesignTree(projectId, imageId);
-    return `，设计坐标 ${tree.width ?? 0}×${tree.height ?? 0}`;
+    return `，设计坐标 ${tree.width}×${tree.height}`;
   } catch {
     return '';
   }

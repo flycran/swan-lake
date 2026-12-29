@@ -21,8 +21,8 @@ export async function loadProductDocument(
     await getDesignImageInfo({ query: { project_id: projectId, image_id: docId } }),
   );
   const info = body.result;
-  const version = info?.versions?.[0];
-  if (!info || !version) throw new Error('文档缺少版本信息');
+  const version = info.versions[0];
+  if (!version) throw new Error('文档缺少版本信息');
   if (!info.type) throw new Error('文档缺少类型');
 
   return {

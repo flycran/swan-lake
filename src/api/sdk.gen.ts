@@ -96,7 +96,7 @@ export const getProjectMultiInfo = <ThrowOnError extends boolean = false>(option
 /**
  * 项目的产品文档（Axure PRD/原型）列表
  *
- * 成功 code 同时接受数字 `0` 和字符串 `"00000"`。payload 固定为 `result`。
+ * 成功 code 同时接受数字 `0` 和字符串 `"00000"`。payload 固定为 `result`；`result` 必选，没有文档时 `resources` 为空数组（`doc_can_download` / `need_group` 仍返回）。
  * `resources[].create_time`/`update_time` 是 RFC 2822 GMT 字符串
  * （如 "Fri, 09 Jan 2026 10:07:29 GMT"）——注意这与
  * /api/project/images 使用的 ISO-8601 UTC 不同。
@@ -277,7 +277,7 @@ export const listProjectUsernames = <ThrowOnError extends boolean = false>(optio
  *
  * 按关键词搜索团队成员，评论里 @ 提及时用它拉候选成员；payload 在 `result` 下。
  * `team_id` 必填（不传返回 `code=30000`「团队信息获取失败」）；`keyword` 省略或为空字符串时返回默认成员列表（实测 3 人）。
- * `page_size` 不传时 `records` 为 null，传了才返回数组；`total` 为命中总数。
+ * `page_size` 必传（不传时后端返回 `records` 为 null 而不报错，属异常）；`total` 为命中总数。
  * `records[].user_id` 即评论 `at_list` 和 mention span `data-id` 的值；展示名取 `nickname`（没有就 `username`）。
  * 成功时 `msg` 为 `Success`（与其它接口的「成功」不同）。
  *

@@ -70,10 +70,10 @@ const server = Bun.serve({
 
         const { image, metadata } = await loadCodeMetadata(target.projectId, target.imageId);
         return json({
-          width: metadata.rowDims.width ?? image.width ?? 0,
-          height: metadata.rowDims.height ?? image.height ?? 0,
+          width: metadata.rowDims.width ?? image.width,
+          height: metadata.rowDims.height ?? image.height,
           versionId: image.latest_version,
-          imageUrl: image?.versions?.[0]?.url,
+          imageUrl: image.versions[0]?.url,
           projectId: target.projectId,
           imageId: target.imageId,
         });

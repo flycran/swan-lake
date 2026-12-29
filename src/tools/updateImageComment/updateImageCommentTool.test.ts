@@ -18,8 +18,12 @@ const image_id = '22222222-2222-4222-8222-222222222222';
 
 const designComment = (props: Partial<DesignComment> & { id: string }): DesignComment => ({
   content: '评论',
+  create_time: 1,
+  update_time: 1,
+  position_x: 0,
+  position_y: 0,
   replies: [],
-  user: { id: 'u1', name: '张三', nickname: '张三' },
+  user: { id: 'u1', name: '张三', nickname: '张三', avatar: '', color: 'purple' },
   version: { version_id: 'version-1', version_info: '版本1' },
   ...props,
 });

@@ -25,8 +25,7 @@ export function listTeamsTool(server: McpServer) {
       inputSchema,
     },
     toolWrap(async ({ limit, offset, search }) => {
-      const teams =
-        unwrap(await listUserTeams({ query: { need_open_related: 'true' } })).result ?? [];
+      const teams = unwrap(await listUserTeams({ query: { need_open_related: 'true' } })).result;
       const matched = search ? teams.filter((e) => e.name.includes(search)) : teams;
 
       return {

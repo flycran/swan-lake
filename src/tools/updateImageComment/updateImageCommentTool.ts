@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
+import type { DesignComment } from '../../api';
 import { updateImageComment } from '../../api';
 import {
   findImageComment,
@@ -26,6 +27,12 @@ const inputSchema = z.object({
 
 export type updateImageCommentParams = z.output<typeof inputSchema>;
 
+/** 编辑根评论时原样回传的位置/尺寸字段；scale_x/scale_y/width/height/page_id 语义未验证，不做解读。 */
+function rootCommentFields(comment: DesignComment) {
+  const { position_x, position_y, scale_x, scale_y, width, height, page_id } = comment;
+  return { position_x, position_y, scale_x, scale_y, width, height, page_id };
+}
+
 export function updateImageCommentTool(server: McpServer) {
   server.registerTool(
     'updateImageComment',
@@ -50,17 +57,8 @@ export function updateImageCommentTool(server: McpServer) {
         content_rich_text: text.contentRichText,
         users_id: text.userIds,
         update_time: 1,
+        ...(found.parent ? {} : rootCommentFields(found.comment)),
       };
-      if (!found.parent) {
-        // 编辑根评论时前端会带上原位置/尺寸字段
-        body.position_x = found.comment.position_x;
-        body.position_y = found.comment.position_y;
-        body.scale_x = found.comment.scale_x ?? 0;
-        body.scale_y = found.comment.scale_y ?? 0;
-        body.width = found.comment.width ?? 0;
-        body.height = found.comment.height ?? 0;
-        body.page_id = found.comment.page_id ?? '';
-      }
 
       unwrap(await updateImageComment({ body }));
       invalidateImageCommentCache();

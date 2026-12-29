@@ -1,3 +1,4 @@
+import { z } from 'zod/v4';
 import type {
   CommentItem,
   CommentResourceMulti,
@@ -252,6 +253,40 @@ function searchableText(item: ImageSummary): string {
     .join('\n');
 }
 
+/**
+ * 总看板锚点 `ext_data`（JSON 字符串）。契约只记录了已观察到的字段，这里只校验工具实际消费的部分：
+ * `image_id`、`position.x/y` 必有；`user` 是创建锚点的用户，兼容字符串或带显示名的对象。
+ */
+const anchorExtDataSchema = z.object({
+  image_id: z.string().trim().min(1),
+  position: z.object({ x: z.number(), y: z.number() }),
+  user: z
+    .union([
+      z.string(),
+      z.object({
+        name: z.string().optional(),
+        nickname: z.string().optional(),
+        username: z.string().optional(),
+        user_name: z.string().optional(),
+      }),
+    ])
+    .optional()
+    .transform((user) => {
+      if (user === undefined) return undefined;
+      if (typeof user === 'string') return user.trim() || undefined;
+      return [user.name, user.nickname, user.username, user.user_name]
+        .map((value) => value?.trim())
+        .find(Boolean);
+    }),
+});
+
+type AnchorExtData = z.output<typeof anchorExtDataSchema>;
+
+function parseAnchorExtData(raw: string): AnchorExtData | undefined {
+  const parsed = anchorExtDataSchema.safeParse(parseJsonObject(raw));
+  return parsed.success ? parsed.data : undefined;
+}
+
 /** 契约里的扩展字段（layout_data、ext_data）是 JSON 字符串；损坏时不阻断总看板。 */
 function parseJsonObject(raw: string): Record<string, unknown> | undefined {
   if (!raw.trim()) return undefined;
@@ -287,21 +322,14 @@ function buildComments(
   for (const anchor of source.anchors) {
     if (anchor.resource_type !== 3) continue;
 
-    const ext = parseJsonObject(anchor.ext_data);
+    const ext = parseAnchorExtData(anchor.ext_data);
     if (!ext) continue;
 
-    const imageId = text(ext.image_id);
-    if (!imageId) continue;
+    const imageId = ext.image_id;
     // 画板删除后锚点不会自动清理，评论接口仍会返回这些残留锚点；只输出当前看板上的画板评论。
     if (!selectedById.has(imageId)) continue;
 
-    const position = ext.position;
-    if (typeof position !== 'object' || position === null) continue;
-
-    const point = position as Record<string, unknown>;
-    const x = point.x;
-    const y = point.y;
-    if (typeof x !== 'number' || typeof y !== 'number') continue;
+    const { x, y } = ext.position;
 
     const anchorComments = commentsByAnchor.get(anchor.anchor_id);
     if (!anchorComments) continue;
@@ -312,7 +340,7 @@ function buildComments(
         imageId,
         x: Math.round(x),
         y: Math.round(y),
-        name: authorName(root.comment, anchor.ext_data, userNames),
+        name: authorName(root.comment, ext.user, userNames),
         content: normalizeBoardCommentText(root.comment.comment_text),
         date: isoTime(root.comment.create_time),
         from_self: root.comment.create_by === currentUserId,
@@ -374,31 +402,13 @@ function toBoardReply(
   };
 }
 
-/** 评论作者显示名：优先项目成员表（id → 真实姓名），其次评论/锚点 ext_data 里的 user，匿名时为空字符串。 */
+/** 评论作者显示名：优先项目成员表（id → 真实姓名），其次锚点 ext_data 里的 user，匿名时为空字符串。 */
 function authorName(
   comment: CommentItem,
-  anchorExtData: string | undefined,
+  anchorUserName: string | undefined,
   userNames: ReadonlyMap<string, string> | undefined,
 ): string {
-  return (
-    userNames?.get(comment.create_by) ??
-    usernameOf(parseJsonObject(comment.ext_data)) ??
-    (anchorExtData ? usernameOf(parseJsonObject(anchorExtData)) : undefined) ??
-    ''
-  );
-}
-
-function usernameOf(ext: Record<string, unknown> | undefined): string | undefined {
-  const user = ext?.user;
-  if (typeof user === 'string' && user.trim()) return user.trim();
-  if (typeof user === 'object' && user !== null && !Array.isArray(user)) {
-    const record = user as Record<string, unknown>;
-    for (const key of ['name', 'nickname', 'username', 'user_name'] as const) {
-      const value = record[key];
-      if (typeof value === 'string' && value.trim()) return value.trim();
-    }
-  }
-  return undefined;
+  return userNames?.get(comment.create_by) ?? anchorUserName ?? '';
 }
 
 function isoTime(unixSeconds: number): string {

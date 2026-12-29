@@ -23,6 +23,9 @@ export interface SketchLayerNode extends SketchNodeInfo {
   level: number;
 }
 
+/** 画板根节点：画板一定有宽高 */
+export type SketchArtboardNode = SketchLayerNode & { width: number; height: number };
+
 interface WorkNode {
   data: SketchNodeInfo;
   children: WorkNode[];

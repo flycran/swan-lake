@@ -48,7 +48,7 @@ export type ProjectImages = {
 };
 
 export type EnvelopeOfProjectImages = StringEnvelope & {
-    data?: ProjectImages;
+    data: ProjectImages;
 };
 
 export type ImageSummary = {
@@ -192,7 +192,7 @@ export type ProjectSectors = {
 };
 
 export type EnvelopeOfSectors = StringEnvelope & {
-    data?: ProjectSectors;
+    data: ProjectSectors;
 };
 
 export type DesignInfo = {
@@ -203,8 +203,8 @@ export type DesignInfo = {
      *
      */
     type?: string;
-    width?: number;
-    height?: number;
+    width: number;
+    height: number;
     latest_version?: string;
     /**
      * 设计图转代码（DDS）可用状态；仅当请求携带 dds_status=1 时返回，此时必定存在；未携带 dds_status 时不返回。观察到 1 表示已开启/可用，4 表示未开启/不可用；0 和 3 也观察到过，语义未确认。
@@ -236,7 +236,7 @@ export type DesignInfo = {
 };
 
 export type EnvelopeOfDesignInfo = StringEnvelope & {
-    result?: DesignInfo;
+    result: DesignInfo;
 };
 
 export type ProjectMultiInfo = {
@@ -271,14 +271,14 @@ export type ProjectMultiInfo = {
 };
 
 export type EnvelopeOfMultiInfo = StringEnvelope & {
-    result?: ProjectMultiInfo;
+    result: ProjectMultiInfo;
 };
 
 export type ProductDocuments = {
     default_group_id?: string;
-    doc_can_download?: boolean;
-    need_group?: boolean;
-    resources?: Array<{
+    doc_can_download: boolean;
+    need_group: boolean;
+    resources: Array<{
         /**
          * 用于 product URL 的 docId。
          */
@@ -303,7 +303,7 @@ export type ProductDocuments = {
 };
 
 export type EnvelopeOfProductDocuments = StringEnvelope & {
-    result?: ProductDocuments;
+    result: ProductDocuments;
 };
 
 export type SchemaRevise = {
@@ -363,7 +363,7 @@ export type SchemaRevise = {
 };
 
 export type EnvelopeOfSchemaRevise = StringEnvelope & {
-    data?: SchemaRevise;
+    data: SchemaRevise;
 };
 
 export type AbstractFile = {
@@ -449,7 +449,7 @@ export type AbstractFile = {
 export type AbstractFileList = Array<AbstractFile>;
 
 export type EnvelopeOfAbstractFileList = NumberEnvelope & {
-    data?: AbstractFileList;
+    data: AbstractFileList;
 };
 
 export type TeamSummary = {
@@ -579,15 +579,15 @@ export type TeamSummary = {
 export type UserTeams = Array<TeamSummary>;
 
 export type EnvelopeOfUserTeams = StringEnvelope & {
-    result?: UserTeams;
+    result: UserTeams;
 };
 
 export type UserDetail = {
     active?: boolean;
     /**
-     * 头像 URL；样本为空字符串。
+     * 头像 URL；可能为空字符串，不会为 null。
      */
-    avatar?: string;
+    avatar: string;
     /**
      * 是否绑定手机号；样本为 1。
      */
@@ -597,9 +597,9 @@ export type UserDetail = {
      */
     bind_wechat?: number;
     /**
-     * 头像颜色；样本为 `purple`。
+     * 头像颜色；样本为 `purple`，不会为 null。
      */
-    color?: string;
+    color: string;
     /**
      * 用户创建时间，Unix 秒。
      */
@@ -682,7 +682,7 @@ export type UserDetail = {
 };
 
 export type EnvelopeOfUserDetail = StringEnvelope & {
-    result?: UserDetail;
+    result: UserDetail;
 };
 
 export type TeamUser = {
@@ -726,9 +726,9 @@ export type TeamUser = {
 
 export type TeamUserSearchResult = {
     /**
-     * 命中的成员；不传 `page_size` 时为 null，传了才返回数组。
+     * 命中的成员；`page_size` 必传，始终返回数组。
      */
-    records: Array<TeamUser> | null;
+    records: Array<TeamUser>;
     /**
      * 命中总数。
      */
@@ -736,7 +736,7 @@ export type TeamUserSearchResult = {
 };
 
 export type EnvelopeOfTeamUserSearchResult = NumberEnvelope & {
-    result?: TeamUserSearchResult;
+    result: TeamUserSearchResult;
 };
 
 export type CommentAnchor = {
@@ -813,7 +813,7 @@ export type CommentAnchorMulti = {
 };
 
 export type EnvelopeOfCommentAnchorMulti = NumberEnvelope & {
-    result?: CommentAnchorMulti;
+    result: CommentAnchorMulti;
 };
 
 export type CommentItem = {
@@ -854,7 +854,7 @@ export type CommentItem = {
      */
     update_time: number;
     /**
-     * JSON 字符串；样本为空字符串，内容结构 UNVERIFIED。
+     * JSON 字符串；样本为空字符串，意义未知，不要使用（UNVERIFIED）。
      *
      * @deprecated
      */
@@ -873,7 +873,7 @@ export type CommentMulti = {
 };
 
 export type EnvelopeOfCommentMulti = NumberEnvelope & {
-    result?: CommentMulti;
+    result: CommentMulti;
 };
 
 export type CommentResourceMulti = {
@@ -894,7 +894,7 @@ export type CommentResourceMulti = {
 };
 
 export type EnvelopeOfCommentResourceMulti = NumberEnvelope & {
-    result?: CommentResourceMulti;
+    result: CommentResourceMulti;
 };
 
 export type CommentCreated = {
@@ -927,7 +927,7 @@ export type CommentCreated = {
 };
 
 export type EnvelopeOfCommentCreated = NumberEnvelope & {
-    result?: CommentCreated;
+    result: CommentCreated;
 };
 
 export type CommentUpdated = {
@@ -942,7 +942,7 @@ export type CommentUpdated = {
 };
 
 export type EnvelopeOfCommentUpdated = NumberEnvelope & {
-    result?: CommentUpdated;
+    result: CommentUpdated;
 };
 
 export type CommentAnchorUpdated = {
@@ -979,34 +979,34 @@ export type CommentAnchorUpdated = {
 };
 
 export type EnvelopeOfCommentAnchorUpdated = NumberEnvelope & {
-    result?: CommentAnchorUpdated;
+    result: CommentAnchorUpdated;
 };
 
 export type EnvelopeOfCommentAnchorBatchUpdated = NumberEnvelope & {
     /**
      * 成功为 true。
      */
-    result?: boolean;
+    result: boolean;
 };
 
 export type EnvelopeOfCommentAnchorResourceUpdated = NumberEnvelope & {
-    result?: null;
+    result: null;
 };
 
 export type EnvelopeOfCommentAnchorDeleted = NumberEnvelope & {
-    result?: null;
+    result: null;
 };
 
 export type EnvelopeOfCommentDeleted = NumberEnvelope & {
-    result?: null;
+    result: null;
 };
 
 export type DesignCommentUser = {
     active?: boolean;
     /**
-     * 头像 URL；样本为空字符串。
+     * 头像 URL；可能为空字符串，不会为 null。
      */
-    avatar?: string;
+    avatar: string;
     /**
      * 是否绑定手机号；样本为 1。
      */
@@ -1016,9 +1016,9 @@ export type DesignCommentUser = {
      */
     bind_wechat?: number;
     /**
-     * 头像颜色；样本为 `purple`。
+     * 头像颜色；样本为 `purple`，不会为 null。
      */
-    color?: string;
+    color: string;
     /**
      * 用户创建时间，Unix 秒。
      */
@@ -1106,7 +1106,7 @@ export type DesignComment = {
     /**
      * 创建时间，Unix 秒。
      */
-    create_time?: number;
+    create_time: number;
     /**
      * 锚点 id；样本为空字符串。
      */
@@ -1120,7 +1120,9 @@ export type DesignComment = {
      */
     dot_y?: string | number;
     /**
-     * 锚点区域高度。
+     * 锚点区域高度；实测固定为 0.0，没有作用（UNVERIFIED），读取时原样回传。
+     *
+     * @deprecated
      */
     height?: number;
     /**
@@ -1128,17 +1130,19 @@ export type DesignComment = {
      */
     id: string;
     /**
-     * 页面 id；样本为空字符串。
+     * 页面 id；样本为空字符串，作用未验证（UNVERIFIED），读取时原样回传。
+     *
+     * @deprecated
      */
     page_id?: string;
     /**
      * 画布上的相对 x 坐标。
      */
-    position_x?: number;
+    position_x: number;
     /**
      * 画布上的相对 y 坐标。
      */
-    position_y?: number;
+    position_y: number;
     /**
      * 当前用户是否已读。
      */
@@ -1148,21 +1152,25 @@ export type DesignComment = {
      */
     replies: Array<DesignComment>;
     /**
-     * 锚点 x 方向缩放；样本为 0。
+     * 锚点 x 方向缩放；样本为 0，作用未验证（UNVERIFIED），读取时原样回传。
+     *
+     * @deprecated
      */
     scale_x?: number;
     /**
-     * 锚点 y 方向缩放；样本为 0。
+     * 锚点 y 方向缩放；样本为 0，作用未验证（UNVERIFIED），读取时原样回传。
+     *
+     * @deprecated
      */
     scale_y?: number;
     /**
-     * 锚点上的序号/角标文本。
+     * 锚点上的序号/角标文本；会过期，已不允许使用。
      */
     text?: string;
     /**
      * 更新时间，Unix 秒。
      */
-    update_time?: number;
+    update_time: number;
     /**
      * 评论作者；接口返回完整用户资料。
      */
@@ -1172,7 +1180,9 @@ export type DesignComment = {
      */
     version: DesignCommentVersion;
     /**
-     * 锚点区域宽度。
+     * 锚点区域宽度；实测固定为 0.0，没有作用（UNVERIFIED），读取时原样回传。
+     *
+     * @deprecated
      */
     width?: number;
 };
@@ -1213,7 +1223,7 @@ export type ProjectUser = {
      */
     username: string;
     /**
-     * 团队内昵称，如 `Flycran`。
+     * 团队内昵称，可能为空字符串（未设置团队昵称时可能是账号昵称）；为空时显示名用 `username`。
      */
     nickname: string;
     /**
@@ -1593,16 +1603,38 @@ export type UpdateImageCommentData = {
          * 根评论锚点相对画板的 y（0~1）。
          */
         position_y?: number;
+        /**
+         * 作用未验证（UNVERIFIED），编辑根评论时原样回传。
+         *
+         * @deprecated
+         */
         scale_x?: number;
+        /**
+         * 作用未验证（UNVERIFIED），编辑根评论时原样回传。
+         *
+         * @deprecated
+         */
         scale_y?: number;
+        /**
+         * 实测固定为 0.0，没有作用（UNVERIFIED），编辑根评论时原样回传。
+         *
+         * @deprecated
+         */
         width?: number;
+        /**
+         * 实测固定为 0.0，没有作用（UNVERIFIED），编辑根评论时原样回传。
+         *
+         * @deprecated
+         */
         height?: number;
         /**
          * 团队 id；样本传了。
          */
         team_id?: string;
         /**
-         * Axure/响应式页面 id。
+         * Axure/响应式页面 id；作用未验证（UNVERIFIED），编辑根评论时原样回传。
+         *
+         * @deprecated
          */
         page_id?: string;
         /**
@@ -1610,7 +1642,7 @@ export type UpdateImageCommentData = {
          */
         read?: boolean;
         /**
-         * 改角标序号时传序号。
+         * 改角标序号时传序号；会过期，已不允许使用。
          */
         text?: number;
         /**
@@ -1805,9 +1837,9 @@ export type SearchTeamUsersData = {
          */
         page_num?: number;
         /**
-         * 每页条数；不传时 `records` 为 null。
+         * 每页条数，必传。不传时后端返回 `records` 为 null 且不报错，属异常。
          */
-        page_size?: number;
+        page_size: number;
     };
     url: '/api/dayu/design/globalsearch/user';
 };

@@ -535,7 +535,7 @@
       "get": {
         "summary": "项目的产品文档（Axure PRD/原型）列表",
         "deprecated": false,
-        "description": "成功 code 同时接受数字 `0` 和字符串 `\"00000\"`。payload 固定为 `result`。\n`resources[].create_time`/`update_time` 是 RFC 2822 GMT 字符串\n（如 \"Fri, 09 Jan 2026 10:07:29 GMT\"）——注意这与\n/api/project/images 使用的 ISO-8601 UTC 不同。\n`resources[]` 每项在流量中观察到大量噪声字段：batch、group、\ngroup_to_source_id、height、home、is_replaced、layout_data、order、\npinyinname、position_x、position_y、share_id、sketch_id、source、\ntext_scale、trash_recovery、url、user_id、width。\n",
+        "description": "成功 code 同时接受数字 `0` 和字符串 `\"00000\"`。payload 固定为 `result`；`result` 必选，没有文档时 `resources` 为空数组（`doc_can_download` / `need_group` 仍返回）。\n`resources[].create_time`/`update_time` 是 RFC 2822 GMT 字符串\n（如 \"Fri, 09 Jan 2026 10:07:29 GMT\"）——注意这与\n/api/project/images 使用的 ISO-8601 UTC 不同。\n`resources[]` 每项在流量中观察到大量噪声字段：batch、group、\ngroup_to_source_id、height、home、is_replaced、layout_data、order、\npinyinname、position_x、position_y、share_id、sketch_id、source、\ntext_scale、trash_recovery、url、user_id、width。\n",
         "operationId": "listProductDocuments",
         "tags": [
           "project"
@@ -1069,16 +1069,20 @@
                     "description": "根评论锚点相对画板的 y（0~1）。"
                   },
                   "scale_x": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "作用未验证（UNVERIFIED），编辑根评论时原样回传。"
                   },
                   "scale_y": {
-                    "type": "number"
+                    "type": "number",
+                    "description": "作用未验证（UNVERIFIED），编辑根评论时原样回传。"
                   },
                   "width": {
-                    "type": "integer"
+                    "type": "integer",
+                    "description": "实测固定为 0.0，没有作用（UNVERIFIED），编辑根评论时原样回传。"
                   },
                   "height": {
-                    "type": "integer"
+                    "type": "integer",
+                    "description": "实测固定为 0.0，没有作用（UNVERIFIED），编辑根评论时原样回传。"
                   },
                   "team_id": {
                     "type": "string",
@@ -1086,7 +1090,7 @@
                   },
                   "page_id": {
                     "type": "string",
-                    "description": "Axure/响应式页面 id。"
+                    "description": "Axure/响应式页面 id；作用未验证（UNVERIFIED），编辑根评论时原样回传。"
                   },
                   "read": {
                     "type": "boolean",
@@ -1094,7 +1098,7 @@
                   },
                   "text": {
                     "type": "integer",
-                    "description": "改角标序号时传序号。"
+                    "description": "改角标序号时传序号；会过期，已不允许使用。"
                   },
                   "update_time": {
                     "type": "integer",
@@ -1919,7 +1923,7 @@
       "get": {
         "summary": "搜索团队成员（评论 @ 提及的成员列表）",
         "deprecated": false,
-        "description": "按关键词搜索团队成员，评论里 @ 提及时用它拉候选成员；payload 在 `result` 下。\n`team_id` 必填（不传返回 `code=30000`「团队信息获取失败」）；`keyword` 省略或为空字符串时返回默认成员列表（实测 3 人）。\n`page_size` 不传时 `records` 为 null，传了才返回数组；`total` 为命中总数。\n`records[].user_id` 即评论 `at_list` 和 mention span `data-id` 的值；展示名取 `nickname`（没有就 `username`）。\n成功时 `msg` 为 `Success`（与其它接口的「成功」不同）。\n",
+        "description": "按关键词搜索团队成员，评论里 @ 提及时用它拉候选成员；payload 在 `result` 下。\n`team_id` 必填（不传返回 `code=30000`「团队信息获取失败」）；`keyword` 省略或为空字符串时返回默认成员列表（实测 3 人）。\n`page_size` 必传（不传时后端返回 `records` 为 null 而不报错，属异常）；`total` 为命中总数。\n`records[].user_id` 即评论 `at_list` 和 mention span `data-id` 的值；展示名取 `nickname`（没有就 `username`）。\n成功时 `msg` 为 `Success`（与其它接口的「成功」不同）。\n",
         "operationId": "searchTeamUsers",
         "tags": [
           "account"
@@ -1958,8 +1962,8 @@
           {
             "name": "page_size",
             "in": "query",
-            "description": "每页条数；不传时 `records` 为 null。",
-            "required": false,
+            "description": "每页条数，必传。不传时后端返回 `records` 为 null 且不报错，属异常。",
+            "required": true,
             "example": 10,
             "schema": {
               "type": "integer"
@@ -3538,7 +3542,10 @@
             "x-apifox-orders": [
               "data"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "data"
+            ]
           }
         ]
       },
@@ -3798,14 +3805,19 @@
             "x-apifox-orders": [
               "data"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "data"
+            ]
           }
         ]
       },
       "DesignInfo": {
         "type": "object",
         "required": [
-          "versions"
+          "versions",
+          "width",
+          "height"
         ],
         "properties": {
           "id": {
@@ -3902,7 +3914,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -3989,7 +4004,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -4066,7 +4084,12 @@
           "need_group",
           "resources"
         ],
-        "x-apifox-ignore-properties": []
+        "x-apifox-ignore-properties": [],
+        "required": [
+          "doc_can_download",
+          "need_group",
+          "resources"
+        ]
       },
       "EnvelopeOfProductDocuments": {
         "allOf": [
@@ -4083,7 +4106,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -4187,7 +4213,10 @@
             "x-apifox-orders": [
               "data"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "data"
+            ]
           }
         ]
       },
@@ -4335,7 +4364,10 @@
             "x-apifox-orders": [
               "data"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "data"
+            ]
           }
         ]
       },
@@ -4539,7 +4571,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -4548,7 +4583,9 @@
         "required": [
           "id",
           "name",
-          "nickname"
+          "nickname",
+          "avatar",
+          "color"
         ],
         "properties": {
           "active": {
@@ -4556,7 +4593,7 @@
           },
           "avatar": {
             "type": "string",
-            "description": "头像 URL；样本为空字符串。"
+            "description": "头像 URL；可能为空字符串，不会为 null。"
           },
           "bind_mobile": {
             "type": "integer",
@@ -4568,7 +4605,7 @@
           },
           "color": {
             "type": "string",
-            "description": "头像颜色；样本为 `purple`。"
+            "description": "头像颜色；样本为 `purple`，不会为 null。"
           },
           "create_time": {
             "type": "integer",
@@ -4717,7 +4754,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -4787,11 +4827,8 @@
         ],
         "properties": {
           "records": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "description": "命中的成员；不传 `page_size` 时为 null，传了才返回数组。",
+            "type": "array",
+            "description": "命中的成员；`page_size` 必传，始终返回数组。",
             "items": {
               "$ref": "#/components/schemas/TeamUser"
             }
@@ -4822,7 +4859,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -4953,7 +4993,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -5012,7 +5055,7 @@
           },
           "ext_data": {
             "type": "string",
-            "description": "JSON 字符串；样本为空字符串，内容结构 UNVERIFIED。"
+            "description": "JSON 字符串；样本为空字符串，意义未知，不要使用（UNVERIFIED）。"
           }
         },
         "x-apifox-orders": [
@@ -5069,7 +5112,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -5122,7 +5168,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -5187,7 +5236,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -5228,7 +5280,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -5299,7 +5354,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -5319,7 +5377,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -5338,7 +5399,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -5357,7 +5421,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -5376,7 +5443,10 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ]
       },
@@ -5385,7 +5455,9 @@
         "required": [
           "id",
           "name",
-          "nickname"
+          "nickname",
+          "avatar",
+          "color"
         ],
         "properties": {
           "active": {
@@ -5393,7 +5465,7 @@
           },
           "avatar": {
             "type": "string",
-            "description": "头像 URL；样本为空字符串。"
+            "description": "头像 URL；可能为空字符串，不会为 null。"
           },
           "bind_mobile": {
             "type": "integer",
@@ -5405,7 +5477,7 @@
           },
           "color": {
             "type": "string",
-            "description": "头像颜色；样本为 `purple`。"
+            "description": "头像颜色；样本为 `purple`，不会为 null。"
           },
           "create_time": {
             "type": "integer",
@@ -5536,7 +5608,11 @@
           "content",
           "replies",
           "user",
-          "version"
+          "version",
+          "create_time",
+          "update_time",
+          "position_x",
+          "position_y"
         ],
         "properties": {
           "content": {
@@ -5571,7 +5647,7 @@
           },
           "height": {
             "type": "integer",
-            "description": "锚点区域高度。"
+            "description": "锚点区域高度；实测固定为 0.0，没有作用（UNVERIFIED），读取时原样回传。"
           },
           "id": {
             "type": "string",
@@ -5579,7 +5655,7 @@
           },
           "page_id": {
             "type": "string",
-            "description": "页面 id；样本为空字符串。"
+            "description": "页面 id；样本为空字符串，作用未验证（UNVERIFIED），读取时原样回传。"
           },
           "position_x": {
             "type": "number",
@@ -5602,15 +5678,15 @@
           },
           "scale_x": {
             "type": "number",
-            "description": "锚点 x 方向缩放；样本为 0。"
+            "description": "锚点 x 方向缩放；样本为 0，作用未验证（UNVERIFIED），读取时原样回传。"
           },
           "scale_y": {
             "type": "number",
-            "description": "锚点 y 方向缩放；样本为 0。"
+            "description": "锚点 y 方向缩放；样本为 0，作用未验证（UNVERIFIED），读取时原样回传。"
           },
           "text": {
             "type": "string",
-            "description": "锚点上的序号/角标文本。"
+            "description": "锚点上的序号/角标文本；会过期，已不允许使用。"
           },
           "update_time": {
             "type": "integer",
@@ -5626,7 +5702,7 @@
           },
           "width": {
             "type": "integer",
-            "description": "锚点区域宽度。"
+            "description": "锚点区域宽度；实测固定为 0.0，没有作用（UNVERIFIED），读取时原样回传。"
           }
         },
         "x-apifox-orders": [
@@ -5729,7 +5805,7 @@
           },
           "nickname": {
             "type": "string",
-            "description": "团队内昵称，如 `Flycran`。"
+            "description": "团队内昵称，可能为空字符串（未设置团队昵称时可能是账号昵称）；为空时显示名用 `username`。"
           },
           "avatar": {
             "type": [

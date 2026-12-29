@@ -9,7 +9,7 @@
     "swan-lake-dev": {
       "type": "stdio",
       "command": "node",
-      "args": ["--env-file=.env", "./dist/index.js"]
+      "args": ["--env-file=.env", "./dist/index.js", "--write", "--name-suffix", "dev"]
     }
   }
 }

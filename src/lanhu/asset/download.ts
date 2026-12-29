@@ -6,6 +6,7 @@
  */
 import { client } from '../../api/client.gen';
 import type { AppMimeType } from '../../utils/assetOutput';
+import { isSuccessResult } from '../../utils/request-result-helpers';
 import type { SketchImage } from '../design/model';
 import {
   DEFAULT_SCALE,
@@ -66,7 +67,7 @@ export async function downloadAsset(url: string): Promise<ArrayBuffer> {
     baseUrl: parsed.origin,
     parseAs: 'arrayBuffer',
   });
-  if (res.error) throw new Error(`下载资产失败（${url}）：${String(res.error)}`);
+  if (!isSuccessResult(res)) throw new Error(`下载资产失败（${url}）：${String(res.error)}`);
   if (!(res.data instanceof ArrayBuffer)) throw new Error(`资产响应不是二进制数据（${url}）`);
 
   // 不读响应头 content-type，MIME 由字节解析得出

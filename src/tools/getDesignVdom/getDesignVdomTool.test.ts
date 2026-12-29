@@ -74,11 +74,12 @@ const textNode = (styles: SketchTextStyle[]): SketchLayerNode => ({
 const designComment = (props: Partial<DesignComment> & { id: string }): DesignComment => ({
   content: '间距不对',
   create_time: 1797441741,
+  update_time: 1797441741,
   position_x: 0.6188852015316502,
   position_y: 0.6526312399980496,
   read: false,
   replies: [],
-  user: { id: 'user', name: '张三', nickname: '张三' },
+  user: { id: 'user', name: '张三', nickname: '张三', avatar: '', color: 'purple' },
   version: { version_id: 'version', version_info: '版本1' },
   ...props,
 });
@@ -149,7 +150,7 @@ describe('getDesignVdomTool', () => {
         },
       ],
     };
-    mockedLoad.mockResolvedValue({ info: {}, version: {}, tree } as never);
+    mockedLoad.mockResolvedValue({ info: { width: 100, height: 50 }, version: {}, tree } as never);
 
     const result = await callGetDesignVdom(client);
     const text = result.content[0].text as string;
@@ -185,7 +186,7 @@ describe('getDesignVdomTool', () => {
         },
       ],
     };
-    mockedLoad.mockResolvedValue({ info: {}, version: {}, tree } as never);
+    mockedLoad.mockResolvedValue({ info: { width: 100, height: 50 }, version: {}, tree } as never);
 
     const withoutName = await callGetDesignVdom(client, { include_name: false });
     expect(withoutName.content[0].text).not.toContain('name=');
@@ -199,7 +200,7 @@ describe('getDesignVdomTool', () => {
 
   it('富文本分段无法还原整段文本时，输出末尾给出带 issue 入口的提示', async () => {
     mockedLoad.mockResolvedValue({
-      info: {},
+      info: { width: 100, height: 50 },
       version: {},
       tree: textNode([run({ size: 20 }), run({ size: 14 })]),
     } as never);
@@ -224,7 +225,7 @@ describe('getDesignVdomTool', () => {
       children: [],
     };
     mockedLoad.mockResolvedValue({
-      info: {},
+      info: { width: 100, height: 50 },
       version: { url: boardUrl },
       tree,
     } as never);
@@ -310,7 +311,7 @@ describe('getDesignVdomTool', () => {
       designComment({ id: 'read', content: '已读', read: true }),
     ];
     mockedLoad.mockResolvedValue({
-      info: {},
+      info: { width: 100, height: 50 },
       version: { id: 'version' },
       tree: textNode([]),
     } as never);
@@ -348,7 +349,7 @@ describe('getDesignVdomTool', () => {
 
   it('评论正文归一化提及，富文本为 <br> 时回退纯文本', async () => {
     mockedLoad.mockResolvedValue({
-      info: {},
+      info: { width: 100, height: 50 },
       version: { id: 'version' },
       tree: textNode([]),
     } as never);
@@ -383,7 +384,7 @@ describe('getDesignVdomTool', () => {
 
   it('只保留当前版本的评论（接口 vid 不生效，本地按 version.version_id 过滤）', async () => {
     mockedLoad.mockResolvedValue({
-      info: {},
+      info: { width: 100, height: 50 },
       version: { id: 'version' },
       tree: textNode([]),
     } as never);
@@ -399,7 +400,7 @@ describe('getDesignVdomTool', () => {
 
   it('评论读取失败时降级：vdom 照常返回，评论块为空并给出提示', async () => {
     mockedLoad.mockResolvedValue({
-      info: {},
+      info: { width: 100, height: 50 },
       version: { id: 'version' },
       tree: textNode([]),
     } as never);
@@ -419,7 +420,7 @@ describe('getDesignVdomTool', () => {
 
   it('comments=none 不输出评论块', async () => {
     mockedLoad.mockResolvedValue({
-      info: {},
+      info: { width: 100, height: 50 },
       version: { id: 'version' },
       tree: textNode([]),
     } as never);

@@ -115,8 +115,8 @@ export function createBoardCommentTool(server: McpServer) {
           id: user.id,
           name: user.name,
           nickname: user.nickname,
-          avatar: user.avatar ?? '',
-          color: user.color ?? '',
+          avatar: user.avatar,
+          color: user.color,
         },
         content_text: text.plainText,
       };

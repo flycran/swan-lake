@@ -86,6 +86,18 @@ describe('loadDesignTree', () => {
     expect(loaded.tree).toMatchObject({ id: 'board', level: 0 });
   });
 
+  it('设计源缺少画板宽高时拒绝', async () => {
+    mockDesignInfo({ id: 'v1', json_url: 'https://example.com/design.json' });
+    fetchDesignSourceMock.mockResolvedValue({
+      data: {
+        ...sourceDoc,
+        info: [{ ...sourceDoc.info[0], width: undefined, height: undefined }],
+      },
+    });
+
+    await expect(loadDesignTree(projectId, imageId)).rejects.toThrow('设计图缺少有效尺寸');
+  });
+
   it('设计图信息请求失败时透传错误', async () => {
     getDesignImageInfoMock.mockResolvedValue({ error: new Error('network') });
 
@@ -94,10 +106,7 @@ describe('loadDesignTree', () => {
     );
   });
 
-  it('接口无内容或业务失败时给出明确错误', async () => {
-    getDesignImageInfoMock.mockResolvedValue({ data: undefined });
-    await expect(loadDesignTree(projectId, imageId)).rejects.toThrow('设计图接口未返回内容');
-
+  it('业务失败时给出明确错误', async () => {
     getDesignImageInfoMock.mockResolvedValue({ data: { code: '10009' } });
     await expect(loadDesignTree(projectId, imageId)).rejects.toThrow('画板不存在');
 
@@ -109,7 +118,7 @@ describe('loadDesignTree', () => {
   });
 
   it('缺少版本或设计源拉取失败时拒绝', async () => {
-    getDesignImageInfoMock.mockResolvedValue({ data: { code: '00000', result: {} } });
+    getDesignImageInfoMock.mockResolvedValue({ data: { code: '00000', result: { versions: [] } } });
     await expect(loadDesignTree(projectId, imageId)).rejects.toThrow('设计图缺少版本信息');
 
     mockDesignInfo({ id: 'v1', json_url: 'https://example.com/design.json' });

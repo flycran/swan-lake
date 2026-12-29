@@ -106,7 +106,7 @@ const imagesEnvelope: EnvelopeOfProjectImages = {
 const userEnvelope: EnvelopeOfUserDetail = {
   code: '00000',
   msg: 'success',
-  result: { id: 'u1', name: '张三', nickname: '张三' },
+  result: { id: 'u1', name: '张三', nickname: '张三', avatar: '', color: '' },
 };
 
 const createdEnvelope: EnvelopeOfCommentCreated = {

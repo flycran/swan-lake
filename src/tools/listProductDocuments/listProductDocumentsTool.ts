@@ -43,10 +43,6 @@ export function listProductDocumentsTool(server: McpServer) {
     },
     toolWrap(async ({ team_id, project_id, limit, offset, search }) => {
       const body = unwrap(await listProductDocuments({ query: { team_id, project_id } }));
-      if (!body.result) throw new Error('接口未返回文档列表');
-      if (!Array.isArray(body.result.resources)) {
-        throw new Error('接口未返回文档资源列表');
-      }
       const documents = body.result.resources;
       const matched = search ? documents.filter((doc) => doc.name.includes(search)) : documents;
 
