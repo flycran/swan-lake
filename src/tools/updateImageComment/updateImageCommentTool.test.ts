@@ -78,7 +78,7 @@ describe('updateImageCommentTool', () => {
       project_id,
       image_id,
       comment_id: 'comment-root',
-      content: '请 @[Flycran](u9) 确认',
+      content: '请 @[Flycran](3f2504e0-4f89-41d3-9a0c-0305e82c3301) 确认',
     });
 
     expect(result.isError).toBeUndefined();
@@ -88,8 +88,9 @@ describe('updateImageCommentTool', () => {
         project_id,
         comment_id: 'comment-root',
         content: '请 @Flycran 确认',
-        content_rich_text: '请 <span contenteditable="false" lh-user-id="u9">@Flycran</span> 确认',
-        users_id: ['u9'],
+        content_rich_text:
+          '请 <span contenteditable="false" lh-user-id="3f2504e0-4f89-41d3-9a0c-0305e82c3301">@Flycran</span> 确认',
+        users_id: ['3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
         position_x: 0.4,
         position_y: 0.3,
         scale_x: 0,

@@ -19,7 +19,7 @@ const inputSchema = z.object({
   content: z
     .string()
     .min(1)
-    .describe('新的正文；@ 提及写成 @[昵称](用户 id)；普通 @昵称 不会变成提及'),
+    .describe('新的正文；@ 提及写成 @[昵称](用户 id)（用户 id 是 UUID）；普通 @昵称 不会变成提及'),
   no_cache,
 });
 

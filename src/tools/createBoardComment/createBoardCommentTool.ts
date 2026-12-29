@@ -19,7 +19,7 @@ const inputSchema = z.object({
     .string()
     .min(1)
     .describe(
-      '评论正文；@ 提及写成 @[昵称](用户 id)，如 @[Flycran](9b36...)，工具会生成总看板评论的 mention span 和 at_list；普通 @昵称 不会变成提及',
+      '评论正文；@ 提及写成 @[昵称](用户 id)，用户 id 是 UUID（用 searchTeamUsers 查），如 @[Flycran](3f2504e0-4f89-41d3-9a0c-0305e82c3301)；工具会生成总看板评论的 mention span 和 at_list；普通 @昵称 不会变成提及',
     ),
   reply_to: z
     .string()

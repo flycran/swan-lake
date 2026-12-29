@@ -98,7 +98,7 @@ describe('createImageCommentTool', () => {
       image_id,
       x: 50,
       y: 25,
-      content: '请 @[Flycran](u9) 看下',
+      content: '请 @[Flycran](3f2504e0-4f89-41d3-9a0c-0305e82c3301) 看下',
     });
 
     expect(result.isError).toBeUndefined();
@@ -113,8 +113,9 @@ describe('createImageCommentTool', () => {
         p_name: '测试项目',
         version_id: 'version-1',
         content: '请 @Flycran 看下',
-        content_rich_text: '请 <span contenteditable="false" lh-user-id="u9">@Flycran</span> 看下',
-        users_id: ['u9'],
+        content_rich_text:
+          '请 <span contenteditable="false" lh-user-id="3f2504e0-4f89-41d3-9a0c-0305e82c3301">@Flycran</span> 看下',
+        users_id: ['3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
         position_x: 0.5,
         position_y: 0.5,
         scale_x: 0,

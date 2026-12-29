@@ -357,7 +357,7 @@ describe('getDesignVdomTool', () => {
         id: 'mention',
         content: ' @Flycran 提及回复',
         content_rich_text:
-          '&nbsp;<span contenteditable="false" lh-user-id="user-2">@Flycran</span>&nbsp;提及回复',
+          '&nbsp;<span contenteditable="false" lh-user-id="3f2504e0-4f89-41d3-9a0c-0305e82c3301">@Flycran</span>&nbsp;提及回复',
         replies: [
           designComment({
             id: 'placeholder',
@@ -373,7 +373,7 @@ describe('getDesignVdomTool', () => {
     expect(comments).toHaveLength(1);
     expect(comments[0]).toMatchObject({
       id: 'mention',
-      content: '@[Flycran](user-2) 提及回复',
+      content: '@[Flycran](3f2504e0-4f89-41d3-9a0c-0305e82c3301) 提及回复',
       replies: [{ id: 'placeholder', content: '画板内评论' }],
     });
     expect(mockedListComments).toHaveBeenCalledWith({

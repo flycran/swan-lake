@@ -89,7 +89,7 @@ describe('updateBoardCommentTool', () => {
     const result = await callTool({
       project_id,
       comment_id: 'comment-1',
-      content: '请 @[Flycran](u9) 确认',
+      content: '请 @[Flycran](3f2504e0-4f89-41d3-9a0c-0305e82c3301) 确认',
     });
 
     expect(result.isError).toBeUndefined();
@@ -101,8 +101,8 @@ describe('updateBoardCommentTool', () => {
       body: {
         comment_id: 'comment-1',
         comment_text:
-          '<p>请 <span data-type="mention" class="lh-comment-mention" data-id="u9" data-label="Flycran">@Flycran</span> 确认</p>',
-        at_list: ['u9'],
+          '<p>请 <span data-type="mention" class="lh-comment-mention" data-id="3f2504e0-4f89-41d3-9a0c-0305e82c3301" data-label="Flycran">@Flycran</span> 确认</p>',
+        at_list: ['3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
         resource_id: 'version-1',
         resource_type: 3,
       },

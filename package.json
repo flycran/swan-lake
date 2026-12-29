@@ -80,6 +80,7 @@
     "cac": "^7.1.1",
     "konva": "^10.14.0",
     "linkedom": "^0.18.15",
+    "ohm-js": "^17.5.0",
     "pixelmatch": "^8.0.0",
     "playwright": "^1.65.1",
     "quick-lru": "^8.0.0",

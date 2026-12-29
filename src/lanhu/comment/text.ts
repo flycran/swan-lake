@@ -8,10 +8,72 @@
  * 对调用方统一用 `@[昵称](用户 id)` 表示提及：读取时归一化成这个形式，写入时再按系统生成对应 HTML。
  */
 import { parseHTML } from 'linkedom';
+import { grammar } from 'ohm-js';
 import { escapeHtml } from '../../utils/html';
 
-/** `@[昵称](用户 id)`：昵称不含 `]` 和换行，用户 id 不含空白和 `)`。 */
-const MENTION_MARK = /@\[([^\]\n]+)\]\(([^)\s]+)\)/g;
+type CommentSegment =
+  | { type: 'text'; text: string }
+  | { type: 'mention'; id: string; label: string };
+
+/**
+ * `@[昵称](用户 id)` 语法：
+ * - 昵称取到未转义的 `]` 为止，`\]`、`\\` 分别是字面量 `]`、`\`，其余字符（含 `[`、`(`、`)`、`@`、空白）原样
+ * - 用户 id 必须是 UUID（8-4-4-4-12 位十六进制，大小写不限）；不是 UUID 的 `@[...]` 按普通文本处理
+ * - 其余都是普通文本
+ */
+const mentionGrammar = grammar(String.raw`
+  MentionText {
+    document = (mention | textChar)*
+    mention  = "@[" name "]" "(" uuid ")"
+    name     = nameChar+
+    nameChar = escape | ~"]" any
+    escape   = "\\]" | "\\\\"
+    uuid     = hex8 "-" hex4 "-" hex4 "-" hex4 "-" hex12
+    hex8     = hex4 hex4
+    hex12    = hex4 hex4 hex4
+    hex4     = hexDigit hexDigit hexDigit hexDigit
+    textChar = any
+  }
+`);
+
+const mentionSemantics = mentionGrammar
+  .createSemantics()
+  .addOperation<CommentSegment[]>('toCommentSegments', {
+    document(parts) {
+      const segments: CommentSegment[] = [];
+      for (const part of parts.children) {
+        if (part.ctorName === 'mention') {
+          segments.push(...part.toCommentSegments());
+        } else {
+          // textChar 每次只匹配一个字符，相邻的合并成一段文本
+          const last = segments.at(-1);
+          if (last?.type === 'text') last.text += part.sourceString;
+          else segments.push({ type: 'text', text: part.sourceString });
+        }
+      }
+      return segments;
+    },
+
+    mention(_at, name, _closeBracket, _openParen, uuid, _closeParen) {
+      return [
+        {
+          type: 'mention',
+          id: uuid.sourceString,
+          label: unescapeMentionName(name.sourceString),
+        },
+      ];
+    },
+  });
+
+/** 昵称里的转义：`\]` → `]`，`\\` → `\`，其它字符原样（包括单独的 `\`）。 */
+function unescapeMentionName(raw: string): string {
+  return raw.replace(/\\([\\\]])/g, '$1');
+}
+
+/** 把昵称写进 `@[昵称](用户 id)`：`\` → `\\`，`]` → `\]`。 */
+function escapeMentionName(name: string): string {
+  return name.replaceAll('\\', '\\\\').replaceAll(']', '\\]');
+}
 
 /** 读取归一化：总看板评论 `comment_text` 转成纯文本（提及写成 `@[昵称](用户 id)`）。 */
 export function normalizeBoardCommentText(html: string): string {
@@ -87,21 +149,8 @@ export function buildImageCommentText(content: string): ImageCommentText {
   return { content: plain, contentRichText: rich, userIds };
 }
 
-type CommentSegment =
-  | { type: 'text'; text: string }
-  | { type: 'mention'; id: string; label: string };
-
 function parseCommentContent(content: string): CommentSegment[] {
-  const segments: CommentSegment[] = [];
-  let last = 0;
-  for (const match of content.matchAll(MENTION_MARK)) {
-    const index = match.index ?? 0;
-    if (index > last) segments.push({ type: 'text', text: content.slice(last, index) });
-    segments.push({ type: 'mention', id: match[2]!, label: match[1]! });
-    last = index + match[0].length;
-  }
-  if (last < content.length) segments.push({ type: 'text', text: content.slice(last) });
-  return segments;
+  return mentionSemantics(mentionGrammar.match(content)).toCommentSegments();
 }
 
 function normalizeCommentHtml(html: string): string {
@@ -113,7 +162,7 @@ function normalizeCommentHtml(html: string): string {
     const id = mentionId ?? span.getAttribute('lh-user-id');
     if (!id) continue;
     const label = span.getAttribute('data-label') ?? (span.textContent ?? '').replace(/^@/, '');
-    span.replaceWith(`@[${label.trim()}](${id})`);
+    span.replaceWith(`@[${escapeMentionName(label.trim())}](${id})`);
   }
   for (const br of document.querySelectorAll('br')) br.replaceWith('\n');
   for (const block of document.querySelectorAll('p, div, li')) block.append('\n');

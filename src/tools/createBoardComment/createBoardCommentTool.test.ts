@@ -173,7 +173,7 @@ describe('createBoardCommentTool', () => {
         image_id,
         x: 60,
         y: 45,
-        content: '请 @[Flycran](u9) 看下',
+        content: '请 @[Flycran](3f2504e0-4f89-41d3-9a0c-0305e82c3301) 看下',
       }),
     );
 
@@ -186,9 +186,9 @@ describe('createBoardCommentTool', () => {
       group_id: project_id,
       group_type: 7,
       type: 1,
-      at_list: ['u9'],
+      at_list: ['3f2504e0-4f89-41d3-9a0c-0305e82c3301'],
       comment_text:
-        '<p>请 <span data-type="mention" class="lh-comment-mention" data-id="u9" data-label="Flycran">@Flycran</span> 看下</p>',
+        '<p>请 <span data-type="mention" class="lh-comment-mention" data-id="3f2504e0-4f89-41d3-9a0c-0305e82c3301" data-label="Flycran">@Flycran</span> 看下</p>',
     });
     expect(body.anchor_uuid).toMatch(/^[0-9a-f-]{36}$/);
 
@@ -221,7 +221,7 @@ describe('createBoardCommentTool', () => {
       image_id,
       x: 60,
       y: 45,
-      content: '请 @[Flycran](u9) 看下',
+      content: '请 @[Flycran](3f2504e0-4f89-41d3-9a0c-0305e82c3301) 看下',
     });
 
     expect(result.isError).toBeUndefined();
