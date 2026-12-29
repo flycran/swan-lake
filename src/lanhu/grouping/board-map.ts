@@ -46,16 +46,24 @@ export interface BoardMapFilter {
 
 export type BoardMapSectorInput = ProjectSectors['sectors'][number];
 
-export interface BoardMapOptions extends BoardMapFilter {
+interface BoardMapBaseOptions extends BoardMapFilter {
   links?: readonly BoardMapLinkInput[];
-  comments?: BoardMapCommentSource;
-  /** 当前登录用户 id，用于给评论标记 `from_self` */
-  currentUserId?: string;
-  /** 项目成员 id → 显示名，用于把评论的 `create_by` 解析成真实 display name */
-  userNames?: ReadonlyMap<string, string>;
   /** 仅在 search 筛选时需要；sector 名称命中后，其全部 images 都算搜索命中。 */
   sectors?: readonly BoardMapSectorInput[];
 }
+
+/** 评论数据及归属判断所需信息；有评论时必须带当前用户 id，未知归属不能输出为 `from_self: false` */
+export type BoardMapCommentOptions =
+  | { comments?: undefined; currentUserId?: undefined; userNames?: undefined }
+  | {
+      comments: BoardMapCommentSource;
+      /** 当前登录用户 id，用于给评论标记 `from_self` */
+      currentUserId: string;
+      /** 项目成员 id → 显示名，用于把评论的 `create_by` 解析成真实 display name */
+      userNames?: ReadonlyMap<string, string>;
+    };
+
+export type BoardMapOptions = BoardMapBaseOptions & BoardMapCommentOptions;
 
 export type BoardMapLinkInput = NonNullable<ProjectMultiInfo['links']>[number];
 
@@ -312,7 +320,7 @@ function filterLinks(
 function buildComments(
   source: BoardMapCommentSource,
   selectedImages: readonly ImageSummary[],
-  currentUserId: string | undefined,
+  currentUserId: string,
   userNames: ReadonlyMap<string, string> | undefined,
 ): BoardMapComment[] {
   const selectedById = new Map(selectedImages.map((item) => [item.id, item]));
@@ -385,7 +393,7 @@ function buildCommentTree(comments: readonly CommentItem[]): CommentNode[] {
 
 function toBoardReply(
   node: CommentNode,
-  currentUserId: string | undefined,
+  currentUserId: string,
   userNames: ReadonlyMap<string, string> | undefined,
 ): BoardMapReply {
   return {

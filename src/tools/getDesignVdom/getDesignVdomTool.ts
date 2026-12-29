@@ -5,7 +5,7 @@ import { downloadDesignImage } from '../../lanhu/asset/download';
 import { supportsCodegen } from '../../lanhu/codegen/model';
 import { loadImageComments } from '../../lanhu/comment/image';
 import { normalizeImageCommentText } from '../../lanhu/comment/text';
-import { tryGetCurrentUserId } from '../../lanhu/comment/user';
+import { getCurrentUserId } from '../../lanhu/comment/user';
 import { loadDesignTree } from '../../lanhu/design/load';
 import { formatHtml } from '../../lanhu/render/format';
 import { buildVirtualDOM, type LanhuDocument } from '../../lanhu/render/vdom';
@@ -79,7 +79,7 @@ function toPoint(comment: DesignComment, size: Size) {
 function toVdomReply(
   comment: DesignComment,
   includeRead: boolean,
-  currentUserId: string | undefined,
+  currentUserId: string,
 ): VdomReply {
   const date = new Date(comment.create_time * 1000).toISOString();
   const value: VdomReply = {
@@ -103,7 +103,7 @@ function toVdomComment(
   card: Size,
   design: Size,
   includeRead: boolean,
-  currentUserId: string | undefined,
+  currentUserId: string,
 ): VdomComment {
   const { x, y } = toPoint(comment, card);
   const hit = toPoint(comment, design);
@@ -159,11 +159,9 @@ export function getDesignVdomTool(server: McpServer) {
           `画板尺寸：设计坐标 ${design.width}×${design.height}，卡片逻辑尺寸 ${card.width}×${card.height}`,
         );
         if (comments !== 'none') {
+          const currentUserId = await getCurrentUserId();
           try {
-            const [versionComments, currentUserId] = await Promise.all([
-              loadImageComments(target.imageId, version.id),
-              tryGetCurrentUserId(),
-            ]);
+            const versionComments = await loadImageComments(target.imageId, version.id);
             const vdomComments = selectComments(versionComments, comments).map((comment) =>
               toVdomComment(comment, document, card, design, comments === 'all', currentUserId),
             );

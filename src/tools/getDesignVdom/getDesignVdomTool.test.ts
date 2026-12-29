@@ -418,6 +418,21 @@ describe('getDesignVdomTool', () => {
     expect(text).toContain('comments failed');
   });
 
+  it('当前用户查询失败时直接报错，不输出 from_self: false', async () => {
+    mockedLoad.mockResolvedValue({
+      info: { width: 100, height: 50 },
+      version: { id: 'version' },
+      tree: textNode([]),
+    } as never);
+    mockComments([designComment({ id: 'unread' })]);
+    mockedGetUserDetail.mockRejectedValue(new Error('user failed'));
+
+    const result = await callGetDesignVdom(client);
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('user failed');
+  });
+
   it('comments=none 不输出评论块', async () => {
     mockedLoad.mockResolvedValue({
       info: { width: 100, height: 50 },

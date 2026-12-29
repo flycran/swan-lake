@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CommentAnchor, CommentItem, ImageSummary } from '../../api';
-import { type BoardMapCommentSource, buildBoardMap } from './board-map';
+import { buildBoardMap } from './board-map';
 
 const image = (
   id: string,
@@ -24,8 +24,6 @@ const image = (
   height,
   ...overrides,
 });
-
-const noComments: BoardMapCommentSource = { anchors: [], comments: [] };
 
 const anchor = (
   imageId: string,
@@ -75,16 +73,14 @@ describe('buildBoardMap', () => {
     expect(() =>
       buildBoardMap([image('bad', 'Bad', Number.NaN, 0, 100, 100)], {
         links: [],
-        comments: noComments,
       }),
     ).toThrow('bad.position_x 必须是有限数字');
-    expect(() =>
-      buildBoardMap([image('bad', 'Bad', 0, 0, 0, 100)], { links: [], comments: noComments }),
-    ).toThrow('bad.width 和 bad.height 必须大于 0');
+    expect(() => buildBoardMap([image('bad', 'Bad', 0, 0, 0, 100)], { links: [] })).toThrow(
+      'bad.width 和 bad.height 必须大于 0',
+    );
     expect(() =>
       buildBoardMap([image('same', 'A', 0, 0, 100, 100), image('same', 'B', 200, 0, 100, 100)], {
         links: [],
-        comments: noComments,
       }),
     ).toThrow('image id 重复：same');
   });
@@ -102,7 +98,7 @@ describe('buildBoardMap', () => {
       },
     ];
 
-    const byName = buildBoardMap(images, { search: 'A / B', links: [], comments: noComments });
+    const byName = buildBoardMap(images, { search: 'A / B', links: [] });
     expect(byName.groups).toHaveLength(1);
     expect(byName.selectedImages[0]?.id).toBe('encoded');
 
@@ -110,7 +106,6 @@ describe('buildBoardMap', () => {
       search: '用户 & 权限',
       sectors,
       links: [],
-      comments: noComments,
     });
     expect(bySector.groups).toHaveLength(1);
     expect(bySector.selectedImages[0]?.id).toBe('sector-image');
@@ -128,10 +123,10 @@ describe('buildBoardMap', () => {
       }),
     ];
 
-    const byText = buildBoardMap(images, { search: '住院医生站', links: [], comments: noComments });
+    const byText = buildBoardMap(images, { search: '住院医生站', links: [] });
     expect(byText.selectedImages.map((item) => item.id)).toEqual(['text']);
 
-    const byDesc = buildBoardMap(images, { search: '使用说明', links: [], comments: noComments });
+    const byDesc = buildBoardMap(images, { search: '使用说明', links: [] });
     expect(byDesc.selectedImages.map((item) => item.id)).toEqual(['link']);
   });
 
@@ -140,7 +135,7 @@ describe('buildBoardMap', () => {
       image('left', '左组', 0, 0, 1000, 1000),
       image('right', '右组', 2500, 0, 100, 100),
     ];
-    const result = buildBoardMap(images, { links: [], comments: noComments });
+    const result = buildBoardMap(images, { links: [] });
 
     expect(result.groups).toHaveLength(2);
     expect(result.groups[0]?.nearby[0]?.label).toBe('G2');
@@ -219,6 +214,7 @@ describe('buildBoardMap', () => {
     const images = [image('left', '左组', 0, 0)];
     const result = buildBoardMap(images, {
       links: [],
+      currentUserId: 'user-id',
       comments: {
         anchors: [
           anchor('left', 1, 1, { anchor_id: 'anchor-a', ext_data: '{"image_id":"left"}' }),
@@ -236,6 +232,7 @@ describe('buildBoardMap', () => {
     const result = buildBoardMap(images, {
       links: [],
       image_id: 'left',
+      currentUserId: 'user-id',
       comments: {
         anchors: [
           anchor('left', 1, 1, { anchor_id: 'anchor-empty' }),
@@ -275,7 +272,7 @@ describe('buildBoardMap', () => {
         }),
       }),
     ];
-    const result = buildBoardMap(images, { links: [], comments: noComments });
+    const result = buildBoardMap(images, { links: [] });
 
     expect(result.markdown).toContain(
       '{"name":"首页","id":"design","x":0,"y":0,"width":375,"height":812}',
@@ -296,7 +293,7 @@ describe('buildBoardMap', () => {
       image('unsupported', '不支持', 200, 0, 100, 100, { dds_jump_status: 4 }),
     ];
 
-    const result = buildBoardMap(images, { links: [], comments: noComments });
+    const result = buildBoardMap(images, { links: [] });
 
     expect(result.markdown).toContain(
       '{"name":"支持","id":"supported","x":0,"y":0,"width":100,"height":100,"codegen":true}',

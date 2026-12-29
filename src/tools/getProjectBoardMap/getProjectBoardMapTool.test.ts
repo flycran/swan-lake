@@ -427,8 +427,16 @@ describe('getProjectBoardMapTool', () => {
     expect(textOf(result)).toContain('comment failed');
   });
 
-  it('当前用户 / 项目成员查询失败时降级，不影响看板主输出', async () => {
+  it('当前用户查询失败时直接报错', async () => {
     mockedApi.getUserDetail.mockRejectedValue(new Error('user failed'));
+
+    const result = await callTool({ project_id });
+
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('user failed');
+  });
+
+  it('项目成员查询失败时降级，不影响看板主输出', async () => {
     mockedApi.listProjectUsernames.mockRejectedValue(new Error('names failed'));
 
     const result = await callTool({ project_id });
@@ -438,7 +446,7 @@ describe('getProjectBoardMapTool', () => {
     expect(text).toContain('## G1');
     expect(text).toContain('## Comment:');
     expect(text).toContain('"name":"张三"');
-    expect(text).toContain('"from_self":false');
+    expect(text).toContain('"from_self":true');
   });
 
   it('业务码非 00000 时报错，正文为 msg', async () => {
