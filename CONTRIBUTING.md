@@ -85,6 +85,7 @@ bun install --frozen-lockfile
 
 - 严格的类型安全。
 - 用 Biome 统一风格。
+- 会被 `bun run build` 打进 `dist` 的依赖写进 `devDependencies`；`dependencies` 只留构建时 `--external` 的运行时依赖。
 - `src/api/**` 由 `bun run gen:api` 从 `lanhu-api-reverse.openapi.json` 生成，不要手工修改或格式化。
 - 单元测试不要依赖真实 `LANHU_COOKIE`、个人账号或未脱敏的线上数据。
 - `src/lanhu/design/convert.ts` 和 `src/lanhu/render/style.ts` 以蓝湖官方行为为基准，分别由 `bun run compare:convert` 和 `bun run compare:design` 验证，不纳入 Vitest 单元覆盖率门槛。

@@ -17,6 +17,8 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 - **读设计图**：`getDesignVdom` 拿底图、虚拟 DOM 和评论；要精确数值时 `runDesignRuntime`；要资产时 `downloadDesignImage` / `downloadDesignSlice` / `getDesignNodeImage`。后两类工具按 `getDesignVdom` 输出的 `lid` 导出或截图，`downloadDesignSlice` 省略 `lids` 时导出整张画板的全部切图。
 - **设计图转代码**：`generateDesignCode` 直接按蓝湖的转代码元数据生成 HTML / CSS / Tailwind；画板需已开启该能力。
 - **走查**：`compareDesignImage`。输入是设计图和实现截图，输出的候选 `lid` 可以回到 `getDesignVdom` / `runDesignRuntime` 看样式。
+- **消息通知**：消息中心里都是系统通知；`getUnreadMessageCount` / `listMessages` 读消息中心的通知（不限定板块或模板）；标记已读（需 `--write`）用 `markAllMessagesRead`（只标消息，不影响评论已读）和 `markCommentRead`（标画板根评论自己的已读，回复无法标记）；未读数量同时作为 MCP 资源提供并定时轮询。
+- **写评论**（需启动加 `--write`）：总看板评论用 `createBoardComment` / `updateBoardComment` / `deleteBoardComment`，画板评论用 `createImageComment` / `updateImageComment` / `deleteImageComment`；读评论仍走 `getProjectBoardMap`（总看板）和 `getDesignVdom`（画板）。`createImageComment` 传图层 `lid` 就能把评论挂到该图层右上角，`x`/`y`（卡片逻辑尺寸）是兜底。两套评论互不可见；正文里的 @ 提及统一写成 `@[昵称](用户 id)`，用户 id 是 UUID，用 `searchTeamUsers` 查（昵称优先用团队昵称 `nickname`，为空时用用户昵称 `username`）。
 
 定位项目是多数任务的前置；总看板和产品文档共同构成产品资料，设计图用于查看具体页面；设计图转代码和走查都以具体画板为起点。
 
@@ -63,9 +65,13 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 
 ## 坐标与倍率
 
-所有坐标都是画板坐标系，单位 px。
+坐标有两套，单位都是 px，比例由蓝湖按画板生成、不固定（同一项目里也可能不同）。
 
-- 底图默认 1x：像素和设计坐标 1:1，LLM 目测的像素坐标可以直接当设计坐标用。
+- **设计坐标**：设计源画板的尺寸（如 1440×1160）。底图默认 1x，像素和设计坐标 1:1，LLM 目测的像素坐标可以直接当设计坐标用；虚拟 DOM 的 `position-x`/`position-y`、`runDesignRuntime`、`compareDesignImage`、切图都用这套。
+- **卡片逻辑尺寸**：画板在总看板和评论里的尺寸（如 360×290，等于 `listProjectImages` 的 `width`/`height`）。总看板的卡片坐标、`createBoardComment`、画板评论的 `x`/`y` 用这套。
+
+两套之间只差百分比：评论的 `position_x`/`position_y` 是 0~1，乘哪套尺寸就是哪套坐标。`getDesignVdom` 的输出会用提示给出两个尺寸，写画板评论用卡片逻辑尺寸。
+
 - 切图和节点截图默认 2x：源切图通常是 2x / 3x，2x 是画质和体积的平衡；`scale` 可以显式改倍率，源不是目标倍率时重采样。SVG 是矢量，原样返回。
 
 ## 输出约定
@@ -111,3 +117,22 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 对比前只按宽度对齐：两张图缩放到同一宽度，顶部对齐后取较小的缩放高度参与对比，不做拉伸。宽高比不一致时拉伸几乎一定是错的，因此没有强制拉伸的选项；宽度不一致只会得到一条提醒，高度多出的部分直接不计入对比。
 
 默认忽略抗锯齿，文本渲染差异可能误报，用 `ignore_regions` 排除动态内容。
+
+## 消息通知
+
+消息中心里的消息都是系统通知：创建文档、上传设计图、创建/更新/删除评论等事件都会各产生一条通知，不存在独立的评论通知功能。
+
+消息中心按板块分：
+
+- 产品：产品文档（`template_type=product`）、产品评论（`comment_product`）
+- 设计：设计图（`image`）、设计图评论（`comment_image`）
+- 资源库：`bookmark`
+
+消息工具默认读取、统计和标记全部消息，不再固定 `template_type=comment_image`；需要缩小范围时可传 `template_type`（如 `image` / `comment_image` / `product` / `comment_product` / `bookmark`），也可用 `source_type` / `project_id` / `team_id` 限定。
+
+消息已读与评论已读是两套互不相通的状态：
+
+- **消息的已读**：`markAllMessagesRead`（需 `--write`）调 `POST /api/msg_center/server/mark_read`（`read_all: true`），只减少未读通知数，不会把评论标记为已读；`getUnreadMessageCount` 和 `listMessages` 读的就是这套状态。
+- **评论的已读**：`markCommentRead`（需 `--write`）调 `PUT /api/project/comment` 的 `read: true` 分支，改的是画板根评论的 `read` 字段；只对根评论有效，回复无法标记已读。已读后 `getDesignVdom` 默认的 `comments: 'unread'` 不再返回该评论，需显式传 `comments: 'all'` 或 `'read'` 查看。
+
+未读数量同时注册为 MCP 资源 `swan-lake://messages/unread-count`。服务端启动后按 `--poll-interval` 定时轮询（默认 60 秒，0 表示禁用），资源读取返回最近一次轮询结果；还没轮询过或禁用轮询时，读取会即时请求一次。

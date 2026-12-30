@@ -8,9 +8,9 @@ import path from 'node:path';
 import type { CallToolResult, ContentBlock } from '@modelcontextprotocol/server';
 import { v4 } from 'uuid';
 import packageJson from '../package.json';
+import { runWithoutCacheRead } from './lanhu/api/query-client';
 import { getNewerVersion, kickUpdateCheck, releaseUrl } from './update-check';
 import { type AppMimeType, extractExt, TEMP_NAMESPACE, toBuffer } from './utils/assetOutput';
-import { runWithoutCacheRead } from './utils/cache';
 
 /** 工具异常 */
 export class ToolError extends Error {

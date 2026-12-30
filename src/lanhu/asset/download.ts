@@ -60,17 +60,17 @@ export function resolveSourceScale(params: {
 /** 下载资产字节 */
 export async function downloadAsset(url: string): Promise<ArrayBuffer> {
   const parsed = new URL(url);
-  const res = await client.get<ArrayBuffer, unknown, false>({
+  const { data } = await client.get<ArrayBuffer, unknown, true>({
     security: [{ name: 'Cookie', type: 'apiKey' }],
     url: `${parsed.pathname}${parsed.search}`,
     baseUrl: parsed.origin,
     parseAs: 'arrayBuffer',
+    throwOnError: true,
   });
-  if (res.error) throw new Error(`下载资产失败（${url}）：${String(res.error)}`);
-  if (!(res.data instanceof ArrayBuffer)) throw new Error(`资产响应不是二进制数据（${url}）`);
+  if (!(data instanceof ArrayBuffer)) throw new Error(`资产响应不是二进制数据（${url}）`);
 
   // 不读响应头 content-type，MIME 由字节解析得出
-  return res.data;
+  return data;
 }
 
 /** 切图资源选格式；只取请求的格式，不存在时返回 null */

@@ -1,9 +1,9 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
-import { listTeamProjects } from '../../api';
+import { listTeamProjectsOptions } from '../../api/@tanstack/react-query.gen';
+import { read } from '../../lanhu/api/query-client';
 import { toolWrap } from '../../tool-result';
 import { paginateSlice } from '../../utils';
-import { unwrap } from '../../utils/request-result-helpers';
 import { limit, no_cache, offset, search, team_id_required, text_offset } from '../../utils/schema';
 import listTeamProjectsDescription from './listTeamProjects.md' with { type: 'text' };
 
@@ -36,10 +36,8 @@ export function listTeamProjectsTool(server: McpServer) {
       inputSchema,
     },
     toolWrap(async ({ team_id, parent_id, limit, offset, search }) => {
-      const files = unwrap(
-        await listTeamProjects({
-          body: { tenantId: team_id, parentId: parent_id },
-        }),
+      const files = (
+        await read(listTeamProjectsOptions({ body: { tenantId: team_id, parentId: parent_id } }))
       ).data;
       const matched = search ? files.filter((e) => e.sourceName.includes(search)) : files;
 

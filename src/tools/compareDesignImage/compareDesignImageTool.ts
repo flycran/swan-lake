@@ -249,8 +249,8 @@ async function handle(params: compareDesignImageParams): Promise<void> {
   const { version, tree } = await loadDesignTree(params.project_id, target.imageId);
   if (!version.url) throw new Error('画板缺少原图 URL');
 
-  const rootWidth = tree.width ?? 0;
-  const rootHeight = tree.height ?? 0;
+  const rootWidth = tree.width;
+  const rootHeight = tree.height;
   if (rootWidth <= 0 || rootHeight <= 0) throw new Error('设计图缺少有效尺寸');
 
   const designAsset = await downloadDesignImage(version.url, {

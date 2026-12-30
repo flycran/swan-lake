@@ -2,10 +2,10 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import cac from 'cac';
 import packageJson from '../package.json';
-import { configureCacheTtl } from './lanhu/api/client-config';
+import { configureCacheTtl, parseCacheTtlMs } from './lanhu/api/query-client';
 import { startAxurePreviewServer } from './lanhu/document/axure/preview-server';
+import { parsePollIntervalMs } from './lanhu/message/message';
 import { createServer } from './server';
-import { parseCacheTtlMs } from './utils/cache';
 
 const cli = cac('swan-lake');
 
@@ -13,20 +13,37 @@ cli
   .command('')
   .option('--name-suffix <suffix>', 'serverInfo.name 后缀，最终名称为 swan-lake-<suffix>')
   .option('--cache-ttl <seconds>', '响应缓存时长（秒），0 表示禁用缓存，默认 600')
-  .action((options: { nameSuffix?: string; cacheTtl?: string | number }) => {
-    let ttlMs: number;
-    try {
-      ttlMs = parseCacheTtlMs(options.cacheTtl);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-      return;
-    }
-    configureCacheTtl(ttlMs);
+  .option('--poll-interval <seconds>', '消息中心未读通知轮询间隔（秒），0 表示禁用轮询，默认 60')
+  .option('--write', '开启评论写入类工具（增删改）')
+  .action(
+    (options: {
+      nameSuffix?: string;
+      cacheTtl?: string | number;
+      pollInterval?: string | number;
+      write?: boolean;
+    }) => {
+      let ttlMs: number;
+      let pollIntervalMs: number;
+      try {
+        ttlMs = parseCacheTtlMs(options.cacheTtl);
+        pollIntervalMs = parsePollIntervalMs(options.pollInterval);
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+        return;
+      }
+      configureCacheTtl(ttlMs);
 
-    void serveStdio(() => createServer(options.nameSuffix));
-    console.error('swan-lake MCP server running on stdio');
-  });
+      void serveStdio(() =>
+        createServer({
+          nameSuffix: options.nameSuffix,
+          writable: options.write === true,
+          pollIntervalMs,
+        }),
+      );
+      console.error('swan-lake MCP server running on stdio');
+    },
+  );
 
 cli
   .command('axure serve <mapping>', '启动 Axure 页面交互预览服务')
@@ -51,14 +68,22 @@ cli
     }
   });
 
-/** cac 会把 `--cache-ttl -1` 的负数当成未知选项，合并为 `--cache-ttl=-1` 走统一校验 */
-function normalizeCacheTtlArg(argv: string[]): string[] {
-  const index = argv.indexOf('--cache-ttl');
-  const value = argv[index + 1];
-  if (index === -1 || value === undefined || !/^-\d/.test(value)) return argv;
-  return [...argv.slice(0, index), `--cache-ttl=${value}`, ...argv.slice(index + 2)];
+/** cac 会把 `--cache-ttl -1` / `--poll-interval -1` 的负数当成未知选项，合并成 `--选项=值` 走统一校验 */
+function normalizeNegativeOptionValues(argv: string[]): string[] {
+  let normalized = argv;
+  for (const name of ['--cache-ttl', '--poll-interval']) {
+    const index = normalized.indexOf(name);
+    const value = normalized[index + 1];
+    if (index === -1 || value === undefined || !/^-\d/.test(value)) continue;
+    normalized = [
+      ...normalized.slice(0, index),
+      `${name}=${value}`,
+      ...normalized.slice(index + 2),
+    ];
+  }
+  return normalized;
 }
 
 cli.help();
 cli.version(packageJson.version);
-cli.parse(normalizeCacheTtlArg(process.argv));
+cli.parse(normalizeNegativeOptionValues(process.argv));

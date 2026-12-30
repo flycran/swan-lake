@@ -5,12 +5,13 @@ const { getDesignImageInfoMock, fetchDesignSourceMock } = vi.hoisted(() => ({
   fetchDesignSourceMock: vi.fn(),
 }));
 
-vi.mock('../../api', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../api')>();
+vi.mock('../../api/sdk.gen', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/sdk.gen')>();
   return { ...actual, getDesignImageInfo: getDesignImageInfoMock };
 });
 vi.mock('../api/fetch', () => ({ fetchDesignSource: fetchDesignSourceMock }));
 
+import { ApiBusinessError } from '../api/client-config';
 import { loadDesignTree } from './load';
 
 const projectId = '00000000-0000-4000-8000-000000000001';
@@ -77,7 +78,7 @@ describe('loadDesignTree', () => {
   it('json_url 存在时行为不变：按该地址拉取设计源并建树', async () => {
     const jsonUrl = 'https://example.com/DesignJSON.json?Expires=1&Signature=x';
     mockDesignInfo({ id: 'v1', json_url: jsonUrl, url: 'https://example.com/board.png' });
-    fetchDesignSourceMock.mockResolvedValue({ data: sourceDoc });
+    fetchDesignSourceMock.mockResolvedValue(sourceDoc);
 
     const loaded = await loadDesignTree(projectId, imageId);
 
@@ -86,37 +87,42 @@ describe('loadDesignTree', () => {
     expect(loaded.tree).toMatchObject({ id: 'board', level: 0 });
   });
 
-  it('设计图信息请求失败时透传错误', async () => {
-    getDesignImageInfoMock.mockResolvedValue({ error: new Error('network') });
+  it('设计源缺少画板宽高时拒绝', async () => {
+    mockDesignInfo({ id: 'v1', json_url: 'https://example.com/design.json' });
+    fetchDesignSourceMock.mockResolvedValue({
+      ...sourceDoc,
+      info: [{ ...sourceDoc.info[0], width: undefined, height: undefined }],
+    });
 
-    await expect(loadDesignTree(projectId, imageId)).rejects.toThrow(
-      '拉取设计图信息失败：Error: network',
-    );
+    await expect(loadDesignTree(projectId, imageId)).rejects.toThrow('设计图缺少有效尺寸');
   });
 
-  it('接口无内容或业务失败时给出明确错误', async () => {
-    getDesignImageInfoMock.mockResolvedValue({ data: undefined });
-    await expect(loadDesignTree(projectId, imageId)).rejects.toThrow('设计图接口未返回内容');
+  it('设计图信息请求失败时透传错误', async () => {
+    getDesignImageInfoMock.mockRejectedValue(new Error('network'));
 
-    getDesignImageInfoMock.mockResolvedValue({ data: { code: '10009' } });
+    await expect(loadDesignTree(projectId, imageId)).rejects.toThrow('network');
+  });
+
+  it('业务失败时给出明确错误', async () => {
+    getDesignImageInfoMock.mockRejectedValue(new ApiBusinessError('10009', ''));
     await expect(loadDesignTree(projectId, imageId)).rejects.toThrow('画板不存在');
 
-    getDesignImageInfoMock.mockResolvedValue({ data: { code: '10001', msg: '服务异常' } });
+    getDesignImageInfoMock.mockRejectedValue(new ApiBusinessError('10001', '服务异常'));
     await expect(loadDesignTree(projectId, imageId)).rejects.toThrow('服务异常');
 
-    getDesignImageInfoMock.mockResolvedValue({ data: { code: '10001' } });
-    await expect(loadDesignTree(projectId, imageId)).rejects.toThrow('拉取设计图信息失败');
+    getDesignImageInfoMock.mockRejectedValue(new ApiBusinessError('10001', ''));
+    await expect(loadDesignTree(projectId, imageId)).rejects.toThrow('业务失败（code=10001）');
   });
 
-  it('缺少版本或设计源拉取失败时拒绝', async () => {
-    getDesignImageInfoMock.mockResolvedValue({ data: { code: '00000', result: {} } });
+  it('缺少版本时拒绝', async () => {
+    getDesignImageInfoMock.mockResolvedValue({ data: { code: '00000', result: { versions: [] } } });
     await expect(loadDesignTree(projectId, imageId)).rejects.toThrow('设计图缺少版本信息');
+  });
 
+  it('设计源拉取失败时拒绝', async () => {
     mockDesignInfo({ id: 'v1', json_url: 'https://example.com/design.json' });
-    fetchDesignSourceMock.mockResolvedValue({ error: new Error('source down') });
-    await expect(loadDesignTree(projectId, imageId)).rejects.toThrow(
-      '拉取设计源失败：Error: source down',
-    );
+    fetchDesignSourceMock.mockRejectedValue(new Error('source down'));
+    await expect(loadDesignTree(projectId, imageId)).rejects.toThrow('source down');
   });
 
   it('请求 dds_status=1 并保留设计图转代码可用状态', async () => {
@@ -125,13 +131,15 @@ describe('loadDesignTree', () => {
       { id: 'v1', json_url: jsonUrl, url: 'https://example.com/board.png' },
       { dds_jump_status: 1 },
     );
-    fetchDesignSourceMock.mockResolvedValue({ data: sourceDoc });
+    fetchDesignSourceMock.mockResolvedValue(sourceDoc);
 
     const loaded = await loadDesignTree(projectId, imageId);
 
-    expect(getDesignImageInfoMock).toHaveBeenCalledWith({
-      query: { project_id: projectId, image_id: imageId, dds_status: '1' },
-    });
+    expect(getDesignImageInfoMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: { project_id: projectId, image_id: imageId, dds_status: '1' },
+      }),
+    );
     expect(loaded.info.dds_jump_status).toBe(1);
   });
 });

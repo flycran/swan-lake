@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "lanhu-api-reverse",
-"description": "Authentication is session-cookie based. There is no official public API,\ntoken issuance, or documented contract. Two cookie domains exist:\n\n- `lanhuapp.com` cookie: consumed by all /api/project/* endpoints.\n- `dds.lanhuapp.com` cookie (\"DDS cookie\"): consumed by /api/dds/*.\n  In lanhu-mcp the DDS cookie defaults to the main cookie when unset.\n  DDS requests additionally send `Authorization: Basic dW5kZWZpbmVkOg==`\n  (literally base64 of \"undefined:\"), reproduced verbatim from traffic.\n\nObserved failure modes:\n- Missing/expired cookie on /api/project/image returned HTTP 418 once\n  (non-standard status, treat any 4xx as \"check credentials\").\n- Envelope codes are strings on /api/project/*, success is \"00000\"\n  (some endpoints also accept numeric 0); /api/comment/* uses numeric 0. Known error codes: 10009 = image not exist\n  (stale docId), observed via /api/project/image.\n- List endpoints are full-list except /api/comment/v1/anchor/multi,\n  which observes body-based per_page/page_num pagination. A 291-design project returned ~206 KB per call.\n\nAll JSON envelopes use {code, msg, data|result}. Which of data/result\ncarries the payload varies per endpoint (documented per endpoint).\n  DDS requests work with the main session cookie alone; the observed\n  `Authorization: Basic dW5kZWZpbmVkOg==` header is unnecessary.\n",
+    "description": "Authentication is session-cookie based. There is no official public API,\ntoken issuance, or documented contract. Two cookie domains exist:\n\n- `lanhuapp.com` cookie: consumed by all /api/project/* endpoints.\n- `dds.lanhuapp.com` cookie (\"DDS cookie\"): consumed by /api/dds/*.\n  In lanhu-mcp the DDS cookie defaults to the main cookie when unset.\n  DDS requests additionally send `Authorization: Basic dW5kZWZpbmVkOg==`\n  (literally base64 of \"undefined:\"), reproduced verbatim from traffic.\n\nObserved failure modes:\n- Missing/expired cookie on /api/project/image returned HTTP 418 once\n  (non-standard status, treat any 4xx as \"check credentials\").\n- Envelope codes are strings on /api/project/*, success is \"00000\"\n  (some endpoints also accept numeric 0); /api/comment/* uses numeric 0. Known error codes: 10009 = image not exist\n  (stale docId), observed via /api/project/image.\n- List endpoints are full-list except /api/comment/v1/anchor/multi,\n  which observes body-based per_page/page_num pagination. A 291-design project returned ~206 KB per call.\n\nAll JSON envelopes use {code, msg, data|result}. Which of data/result\ncarries the payload varies per endpoint (documented per endpoint).\n  DDS requests work with the main session cookie alone; the observed\n  `Authorization: Basic dW5kZWZpbmVkOg==` header is unnecessary.\n",
     "version": "1.0.0"
   },
   "tags": [
@@ -23,6 +23,9 @@
     },
     {
       "name": "comment"
+    },
+    {
+      "name": "message"
     }
   ],
   "paths": {
@@ -30,9 +33,7 @@
       "get": {
         "summary": "项目总看板：全部画板/卡片及画布坐标（全量返回，无分页）",
         "deprecated": false,
-
         "description": "获取项目总看板：项目的设计画板、文字卡片和链接卡片都放在同一个可拖动、缩放的画布上，每项的 `position_x`/`position_y` 是画板在该总看板中的坐标（逻辑像素）。设计师通常把相关画板摆放在相邻区域，因此可用坐标还原页面分组、流程和页面之间的空间关系。\nlanhu-mcp 构造的查询：`project_id`（必填）、`team_id`（可选）、\n`dds_status=1&position=1&show_cb_src=1&comment=1`。`dds_status=1` 用于返回 `dds_jump_status`；其余固定标志位含义无文档，实测仅以这组值调用且能工作。\npayload 在 `data` 下（注意不是 `result`）。`data.images` 为画板/卡片数组，重建总看板时以 `position_x`/`position_y` 为准；`order` 是列表内排序序号。\n`images` 为空数组的情况从未观察到；空项目的行为 UNVERIFIED。\n",
-
         "operationId": "listProjectImages",
         "tags": [
           "project"
@@ -272,7 +273,7 @@
       "get": {
         "summary": "单画板元数据、版本列表、引用光栅 URL",
         "deprecated": false,
-        "description": "payload 在 `result` 下。已在代码与流量中验证的消费字段：\n- `id`、`name`、`type`、`width`、`height`\n- `latest_version`：当前版本的版本 id\n- `versions[]`：有序数组，index 0 = 最新版本（lanhu-mcp 依赖此顺序）\n  每项含 `id`、`json_url`（设计源数据 JSON）、`url`（引用光栅 PNG）、\n  `version_info`（不透明的展示信息，结构 UNVERIFIED）\n- `type` 为 \"axure\"|\"pdf\"|\"word\"|\"ppt\"|\"excel\" 表示该文档不是设计画板；\n  UI 设计画板观察到其他取值。\n错误码 10009 = 画板不存在（文档重新上传后旧 docId 失效）。\n引用 `url` 可能携带 OSS 的 `x-oss-process` 变换查询参数；\n剥离该参数即得原始光栅。观察到的引用光栅为逻辑画布的 2 倍\n（375 → 750 像素宽）。\n",
+        "description": "payload 在 `result` 下。已在代码与流量中验证的消费字段：\n- `id`、`name`、`type`、`width`、`height`\n- `latest_version`：当前版本的版本 id\n- `versions[]`：有序数组，index 0 = 最新版本（lanhu-mcp 依赖此顺序）\n  每项含 `id`、`json_url`（设计源数据 JSON）、`url`（引用光栅 PNG）、\n  `version_info`（不透明的展示信息，结构 UNVERIFIED）\n- `type` 为 \"axure\"|\"pdf\"|\"word\"|\"ppt\"|\"excel\" 表示该文档不是设计画板；\n  UI 设计画板观察到其他取值。\n- `versions[].comments` 是画板评论（与 `/api/comment/*` 的总看板评论是独立的两套数据，互不可见）；\n  正文和 @ 提及格式见 `DesignComment`。\n错误码 10009 = 画板不存在（文档重新上传后旧 docId 失效）。\n引用 `url` 可能携带 OSS 的 `x-oss-process` 变换查询参数；\n剥离该参数即得原始光栅。观察到的引用光栅为逻辑画布的 2 倍\n（375 → 750 像素宽）。\n",
         "operationId": "getDesignImageInfo",
         "tags": [
           "project"
@@ -537,7 +538,7 @@
       "get": {
         "summary": "项目的产品文档（Axure PRD/原型）列表",
         "deprecated": false,
-        "description": "成功 code 同时接受数字 `0` 和字符串 `\"00000\"`。payload 固定为 `result`。\n`resources[].create_time`/`update_time` 是 RFC 2822 GMT 字符串\n（如 \"Fri, 09 Jan 2026 10:07:29 GMT\"）——注意这与\n/api/project/images 使用的 ISO-8601 UTC 不同。\n`resources[]` 每项在流量中观察到大量噪声字段：batch、group、\ngroup_to_source_id、height、home、is_replaced、layout_data、order、\npinyinname、position_x、position_y、share_id、sketch_id、source、\ntext_scale、trash_recovery、url、user_id、width。\n",
+        "description": "成功 code 同时接受数字 `0` 和字符串 `\"00000\"`。payload 固定为 `result`；`result` 必选，没有文档时 `resources` 为空数组（`doc_can_download` / `need_group` 仍返回）。\n`resources[].create_time`/`update_time` 是 RFC 2822 GMT 字符串\n（如 \"Fri, 09 Jan 2026 10:07:29 GMT\"）——注意这与\n/api/project/images 使用的 ISO-8601 UTC 不同。\n`resources[]` 每项在流量中观察到大量噪声字段：batch、group、\ngroup_to_source_id、height、home、is_replaced、layout_data、order、\npinyinname、position_x、position_y、share_id、sketch_id、source、\ntext_scale、trash_recovery、url、user_id、width。\n",
         "operationId": "listProductDocuments",
         "tags": [
           "project"
@@ -638,6 +639,692 @@
         "x-run-in-apifox": "https://app.apifox.com/web/project/9081125/apis/api-540598319-run"
       }
     },
+    "/api/project/comment": {
+      "get": {
+        "summary": "画板评论列表（按画板）",
+        "deprecated": false,
+        "description": "查询一张画板的评论树（根评论带嵌套 `replies`）。\n`id` 是编辑/删除/回复用的 `comment_id`；与 `GET /api/project/image` 的 `versions[].comments` 内容相同但不是同一套 id——拿后者的 id 调 `PUT /api/project/comment` 会静默成功但不生效、调 `DELETE` 返回 code=10012。\n前端固定传 `all=true&page=1&pageSize=10000&image_id=`；`pageSize` 较小时会分页（`has_next`/`total`，`total` 是根评论数）。\n`vid` 参数实测不过滤（仍返回全部评论），前端本地按 `comment.version.version_id` 过滤。\n响应没有 `code`/`msg`，直接是 `{has_comment, has_next, total, result}`。\n只有根评论支持已读（回复无法标记已读）；接口返回全部评论树，已读筛选由调用方按根评论的 `read` 字段本地过滤。\n",
+        "operationId": "listImageComments",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "image_id",
+            "in": "query",
+            "description": "画板 id。",
+            "required": true,
+            "example": "{{image_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "description": "`true` 返回全部评论（前端固定传 true）。",
+            "required": false,
+            "example": "true",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码，从 1 开始；前端固定传 1。",
+            "required": false,
+            "example": 1,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "每页根评论数；前端固定传 10000。",
+            "required": false,
+            "example": 10000,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page_id",
+            "in": "query",
+            "description": "Axure/响应式页面 id；普通设计图不需要。",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vid",
+            "in": "query",
+            "description": "实测不参与服务端过滤，仍返回全部评论。",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "画板评论列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageCommentList"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      },
+      "post": {
+        "summary": "创建画板评论或回复",
+        "deprecated": false,
+        "description": "创建画板评论或回复（画板独立评论系统，与 `/api/comment/*` 的总看板评论互不可见）。\n不带 `reply_id` 是新建根评论（带图钉位置）；带 `reply_id`（根评论 id）是回复，不需要位置字段。\n实测必填：`comment_id`、`project_id`、`p_name`、`version_id`、`image_id`、`content`、`content_rich_text`（缺 `p_name` 返回 code=40000 参数错误，Go validator 报错）；`team_id` 实测可省略。\n响应没有 `code`/`msg`，是 `{result: DesignComment[]}`（整张画板的评论树），新评论的 `id` 回显请求里的 `comment_id`。\n@ 提及：`content_rich_text` 里写 `<span contenteditable=\"false\" lh-user-id=\"<用户 id>\">@<昵称></span>`，`users_id` 是这些 id 去重后的数组，`content` 是去标签后的纯文本。\n",
+        "operationId": "createImageComment",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "comment_id": {
+                    "type": "string",
+                    "description": "评论 id（客户端生成 UUID v4；创建、回复、编辑、删除都用它，等于 `GET /api/project/comment` 返回的 `id`；与 `GET /api/project/image` 里 `versions[].comments[].id` 不是同一套）。"
+                  },
+                  "project_id": {
+                    "type": "string",
+                    "description": "项目 id。"
+                  },
+                  "p_name": {
+                    "type": "string",
+                    "description": "项目名称；实测必填。"
+                  },
+                  "version_id": {
+                    "type": "string",
+                    "description": "画板版本 id（最新版本）。"
+                  },
+                  "image_id": {
+                    "type": "string",
+                    "description": "画板 id。"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "纯文本正文（前端用 stripHtml(content_rich_text) 得到）。"
+                  },
+                  "content_rich_text": {
+                    "type": "string",
+                    "description": "富文本 HTML 正文。画板评论的 @ 提及写成 `<span contenteditable=\"false\" lh-user-id=\"<用户 id>\">@<昵称></span>`（编辑器会在两侧补 `&nbsp;`）。"
+                  },
+                  "users_id": {
+                    "type": "array",
+                    "description": "被 @ 的用户 id 列表（从 mention span 的 `lh-user-id` 收集去重）。",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "position_x": {
+                    "type": "number",
+                    "description": "根评论锚点相对画板的 x（0~1）；回复不需要。"
+                  },
+                  "position_y": {
+                    "type": "number",
+                    "description": "根评论锚点相对画板的 y（0~1）；回复不需要。"
+                  },
+                  "scale_x": {
+                    "type": "number",
+                    "description": "样本为 0。"
+                  },
+                  "scale_y": {
+                    "type": "number",
+                    "description": "样本为 0。"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "description": "样本为 0。"
+                  },
+                  "height": {
+                    "type": "integer",
+                    "description": "样本为 0。"
+                  },
+                  "team_id": {
+                    "type": "string",
+                    "description": "团队 id；实测可省略。"
+                  },
+                  "page_id": {
+                    "type": "string",
+                    "description": "Axure/响应式页面 id；普通设计图省略或空字符串。"
+                  },
+                  "reply_id": {
+                    "type": "string",
+                    "description": "回复时传根评论的 comment_id。"
+                  },
+                  "update_time": {
+                    "type": "integer",
+                    "description": "前端回复时传 1。"
+                  },
+                  "dot_id": {
+                    "type": "string",
+                    "description": "响应式模式用；普通设计图省略。"
+                  },
+                  "dot_x": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "dot_y": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "comment_id",
+                  "project_id",
+                  "p_name",
+                  "version_id",
+                  "image_id",
+                  "content",
+                  "content_rich_text"
+                ],
+                "x-apifox-orders": [
+                  "comment_id",
+                  "project_id",
+                  "p_name",
+                  "version_id",
+                  "image_id",
+                  "content",
+                  "content_rich_text",
+                  "users_id",
+                  "position_x",
+                  "position_y",
+                  "scale_x",
+                  "scale_y",
+                  "width",
+                  "height",
+                  "team_id",
+                  "page_id",
+                  "reply_id",
+                  "update_time",
+                  "dot_id",
+                  "dot_x",
+                  "dot_y"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "{result: DesignComment[]}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageCommentCreated"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      },
+      "put": {
+        "summary": "编辑画板评论或回复（也用于已读 / 移动 / 改序号）",
+        "deprecated": false,
+        "description": "编辑画板评论或回复的正文；也用于标记已读、移动位置和改角标序号（同一接口，按传的字段区分）。\n按 `comment_id` 匹配：必须是 POST 创建时传的 comment_id（= `GET /api/project/comment` 的 `id`）；传 `GET /api/project/image` 的 `id` 会返回 00000 但不生效（实测静默）。\n编辑根评论时前端会带原 `position_x/position_y/scale_x/scale_y/width/height`；编辑回复只传正文相关字段。\n已读：`{project_id, comment_id, read: true, team_id, update_time: 1}`（只对根评论有效，回复无法标记已读）；移动：`{project_id, comment_id, position_x, position_y, width, height, update_time: 1}`；改序号：`{project_id, comment_id, text: n, team_id, update_time: 1}`。\n响应是 `{code: \"00000\", msg: \"success\"}`（字符串 code，没有 result）。\n",
+        "operationId": "updateImageComment",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "description": "项目 id。"
+                  },
+                  "comment_id": {
+                    "type": "string",
+                    "description": "评论 id（客户端生成 UUID v4；创建、回复、编辑、删除都用它，等于 `GET /api/project/comment` 返回的 `id`；与 `GET /api/project/image` 里 `versions[].comments[].id` 不是同一套）。"
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "新的纯文本正文。"
+                  },
+                  "content_rich_text": {
+                    "type": "string",
+                    "description": "新的富文本 HTML 正文。"
+                  },
+                  "users_id": {
+                    "type": "array",
+                    "description": "被 @ 的用户 id 列表。",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "position_x": {
+                    "type": "number",
+                    "description": "根评论锚点相对画板的 x（0~1）。"
+                  },
+                  "position_y": {
+                    "type": "number",
+                    "description": "根评论锚点相对画板的 y（0~1）。"
+                  },
+                  "scale_x": {
+                    "type": "number",
+                    "description": "作用未验证（UNVERIFIED），编辑根评论时原样回传。"
+                  },
+                  "scale_y": {
+                    "type": "number",
+                    "description": "作用未验证（UNVERIFIED），编辑根评论时原样回传。"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "description": "实测固定为 0.0，没有作用（UNVERIFIED），编辑根评论时原样回传。"
+                  },
+                  "height": {
+                    "type": "integer",
+                    "description": "实测固定为 0.0，没有作用（UNVERIFIED），编辑根评论时原样回传。"
+                  },
+                  "team_id": {
+                    "type": "string",
+                    "description": "团队 id；样本传了。"
+                  },
+                  "page_id": {
+                    "type": "string",
+                    "description": "Axure/响应式页面 id；作用未验证（UNVERIFIED），编辑根评论时原样回传。"
+                  },
+                  "read": {
+                    "type": "boolean",
+                    "description": "标记已读时传 true。"
+                  },
+                  "text": {
+                    "type": "integer",
+                    "description": "改角标序号时传序号；会过期，已不允许使用。"
+                  },
+                  "update_time": {
+                    "type": "integer",
+                    "description": "样本传 1。"
+                  },
+                  "dot_x": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "dot_y": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "project_id",
+                  "comment_id"
+                ],
+                "x-apifox-orders": [
+                  "project_id",
+                  "comment_id",
+                  "content",
+                  "content_rich_text",
+                  "users_id",
+                  "position_x",
+                  "position_y",
+                  "scale_x",
+                  "scale_y",
+                  "width",
+                  "height",
+                  "team_id",
+                  "page_id",
+                  "read",
+                  "text",
+                  "update_time",
+                  "dot_x",
+                  "dot_y"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "{code, msg}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StringEnvelope"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      },
+      "delete": {
+        "summary": "删除画板评论或回复",
+        "deprecated": false,
+        "description": "删除画板评论或回复，参数在 query 里（不是 JSON body）。\n删根评论会一并删除其 `replies`（实测）。\n`comment_id` 必须是 POST 创建的 comment_id / `GET /api/project/comment` 的 `id`；不存在或不允许删除时返回 `{code: \"10012\", msg: \"Comment is empty or not allowed\"}`。\n成功返回 `{code: \"00000\", msg: \"success\"}`。\n",
+        "operationId": "deleteImageComment",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "comment_id",
+            "in": "query",
+            "description": "评论 id（客户端生成 UUID v4；创建、回复、编辑、删除都用它，等于 `GET /api/project/comment` 返回的 `id`；与 `GET /api/project/image` 里 `versions[].comments[].id` 不是同一套）。",
+            "required": true,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "image_id",
+            "in": "query",
+            "description": "画板 id。",
+            "required": true,
+            "example": "{{image_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "项目 id。",
+            "required": true,
+            "example": "{{project_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "update_time",
+            "in": "query",
+            "description": "前端固定传 1。",
+            "required": false,
+            "example": 1,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "{code, msg}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StringEnvelope"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      }
+    },
     "/api/dds/image/store_schema_revise": {
       "get": {
         "summary": "解析设计图转代码 schema 版本与资源 URL",
@@ -733,99 +1420,11 @@
         "x-run-in-apifox": "https://app.apifox.com/web/project/9081125/apis/api-540598320-run"
       }
     },
-    "/FigmaJSON58c68e0f43851ec40555a633fcc7e5e2.json": {
-      "get": {
-        "summary": "设计源数据 JSON（URL 来自 versions[].json_url，非固定路径）",
-        "deprecated": false,
-        "description": "不是固定路径：`versions[].json_url` 是绝对签名 URL。\n用普通 GET 抓取；主机必须是受批准的蓝湖源之一\n（lanhuapp.com / *.lanhuapp.com / lanhu.oss-cn-beijing.aliyuncs.com /\nlanhu-dds-backend.oss-cn-beijing.aliyuncs.com），此为主机范围凭证规则。\n内容即 docs/lanhu-design-source-format.md 所描述的设计源数据文档。\n此 path 项仅用于说明传输方式，\"/resource/json_url\" 不是字面路径。\n",
-        "operationId": "fetchDesignJson",
-        "tags": [
-          "resources"
-        ],
-        "parameters": [
-          {
-            "name": "User-Agent",
-            "in": "header",
-            "description": "",
-            "required": false,
-            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
-            "schema": {
-              "type": "string",
-              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
-            }
-          },
-          {
-            "name": "request-from",
-            "in": "header",
-            "description": "",
-            "required": false,
-            "example": "web",
-            "schema": {
-              "type": "string",
-              "default": "web"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "x-apifox-ordering": 0,
-            "description": "设计源数据 JSON 文档",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "见 docs/lanhu-design-source-format.md",
-                  "x-apifox-orders": [],
-                  "properties": {},
-                  "x-apifox-ignore-properties": []
-                }
-              }
-            },
-            "headers": {}
-          }
-        },
-        "security": [
-          {
-            "LanhuSessionCookie": [],
-            "x-apifox": {
-              "schemeGroups": [
-                {
-                  "id": "Vv3dHzEvMHmER1CXh_4k6",
-                  "schemeIds": [
-                    "LanhuSessionCookie"
-                  ]
-                }
-              ],
-              "required": true,
-              "use": {
-                "id": "Vv3dHzEvMHmER1CXh_4k6",
-                "configs": {
-                  "LanhuSessionCookie": {
-                    "authConfigs": {
-                      "x-apifox": {
-                        "value": "{{apiKey}}"
-                      }
-                    }
-                  }
-                }
-              },
-              "scopes": {
-                "Vv3dHzEvMHmER1CXh_4k6": {
-                  "LanhuSessionCookie": []
-                }
-              }
-            }
-          }
-        ],
-        "x-apifox-folder": "resources",
-        "x-apifox-status": "released",
-        "x-run-in-apifox": "https://app.apifox.com/web/project/9081125/apis/api-542916937-run"
-      }
-    },
     "/workbench/api/workbench/abstractfile/list": {
       "post": {
         "summary": "获取团队下的所有项目",
         "operationId": "listTeamProjects",
+        "x-operation-kind": "query",
         "deprecated": false,
         "description": "",
         "tags": [
@@ -939,6 +1538,101 @@
         "x-run-in-apifox": "https://app.apifox.com/web/project/9081125/apis/api-542886675-run"
       }
     },
+    "/api/account/user/detail": {
+      "get": {
+        "summary": "当前登录账号的用户信息",
+        "deprecated": false,
+        "description": "当前登录账号的用户信息，payload 在 `result` 下。\n可选 `team_id`：传入时返回团队相关字段——`role`、`seats`、`user_in_team_time` 和团队昵称；不传时 `seats` 为 null、没有 `role`。\n实测不存在的 `team_id` 不报错（`code=\"00000\"`），只是不返回 `role`。\n",
+        "operationId": "getUserDetail",
+        "tags": [
+          "account"
+        ],
+        "parameters": [
+          {
+            "name": "team_id",
+            "in": "query",
+            "description": "可选；团队 id。传入时返回该团队相关的 `role`、`seats`、`user_in_team_time` 和团队昵称。",
+            "required": false,
+            "example": "{{team_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套；payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfUserDetail"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "account",
+        "x-apifox-status": "released"
+      }
+    },
     "/api/account/user_teams": {
       "get": {
         "summary": "当前账号加入的团队列表",
@@ -1035,12 +1729,243 @@
         "x-run-in-apifox": "https://app.apifox.com/web/project/9081125/apis/api-542920973-run"
       }
     },
+    "/api/account/project_usernames": {
+      "get": {
+        "summary": "项目成员用户名列表（用户 id → 显示名）",
+        "deprecated": false,
+        "description": "返回项目内成员及其 `id` / `username`（用户昵称，与 `DesignComment.user.name` 一致）/ `nickname`（团队昵称，可能为空），用于把评论的 `create_by` 用户 id 解析成作者显示名（优先团队昵称，为空时用用户昵称）。\n`project_id` 必填、`team_id` 实测可省略（不传也返回同样结果）；响应没有 `code`/`msg`，直接是 `{result: [...]}`。\n",
+        "operationId": "listProjectUsernames",
+        "tags": [
+          "account"
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "项目 id。",
+            "required": true,
+            "example": "{{project_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "team_id",
+            "in": "query",
+            "description": "团队 id；实测可省略。",
+            "required": false,
+            "example": "{{team_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "{result: ProjectUser[]}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectUsernames"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "account",
+        "x-apifox-status": "released"
+      }
+    },
+    "/api/dayu/design/globalsearch/user": {
+      "get": {
+        "summary": "搜索团队成员（评论 @ 提及的成员列表）",
+        "deprecated": false,
+        "description": "按关键词搜索团队成员，评论里 @ 提及时用它拉候选成员；payload 在 `result` 下。\n`team_id` 必填（不传返回 `code=30000`「团队信息获取失败」）；`keyword` 省略或为空字符串时返回默认成员列表（实测 3 人）。\n`page_size` 必传（不传时后端返回 `records` 为 null 而不报错，属异常）；`total` 为命中总数。\n`records[].user_id` 即评论 `at_list` 和 mention span `data-id` 的值；`username` 是用户昵称、`nickname` 是团队昵称，@ 提及时显示名优先用 `nickname`，为空时用 `username`。\n成功时 `msg` 为 `Success`（与其它接口的「成功」不同）。\n",
+        "operationId": "searchTeamUsers",
+        "tags": [
+          "account"
+        ],
+        "parameters": [
+          {
+            "name": "team_id",
+            "in": "query",
+            "description": "团队 id。",
+            "required": true,
+            "example": "{{team_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "搜索关键词；省略或空字符串时返回默认成员列表。",
+            "required": false,
+            "example": "",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_num",
+            "in": "query",
+            "description": "页码，从 1 开始；样本为 1。",
+            "required": false,
+            "example": 1,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "每页条数，必传。不传时后端返回 `records` 为 null 且不报错，属异常。",
+            "required": true,
+            "example": 10,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套；payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfTeamUserSearchResult"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "account",
+        "x-apifox-status": "released"
+      }
+    },
     "/api/comment/v1/anchor/multi": {
       "post": {
         "summary": "批量查询评论锚点",
         "deprecated": false,
-        "description": "读取型 POST；分页参数在请求体中，payload 在 `result` 下。\n观察到的请求以同一个资源 id 同时作为 `resource_id` 与 `group_id`，`resource_type`/`group_type` 均为 7。\n响应中的锚点可能挂在版本资源（观察到 `resource_type=3`）或分组资源（观察到 `resource_type=7`）上。\n",
+        "description": "读取型 POST；分页参数在请求体中，payload 在 `result` 下。\n请求的 `resources` 实测只按 `group_id` / `group_type` 过滤：`resource_id` / `resource_type` 传 image id、版本 id 或项目 id 都返回同一批锚点；`group_type` 不是 7 时返回 code=300「无权限」。\n`op_status` 传 1 才返回锚点（省略、0、2~12 均返回空列表），前端默认传 1；完整取值语义 UNVERIFIED。\n响应中的锚点可能挂在版本资源（观察到 `resource_type=3`）或分组资源（观察到 `resource_type=7`）上。锚点对应的设计图被删除后锚点仍会返回；锚点移动/换绑资源时 `ext_data` 里的 `position`、`image_id`、`version_id` 等会随之更新，但 `ext_data.content_text` 是创建时写死的文本快照、编辑评论后不更新，评论正文需另取 `/api/comment/v1/comment/multi` 或 `/api/comment/v1/comment/resource/multi`。\n",
         "operationId": "listCommentAnchors",
+        "x-operation-kind": "query",
         "tags": [
           "comment"
         ],
@@ -1076,7 +2001,7 @@
                 "properties": {
                   "resources": {
                     "type": "array",
-                    "description": "要批量查询的资源定位列表。",
+                    "description": "要批量查询的资源定位列表。实测只按 `group_id` / `group_type` 过滤，`resource_id` / `resource_type` 不参与过滤。",
                     "items": {
                       "type": "object",
                       "properties": {
@@ -1086,7 +2011,7 @@
                         },
                         "resource_type": {
                           "type": "integer",
-                          "description": "目标资源类型；样本为 7，完整取值语义 UNVERIFIED。"
+                          "description": "目标资源类型；样本为 7。实测不参与过滤，完整取值语义 UNVERIFIED。"
                         },
                         "group_id": {
                           "type": "string",
@@ -1094,7 +2019,7 @@
                         },
                         "group_type": {
                           "type": "integer",
-                          "description": "分组类型；样本为 7，完整取值语义 UNVERIFIED。"
+                          "description": "分组类型；实测必须为 7（其它值返回 code=300「无权限」），完整取值语义 UNVERIFIED。"
                         }
                       },
                       "required": [
@@ -1114,15 +2039,15 @@
                   },
                   "per_page": {
                     "type": "integer",
-                    "description": "必填；实测省略返回参数错误。样本为 500，Number.MAX_SAFE_INTEGER 可成功提交。"
+                    "description": "必填；实测省略返回 code=2「参数错误」。样本为 500，Number.MAX_SAFE_INTEGER 可成功提交。"
                   },
                   "op_status": {
                     "type": "integer",
-                    "description": "可选；样本为 1，语义 UNVERIFIED。实测省略可成功。"
+                    "description": "实测传 1 才返回锚点；省略、0、2~12 均返回空列表。前端默认传 1。完整取值语义 UNVERIFIED。"
                   },
                   "page_num": {
                     "type": "integer",
-                    "description": "必填，从 1 开始；实测省略返回参数错误。样本为 1。"
+                    "description": "必填，从 1 开始；实测省略返回 code=2「参数错误」。样本为 1。"
                   }
                 },
                 "required": [
@@ -1193,12 +2118,1703 @@
         "x-apifox-folder": "comment",
         "x-apifox-status": "released"
       }
+    },
+    "/api/comment/v1/comment/multi": {
+      "post": {
+        "summary": "按锚点批量查询评论与回复",
+        "deprecated": false,
+        "description": "读取型 POST；分页参数在请求体中，payload 在 `result` 下。\n按 `anchor_ids` 批量查询评论，`comments` 里混排根评论（`type=1`）和回复（`type=2`，带 `parent_id` 指向根评论的 `comment_id`）；蓝湖界面不支持嵌套回复。\n`resource_id` / `resource_type` 必填且必须与锚点自身的 `resource_id` / `resource_type` 一致（样本为版本 id + 3），缺失或不一致返回 code=101「获取评论失败」；锚点对应的设计图已删除时返回 code=300「无权限」，此时可改用 `/api/comment/v1/comment/resource/multi` 取评论。\n正文在 `comment_text`（富文本 HTML）；锚点 `ext_data.content_text` 是创建时快照、编辑后不更新（`ext_data` 里的位置等锚点信息会随锚点移动更新），不能当正文。\n",
+        "operationId": "listCommentsByAnchors",
+        "x-operation-kind": "query",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "anchor_ids": {
+                    "type": "array",
+                    "description": "要查询评论的锚点 id 列表。",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "per_page": {
+                    "type": "integer",
+                    "description": "必填；实测省略返回 code=2「参数错误」。样本为 500，Number.MAX_SAFE_INTEGER 可成功提交。"
+                  },
+                  "page_num": {
+                    "type": "integer",
+                    "description": "必填，从 1 开始；实测省略返回 code=2「参数错误」。样本为 1。"
+                  },
+                  "resource_id": {
+                    "type": "string",
+                    "description": "锚点挂载的资源 id，必须与 anchor_ids 对应锚点一致；样本为设计图版本 id。"
+                  },
+                  "resource_type": {
+                    "type": "integer",
+                    "description": "锚点挂载的资源类型，必须与锚点一致；样本为 3（设计图版本）。"
+                  }
+                },
+                "required": [
+                  "anchor_ids",
+                  "per_page",
+                  "page_num",
+                  "resource_id",
+                  "resource_type"
+                ],
+                "x-apifox-orders": [
+                  "anchor_ids",
+                  "per_page",
+                  "page_num",
+                  "resource_id",
+                  "resource_type"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套，payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfCommentMulti"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      }
+    },
+    "/api/comment/v1/comment/resource/multi": {
+      "post": {
+        "summary": "按资源批量查询评论锚点与评论",
+        "deprecated": false,
+        "description": "读取型 POST；分页参数在请求体中，payload 在 `result` 下。\n一次返回 `anchors`（`CommentAnchor`）与这些锚点下的 `comments`（`CommentItem`，含回复），`count` 为锚点数量。\n与 `/api/comment/v1/anchor/multi` 不同：没有 `op_status` 参数，且锚点对应的设计图已删除时仍会返回锚点与评论。\n请求的 `resources` 实测只按 `group_id` / `group_type` 过滤（`group_type` 必须为 7，否则返回空结果）；`resource_id` / `resource_type` 不参与过滤，传版本 id 或项目 id 返回同一批数据。\n`comments` 里 `type=1` 为根评论、`type=2` 为回复（`parent_id` 指向根评论 `comment_id`；蓝湖界面不支持嵌套回复）；前端 SDK 在本地按 `anchor_id` / `comment_id` 组装成树。\n",
+        "operationId": "listCommentsByResources",
+        "x-operation-kind": "query",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "resources": {
+                    "type": "array",
+                    "description": "要批量查询的资源定位列表。实测只按 `group_id` / `group_type` 过滤，`resource_id` / `resource_type` 不参与过滤。",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "resource_id": {
+                          "type": "string",
+                          "description": "目标资源 id。"
+                        },
+                        "resource_type": {
+                          "type": "integer",
+                          "description": "目标资源类型；样本为 7。实测不参与过滤，完整取值语义 UNVERIFIED。"
+                        },
+                        "group_id": {
+                          "type": "string",
+                          "description": "资源所属分组 id；样本与 resource_id 相同。"
+                        },
+                        "group_type": {
+                          "type": "integer",
+                          "description": "分组类型；实测必须为 7（其它值返回 code=300「无权限」），完整取值语义 UNVERIFIED。"
+                        }
+                      },
+                      "required": [
+                        "resource_id",
+                        "resource_type",
+                        "group_id",
+                        "group_type"
+                      ],
+                      "x-apifox-orders": [
+                        "resource_id",
+                        "resource_type",
+                        "group_id",
+                        "group_type"
+                      ],
+                      "x-apifox-ignore-properties": []
+                    }
+                  },
+                  "per_page": {
+                    "type": "integer",
+                    "description": "必填；实测省略返回 code=2「参数错误」。样本为 500，Number.MAX_SAFE_INTEGER 可成功提交。"
+                  },
+                  "page_num": {
+                    "type": "integer",
+                    "description": "必填，从 1 开始；实测省略返回 code=2「参数错误」。样本为 1。"
+                  }
+                },
+                "required": [
+                  "resources",
+                  "per_page",
+                  "page_num"
+                ],
+                "x-apifox-orders": [
+                  "resources",
+                  "per_page",
+                  "page_num"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套，payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfCommentResourceMulti"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      }
+    },
+    "/api/comment/v1/comment": {
+      "post": {
+        "summary": "创建评论或回复",
+        "deprecated": false,
+        "description": "同一个接口同时用于：新建锚点并写根评论（`type=1`，不传 `anchor_id`，传 `anchor_uuid` + `group_id`/`group_type`）、给已有锚点加根评论（`type=1`，传 `anchor_id` + `anchor_uuid`）、以及回复（`type=2`，传 `anchor_id` + `anchor_uuid` + `parent_id`）。\n响应 `result` 返回新建的 `comment_id` 和 `anchor_id` + `anchor_uuid`；前端新建锚点后会再调 `PUT /api/comment/v1/anchor` 把 `comment_id` 写进锚点 `ext_data`。\n评论和回复是同一张表，靠 `type` 区分（1 根评论 / 2 回复，回复用 `parent_id` 指向根评论的 `comment_id`）；正文在 `comment_text`（富文本 HTML）。\n实测：`anchor_uuid` 用新 UUID 时服务端会创建锚点；带已有 `anchor_id` 时挂到该锚点下。\n回复不支持嵌套：蓝湖界面只能回复根评论（`type=1`），`parent_id` 传根评论的 `comment_id`（前端固定用锚点的根评论 id），不会产生“回复的回复”。接口本身不校验这一点——实测 `parent_id` 指向一条回复也能创建成功（`type=2`），`comment/multi` 会原样返回，属于 UI 不支持的形态。\n@ 提及：`comment_text` 里写成 `<span data-type=\"mention\" class=\"lh-comment-mention\" data-id=\"<user_id>\" data-label=\"<昵称>\">@<昵称></span>`，`at_list` 是这些 `data-id` 去重后的用户 id 字符串数组；候选成员用 `GET /api/dayu/design/globalsearch/user` 搜索。\n",
+        "operationId": "createComment",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "anchor_id": {
+                    "type": "string",
+                    "description": "已有锚点 id；给已有锚点评论/回复时必传，新建锚点时不传。"
+                  },
+                  "anchor_uuid": {
+                    "type": "string",
+                    "description": "锚点 UUID；新建锚点时由客户端生成（UUID v4），已有锚点传该锚点的 anchor_uuid。"
+                  },
+                  "resource_id": {
+                    "type": "string",
+                    "description": "锚点挂载的资源 id；样本为设计图版本 id。"
+                  },
+                  "resource_type": {
+                    "type": "integer",
+                    "description": "锚点挂载的资源类型；样本为 3（设计图版本）。"
+                  },
+                  "group_id": {
+                    "type": "string",
+                    "description": "分组 id（项目 id）；新建锚点时传，给已有锚点评论/回复时不传。"
+                  },
+                  "group_type": {
+                    "type": "integer",
+                    "description": "分组类型，样本为 7；新建锚点时传。"
+                  },
+                  "parent_id": {
+                    "type": "string",
+                    "description": "父评论 id；回复（type=2）时必传，指向根评论的 comment_id（蓝湖界面不支持嵌套回复；接口不校验，传回复 id 也能成功）。"
+                  },
+                  "ext_data": {
+                    "type": "string",
+                    "description": "锚点数据 JSON 字符串（`position`、`position_x`、`position_y`、`image_id`、`version_id`、`user`、`content_text` 等）。"
+                  },
+                  "comment_text": {
+                    "type": "string",
+                    "description": "评论正文，富文本 HTML（样本形如 `<p>...</p>`）。"
+                  },
+                  "comment_ext_data": {
+                    "type": "string",
+                    "description": "评论扩展数据 JSON 字符串；样本未观察，前端仅在回复时传（与 ext_data 同结构）。"
+                  },
+                  "at_list": {
+                    "type": "array",
+                    "description": "被 @ 的用户 id 字符串列表（实测形如 `[\"<user_id>\"]`）。评论正文 `comment_text` 里对应 `<span data-type=\"mention\" class=\"lh-comment-mention\" data-id=\"<user_id>\" data-label=\"<昵称>\">@<昵称></span>`；前端从编辑器里这些 mention span 的 `data-id` 收集去重得到 `at_list`。",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "type": {
+                    "type": "integer",
+                    "description": "1 = 根评论，2 = 回复。"
+                  }
+                },
+                "required": [
+                  "anchor_uuid",
+                  "resource_id",
+                  "resource_type",
+                  "ext_data",
+                  "comment_text",
+                  "type"
+                ],
+                "x-apifox-orders": [
+                  "anchor_id",
+                  "anchor_uuid",
+                  "resource_id",
+                  "resource_type",
+                  "group_id",
+                  "group_type",
+                  "parent_id",
+                  "ext_data",
+                  "comment_text",
+                  "comment_ext_data",
+                  "at_list",
+                  "type"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套，payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfCommentCreated"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      },
+      "put": {
+        "summary": "编辑评论或回复正文",
+        "deprecated": false,
+        "description": "编辑评论或回复的正文；`comment_id` 可以是根评论或回复的 id。\n只更新 `comment_text` / `at_list`，不会回写锚点 `ext_data.content_text`（该字段仍是创建时快照）。\n响应 `result` 只返回 `comment_id` 与 `update_time`。\n编辑时 `comment_text` 的 mention span 与 `at_list`（用户 id 数组）与创建时同样处理。\n`resource_id` / `resource_type` 必须与评论所属锚点一致（实测缺失、只传其一或传错都会返回 code=2「参数错误」）；请求体不需要 `anchor_id`。\n",
+        "operationId": "updateComment",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "comment_id": {
+                    "type": "string",
+                    "description": "评论或回复 id。"
+                  },
+                  "comment_text": {
+                    "type": "string",
+                    "description": "新的评论正文，富文本 HTML。"
+                  },
+                  "at_list": {
+                    "type": "array",
+                    "description": "被 @ 的用户 id 字符串列表（实测形如 `[\"<user_id>\"]`）。评论正文 `comment_text` 里对应 `<span data-type=\"mention\" class=\"lh-comment-mention\" data-id=\"<user_id>\" data-label=\"<昵称>\">@<昵称></span>`；前端从编辑器里这些 mention span 的 `data-id` 收集去重得到 `at_list`。",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "resource_id": {
+                    "type": "string",
+                    "description": "锚点挂载的资源 id（与该评论所属锚点一致）；样本为设计图版本 id。"
+                  },
+                  "resource_type": {
+                    "type": "integer",
+                    "description": "锚点挂载的资源类型；样本为 3（设计图版本）。"
+                  }
+                },
+                "required": [
+                  "comment_id",
+                  "comment_text",
+                  "resource_id",
+                  "resource_type"
+                ],
+                "x-apifox-orders": [
+                  "comment_id",
+                  "comment_text",
+                  "at_list",
+                  "resource_id",
+                  "resource_type"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套，payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfCommentUpdated"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      },
+      "delete": {
+        "summary": "删除评论或回复",
+        "deprecated": false,
+        "description": "删除评论或回复（`comment_id` 可以是根评论或回复的 id）。实测：删掉锚点下最后一条评论后，锚点也会一起消失（`anchor/multi` 的条目数减少）；锚点/评论已不存在时返回 code=106「删除评论或回复失败」。\n请求体是 DELETE 的 JSON body（不是 query）：`comment_id`、`resource_id`、`resource_type`。\n响应 `result` 为 null。\n`resource_id` / `resource_type` 必须与评论所属锚点一致（实测缺失或只传 `anchor_id` 会返回 code=300「无权限」）；请求体不需要 `anchor_id`。\n",
+        "operationId": "deleteComment",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "comment_id": {
+                    "type": "string",
+                    "description": "评论或回复 id。"
+                  },
+                  "resource_id": {
+                    "type": "string",
+                    "description": "评论所属锚点的资源 id。"
+                  },
+                  "resource_type": {
+                    "type": "integer",
+                    "description": "评论所属锚点的资源类型；样本为 3。"
+                  }
+                },
+                "required": [
+                  "comment_id",
+                  "resource_id",
+                  "resource_type"
+                ],
+                "x-apifox-orders": [
+                  "comment_id",
+                  "resource_id",
+                  "resource_type"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套，payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfCommentDeleted"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      }
+    },
+    "/api/comment/v1/anchor": {
+      "put": {
+        "summary": "更新评论锚点（位置 / 状态 / ext_data）",
+        "deprecated": false,
+        "description": "更新锚点的 `op_status` 和 `ext_data`；`ext_data` 是整段 JSON 字符串（覆盖写，不是局部合并），提交时要带完整内容。\n总看板里评论在原对象内拖动时前端调用本接口：`resource_id` / `resource_type` 不变，只更新 `ext_data` 里的 `position`、`position_x`、`position_y`。拖到别的对象或空白画布换绑资源走 `PUT /api/comment/v1/anchor/resource`。\n响应 `result` 返回更新后的锚点字段（`anchor_id`、`op_status`、`op_time`、`op_by`、`ext_data`、`update_time`、`update_by`）。\n",
+        "operationId": "updateCommentAnchor",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "anchor_id": {
+                    "type": "string",
+                    "description": "锚点 id。"
+                  },
+                  "resource_id": {
+                    "type": "string",
+                    "description": "锚点当前挂载的资源 id（与锚点一致）；样本为设计图版本 id。"
+                  },
+                  "resource_type": {
+                    "type": "integer",
+                    "description": "锚点挂载的资源类型；样本为 3（设计图版本）。"
+                  },
+                  "op_status": {
+                    "type": "integer",
+                    "description": "操作状态；样本为 1，语义 UNVERIFIED。"
+                  },
+                  "ext_data": {
+                    "type": "string",
+                    "description": "锚点数据 JSON 字符串（整段覆盖）：position、position_x、position_y、image_id、version_id、user、content_text、comment_id 等。"
+                  }
+                },
+                "required": [
+                  "anchor_id",
+                  "resource_id",
+                  "resource_type",
+                  "op_status",
+                  "ext_data"
+                ],
+                "x-apifox-orders": [
+                  "anchor_id",
+                  "resource_id",
+                  "resource_type",
+                  "op_status",
+                  "ext_data"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套，payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfCommentAnchorUpdated"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      },
+      "delete": {
+        "summary": "删除评论锚点",
+        "deprecated": false,
+        "description": "删除锚点，同时删除它下面的评论/回复（实测：删除后 `comment/multi` 返回 101「获取评论失败」，再删评论返回 106「删除评论或回复失败」）。\n请求体是 DELETE 的 JSON body（不是 query）：`anchor_id`、`resource_id`、`resource_type`。\n响应 `result` 为 null；锚点已不存在时返回 code=108「删除锚点失败」。\n",
+        "operationId": "deleteCommentAnchor",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "anchor_id": {
+                    "type": "string",
+                    "description": "锚点 id。"
+                  },
+                  "resource_id": {
+                    "type": "string",
+                    "description": "锚点挂载的资源 id（与锚点一致）。"
+                  },
+                  "resource_type": {
+                    "type": "integer",
+                    "description": "锚点挂载的资源类型；样本为 3。"
+                  }
+                },
+                "required": [
+                  "anchor_id",
+                  "resource_id",
+                  "resource_type"
+                ],
+                "x-apifox-orders": [
+                  "anchor_id",
+                  "resource_id",
+                  "resource_type"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套，payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfCommentAnchorDeleted"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      }
+    },
+    "/api/comment/v1/anchor/resource": {
+      "put": {
+        "summary": "换绑锚点挂载的资源",
+        "deprecated": false,
+        "description": "把锚点从旧资源换绑到新资源，并更新 `ext_data`。\n总看板里把评论拖到另一张图 / 文字卡片 / 空白画布时前端调用本接口：拖到设计图 → `new_resource_type=3`、`new_resource_id=该图 latestVersion`，`ext_data.image_id` / `version_id` 换成新设计图和新版本；拖到文字卡片 → `6` + 卡片 id；拖到超级文档 / 思维云图 → `4` / `5` + 卡片 id；拖到空白画布 → `7` + 项目 id（`image_id` / `version_id` 清空为 \"\"）。\n`ext_data` 是重新算过的完整 JSON（position、position_x、position_y、image_id、version_id）。`anchor_uuid`、`group_id` 不变。响应 `result` 为 null。\n",
+        "operationId": "updateCommentAnchorResource",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "anchor_id": {
+                    "type": "string",
+                    "description": "锚点 id。"
+                  },
+                  "old_resource_id": {
+                    "type": "string",
+                    "description": "换绑前的资源 id（锚点当前 resource_id）。"
+                  },
+                  "old_resource_type": {
+                    "type": "integer",
+                    "description": "换绑前的资源类型。"
+                  },
+                  "new_resource_id": {
+                    "type": "string",
+                    "description": "换绑后的资源 id；拖到设计图时为该图 latestVersion。"
+                  },
+                  "new_resource_type": {
+                    "type": "integer",
+                    "description": "换绑后的资源类型；拖到设计图为 3、文字卡片 6、空白画布 7。"
+                  },
+                  "ext_data": {
+                    "type": "string",
+                    "description": "按新资源重新算过的锚点数据 JSON 字符串。"
+                  }
+                },
+                "required": [
+                  "anchor_id",
+                  "old_resource_id",
+                  "old_resource_type",
+                  "new_resource_id",
+                  "new_resource_type",
+                  "ext_data"
+                ],
+                "x-apifox-orders": [
+                  "anchor_id",
+                  "old_resource_id",
+                  "old_resource_type",
+                  "new_resource_id",
+                  "new_resource_type",
+                  "ext_data"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套，payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfCommentAnchorResourceUpdated"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      }
+    },
+    "/api/comment/v2/anchor": {
+      "put": {
+        "summary": "批量更新评论锚点",
+        "deprecated": false,
+        "description": "与 `PUT /api/comment/v1/anchor` 字段相同，但请求体是**数组**（直接数组，不是对象包数组）；前端把多个锚点更新排队后一次提交。\n响应 `result` 为 `true`。\n",
+        "operationId": "batchUpdateCommentAnchors",
+        "tags": [
+          "comment"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "anchor_id": {
+                      "type": "string",
+                      "description": "锚点 id。"
+                    },
+                    "resource_id": {
+                      "type": "string",
+                      "description": "锚点当前挂载的资源 id（与锚点一致）；样本为设计图版本 id。"
+                    },
+                    "resource_type": {
+                      "type": "integer",
+                      "description": "锚点挂载的资源类型；样本为 3（设计图版本）。"
+                    },
+                    "op_status": {
+                      "type": "integer",
+                      "description": "操作状态；样本为 1，语义 UNVERIFIED。"
+                    },
+                    "ext_data": {
+                      "type": "string",
+                      "description": "锚点数据 JSON 字符串（整段覆盖）：position、position_x、position_y、image_id、version_id、user、content_text、comment_id 等。"
+                    }
+                  },
+                  "required": [
+                    "anchor_id",
+                    "resource_id",
+                    "resource_type",
+                    "op_status",
+                    "ext_data"
+                  ],
+                  "x-apifox-orders": [
+                    "anchor_id",
+                    "resource_id",
+                    "resource_type",
+                    "op_status",
+                    "ext_data"
+                  ],
+                  "x-apifox-ignore-properties": []
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套，payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfCommentAnchorBatchUpdated"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "comment",
+        "x-apifox-status": "released"
+      }
+    },
+    "/api/msg_center/server/unread_count": {
+      "get": {
+        "summary": "消息中心未读数",
+        "deprecated": false,
+        "description": "消息中心未读数，payload 在 `result` 下。\n消息中心里的都是系统通知（文档创建、设计图上传、评论创建/更新/删除等事件都会产生通知），不存在独立的评论通知功能；这里是通知未读数，与评论自身的 `read` 状态无关。\n`result` 是以请求的 `source_type` 为 key 的对象：`source_type=all` 返回 `{\"all\": n}`，`source_type=project` 返回 `{\"project\": n}`；实测 key 就是传入的 `source_type`（未知值返回 `{\"<值>\": 0}`）。\n`source_type` 观察到 `all` / `team` / `project` / `ts` / `company`，省略时按 `all` 处理。\n`tenant_id` / `project_id` 限定统计范围；`source_type=project` 时省略 `project_id` 会变成整个团队的项目维度未读数（实测 93 → 94）。\n`template_type` 可按模板过滤（观察到 `all` / `image` / `comment_image` / `product` / `comment_product` / `bookmark`，其中 `comment_image` 为画板评论相关消息），未知值返回 0；`template_sub_type` 样本为 `all`，实测其它值无变化（UNVERIFIED）。\n",
+        "operationId": "getUnreadMessageCount",
+        "tags": [
+          "message"
+        ],
+        "parameters": [
+          {
+            "name": "source_type",
+            "in": "query",
+            "description": "统计来源：`all`（默认）/ `team` / `project` / `ts` / `company`。返回对象的 key 与传入值相同。",
+            "required": false,
+            "example": "project",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "description": "团队 id。",
+            "required": false,
+            "example": "{{team_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "项目 id；`source_type=project` 时用于限定到具体项目，省略时统计团队全部项目。",
+            "required": false,
+            "example": "{{project_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "template_type",
+            "in": "query",
+            "description": "消息模板类别：`all` / `image` / `comment_image` / `product` / `comment_product` / `bookmark`；不传等同 `all`，未知值返回 0。",
+            "required": false,
+            "example": "all",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "template_sub_type",
+            "in": "query",
+            "description": "模板子类；样本为 `all`，实测其它值无变化（UNVERIFIED）。",
+            "required": false,
+            "example": "all",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套；payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfUnreadCount"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "message",
+        "x-apifox-status": "released"
+      }
+    },
+    "/api/msg_center/server/msg_list": {
+      "get": {
+        "summary": "消息中心消息列表（分页）",
+        "deprecated": false,
+        "description": "分页读取消息中心消息，payload 在 `result` 下（`{has_next, msgs, total}`）。\n消息中心里的都是系统通知（评论的创建、更新、删除也会各产生一条通知），不存在独立的评论通知功能；`is_read` 是通知的已读状态，与评论自身的 `read` 无关。\n`state` 和 `source_type` 必填，缺失或非法返回 code=19991 参数校验错误：\n`state` 取 `all` / `unread` / `history`（`unread` 只返回 is_read=false 的消息，`history` 只返回 is_read=true 的消息）；\n`source_type` 取 `ts` / `team` / `project` / `company`（`all` 不合法）。\n`page` 从 1 开始且必须为正整数（0 报 code=19991）；`page_size` 实测 1~100 可用（101 及以上报 code=19991），省略或 0 时默认 10；`page` 省略默认 1。超出末页返回空 `msgs` 且 `has_next=false`，`total` 仍为筛选总数。\n`msgs` 按 `create_time` 倒序；`total` 是当前筛选条件下的消息总数（不是本页条数）。\n`tenant_id` / `project_id` 限定范围；`about_me` 为布尔筛选，`true` 时只返回与我相关的消息。\n`template_type` 可按模板过滤（`image` / `comment_image` / `product` / `comment_product` / `bookmark` 等）；`template_sub_type`、`comment_type` 为附加筛选参数，样本中未观察到效果（UNVERIFIED）。\n跳转参数通常在各 `msg_objs.link_info.*.params`（如评论类消息在 `link_info.comment.params`），部分模板（实测 `project_card_new`）在 `msg_objs.link_addr.params`。\n",
+        "operationId": "listMessages",
+        "tags": [
+          "message"
+        ],
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "description": "消息状态：`all` / `unread` / `history`。必填，缺失或非法返回 code=19991。",
+            "required": true,
+            "example": "unread",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source_type",
+            "in": "query",
+            "description": "消息来源：`ts` / `team` / `project` / `company`。必填，缺失或非法（包括 `all`）返回 code=19991。",
+            "required": true,
+            "example": "project",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码，从 1 开始；必须为正整数（0 报 code=19991）；省略默认 1。",
+            "required": false,
+            "example": 1,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "每页条数，实测 1~100 可用（101 及以上报 code=19991）；省略或 0 时默认 10。",
+            "required": false,
+            "example": 20,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "description": "团队 id。",
+            "required": false,
+            "example": "{{team_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "项目 id；`source_type=project` 时限定到该项目。",
+            "required": false,
+            "example": "{{project_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "about_me",
+            "in": "query",
+            "description": "是否只看与我相关的消息（`true` / `false`）。",
+            "required": false,
+            "example": "false",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "template_type",
+            "in": "query",
+            "description": "按模板类别过滤：`image` / `comment_image` / `product` / `comment_product` / `bookmark` 等；不传返回全部。",
+            "required": false,
+            "example": "comment_image",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "template_sub_type",
+            "in": "query",
+            "description": "模板子类筛选；具体取值未穷举，样本中未见过滤效果（UNVERIFIED）。",
+            "required": false,
+            "example": "all",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "comment_type",
+            "in": "query",
+            "description": "评论类型筛选；样本为 `image`，未见过滤效果（UNVERIFIED）。",
+            "required": false,
+            "example": "image",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套；payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfMessageList"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "message",
+        "x-apifox-status": "released"
+      }
+    },
+    "/api/msg_center/server/mark_read": {
+      "post": {
+        "summary": "消息中心标记已读（全部 / 单条）",
+        "deprecated": false,
+        "description": "消息中心标记已读。标记消息已读只减少未读通知数，不会把评论标记为已读（评论已读用 `PUT /api/project/comment` 的 `read` 分支，且只对根评论有效）。`read_all=true` 时标记全部已读（可用 `source_type` / `tenant_id` / `project_id` / `template_type` 限定范围）；`read_all=false` 时按 `msg_ids` 标记单条已读。\n`source_type` 必填，取值 `ts` / `team` / `project` / `company` / `all` / `banner`（缺失或非法返回 code=19991）。\n`read_all=false` 且 `msg_ids` 为空或缺失返回 code=10001「read mark params error」；`msg_ids` 里的未知 id 仍返回成功。\n成功时 `result` 为空字符串 `\"\"`。\n",
+        "operationId": "markMessagesRead",
+        "tags": [
+          "message"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source_type": {
+                    "type": "string",
+                    "description": "消息来源：`ts` / `team` / `project` / `company` / `all` / `banner`（服务端校验失败时返回的允许列表）。必填，缺失或非法返回 code=19991。"
+                  },
+                  "read_all": {
+                    "type": "boolean",
+                    "description": "`true` 标记全部已读；`false` 按 `msg_ids` 标记单条已读。"
+                  },
+                  "msg_ids": {
+                    "type": "array",
+                    "description": "要标记已读的消息 id 列表；`read_all=false` 且为空或缺失返回 code=10001「read mark params error」（未知 id 仍返回成功）。",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "tenant_id": {
+                    "type": "string",
+                    "description": "团队 id；用于限定标记范围。"
+                  },
+                  "project_id": {
+                    "type": "string",
+                    "description": "项目 id；用于限定标记范围。"
+                  },
+                  "template_type": {
+                    "type": "string",
+                    "description": "模板类型过滤，如 `image` / `comment` / `bookmark` / `product`（未穷举）。"
+                  }
+                },
+                "required": [
+                  "source_type"
+                ],
+                "x-apifox-orders": [
+                  "source_type",
+                  "read_all",
+                  "msg_ids",
+                  "tenant_id",
+                  "project_id",
+                  "template_type"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套；payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfMessageMarkRead"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "message",
+        "x-apifox-status": "released"
+      }
     }
   },
   "webhooks": {},
   "components": {
     "schemas": {
-      "Envelope": {
+      "StringEnvelope": {
         "type": "object",
         "required": [
           "code",
@@ -1217,8 +3833,30 @@
           "code",
           "msg"
         ],
-        "x-apifox-ignore-properties": [],
-        "x-apifox-folder": ""
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "NumberEnvelope": {
+        "type": "object",
+        "required": [
+          "code",
+          "msg"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "description": "成功为数字 0（与 /api/project/* 的字符串 \"00000\" 不同）。"
+          },
+          "msg": {
+            "type": "string"
+          }
+        },
+        "x-apifox-orders": [
+          "code",
+          "msg"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
       },
       "ProjectImages": {
         "type": "object",
@@ -1263,12 +3901,13 @@
           "images",
           "has_next"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfProjectImages": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/Envelope"
+            "$ref": "#/components/schemas/StringEnvelope"
           },
           {
             "type": "object",
@@ -1280,10 +3919,13 @@
             "x-apifox-orders": [
               "data"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "data"
+            ]
           }
         ],
-        "x-apifox-folder": ""
+        "x-apifox-folder": "默认数据模型"
       },
       "ImageSummary": {
         "type": "object",
@@ -1469,8 +4111,8 @@
           "user_id",
           "layout_data"
         ],
-        "x-apifox-ignore-properties": [],
-        "x-apifox-folder": ""
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
       },
       "ProjectSectors": {
         "type": "object",
@@ -1525,12 +4167,13 @@
         "x-apifox-orders": [
           "sectors"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfSectors": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/Envelope"
+            "$ref": "#/components/schemas/StringEnvelope"
           },
           {
             "type": "object",
@@ -1542,15 +4185,20 @@
             "x-apifox-orders": [
               "data"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "data"
+            ]
           }
         ],
-        "x-apifox-folder": ""
+        "x-apifox-folder": "默认数据模型"
       },
       "DesignInfo": {
         "type": "object",
         "required": [
-          "versions"
+          "versions",
+          "width",
+          "height"
         ],
         "properties": {
           "id": {
@@ -1630,12 +4278,13 @@
           "dds_jump_status",
           "versions"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfDesignInfo": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/Envelope"
+            "$ref": "#/components/schemas/StringEnvelope"
           },
           {
             "type": "object",
@@ -1647,10 +4296,13 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ],
-        "x-apifox-folder": ""
+        "x-apifox-folder": "默认数据模型"
       },
       "ProjectMultiInfo": {
         "type": "object",
@@ -1718,12 +4370,13 @@
           "images",
           "links"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfMultiInfo": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/Envelope"
+            "$ref": "#/components/schemas/StringEnvelope"
           },
           {
             "type": "object",
@@ -1735,10 +4388,13 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ],
-        "x-apifox-folder": ""
+        "x-apifox-folder": "默认数据模型"
       },
       "ProductDocuments": {
         "type": "object",
@@ -1813,12 +4469,18 @@
           "need_group",
           "resources"
         ],
-        "x-apifox-ignore-properties": []
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": [],
+        "required": [
+          "doc_can_download",
+          "need_group",
+          "resources"
+        ]
       },
       "EnvelopeOfProductDocuments": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/Envelope"
+            "$ref": "#/components/schemas/StringEnvelope"
           },
           {
             "type": "object",
@@ -1830,10 +4492,13 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ],
-        "x-apifox-folder": ""
+        "x-apifox-folder": "默认数据模型"
       },
       "SchemaRevise": {
         "type": "object",
@@ -1918,12 +4583,13 @@
           "support_frameworks",
           "version_id"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfSchemaRevise": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/Envelope"
+            "$ref": "#/components/schemas/StringEnvelope"
           },
           {
             "type": "object",
@@ -1935,10 +4601,13 @@
             "x-apifox-orders": [
               "data"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "data"
+            ]
           }
         ],
-        "x-apifox-folder": ""
+        "x-apifox-folder": "默认数据模型"
       },
       "AbstractFile": {
         "type": "object",
@@ -2061,41 +4730,38 @@
           "opList",
           "permissionType"
         ],
-        "x-apifox-folder": "",
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "AbstractFileList": {
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/AbstractFile"
-        }
+        },
+        "x-apifox-folder": "默认数据模型"
       },
       "EnvelopeOfAbstractFileList": {
-        "type": "object",
-        "required": [
-          "code",
-          "msg",
-          "data"
-        ],
-        "properties": {
-          "code": {
-            "type": "integer",
-            "description": "成功为数字 0（与 /api/project/* 的字符串 \"00000\" 不同）。"
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NumberEnvelope"
           },
-          "msg": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/AbstractFileList"
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/AbstractFileList"
+              }
+            },
+            "x-apifox-orders": [
+              "data"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "data"
+            ]
           }
-        },
-        "x-apifox-orders": [
-          "code",
-          "msg",
-          "data"
         ],
-        "x-apifox-folder": "",
-        "x-apifox-ignore-properties": []
+        "x-apifox-folder": "默认数据模型"
       },
       "TeamSummary": {
         "type": "object",
@@ -2206,7 +4872,7 @@
           },
           "nickname": {
             "type": "string",
-            "description": "当前用户昵称。"
+            "description": "当前用户在该团队内的团队昵称（未设置团队昵称时为用户昵称）。"
           },
           "color": {
             "type": "string",
@@ -2274,19 +4940,20 @@
           "open_sso",
           "package_level"
         ],
-        "x-apifox-folder": "",
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "UserTeams": {
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/TeamSummary"
-        }
+        },
+        "x-apifox-folder": "默认数据模型"
       },
       "EnvelopeOfUserTeams": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/Envelope"
+            "$ref": "#/components/schemas/StringEnvelope"
           },
           {
             "type": "object",
@@ -2298,157 +4965,22 @@
             "x-apifox-orders": [
               "result"
             ],
-            "x-apifox-ignore-properties": []
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
           }
         ],
-        "x-apifox-folder": ""
+        "x-apifox-folder": "默认数据模型"
       },
-      "CommentAnchor": {
-        "type": "object",
-        "required": [
-          "anchor_id",
-          "anchor_uuid",
-          "op_status",
-          "op_time",
-          "op_by",
-          "create_by",
-          "create_time",
-          "update_time",
-          "ext_data",
-          "group_id",
-          "group_type",
-          "resource_id",
-          "resource_type"
-        ],
-        "properties": {
-          "anchor_id": {
-            "type": "string",
-            "description": "锚点 id。"
-          },
-          "anchor_uuid": {
-            "type": "string",
-            "description": "锚点 UUID。"
-          },
-          "op_status": {
-            "type": "integer",
-            "description": "操作状态；样本为 1，语义 UNVERIFIED。"
-          },
-          "op_time": {
-            "type": "integer",
-            "description": "最近操作时间，Unix 秒。"
-          },
-          "op_by": {
-            "type": "string",
-            "description": "最近操作用户 id。"
-          },
-          "create_by": {
-            "type": "string",
-            "description": "创建用户 id。"
-          },
-          "create_time": {
-            "type": "integer",
-            "description": "创建时间，Unix 秒。"
-          },
-          "update_time": {
-            "type": "integer",
-            "description": "更新时间，Unix 秒。"
-          },
-          "ext_data": {
-            "type": "string",
-            "description": "JSON 字符串，不是嵌套对象。已观察到位置、image_id、version_id、用户、content_text 和 comment_id 字段；完整结构 UNVERIFIED。"
-          },
-          "group_id": {
-            "type": "string",
-            "description": "锚点所属分组 id。"
-          },
-          "group_type": {
-            "type": "integer",
-            "description": "锚点所属分组类型；样本为 7，完整取值语义 UNVERIFIED。"
-          },
-          "resource_id": {
-            "type": "string",
-            "description": "锚点挂载的资源 id；样本中可为版本 id 或分组 id。"
-          },
-          "resource_type": {
-            "type": "integer",
-            "description": "锚点挂载的资源类型；样本观察到 3（版本）和 7（分组），完整取值语义 UNVERIFIED。"
-          }
-        },
-        "x-apifox-orders": [
-          "anchor_id",
-          "anchor_uuid",
-          "op_status",
-          "op_time",
-          "op_by",
-          "create_by",
-          "create_time",
-          "update_time",
-          "ext_data",
-          "group_id",
-          "group_type",
-          "resource_id",
-          "resource_type"
-        ],
-        "x-apifox-folder": "",
-        "x-apifox-ignore-properties": []
-      },
-      "CommentAnchorMulti": {
-        "type": "object",
-        "required": [
-          "anchors",
-          "count"
-        ],
-        "properties": {
-          "anchors": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CommentAnchor"
-            }
-          },
-          "count": {
-            "type": "integer",
-            "description": "返回或命中的锚点数量；分页语义 UNVERIFIED。"
-          }
-        },
-        "x-apifox-orders": [
-          "anchors",
-          "count"
-        ],
-        "x-apifox-ignore-properties": []
-      },
-      "EnvelopeOfCommentAnchorMulti": {
-        "type": "object",
-        "required": [
-          "code",
-          "msg",
-          "result"
-        ],
-        "properties": {
-          "code": {
-            "type": "integer",
-            "description": "成功为数字 0（与 /api/project/* 的字符串 \"00000\" 不同）。"
-          },
-          "msg": {
-            "type": "string"
-          },
-          "result": {
-            "$ref": "#/components/schemas/CommentAnchorMulti"
-          }
-        },
-        "x-apifox-orders": [
-          "code",
-          "msg",
-          "result"
-        ],
-        "x-apifox-folder": "",
-        "x-apifox-ignore-properties": []
-      },
-      "DesignCommentUser": {
+      "UserDetail": {
         "type": "object",
         "required": [
           "id",
           "name",
-          "nickname"
+          "nickname",
+          "avatar",
+          "color"
         ],
         "properties": {
           "active": {
@@ -2456,7 +4988,7 @@
           },
           "avatar": {
             "type": "string",
-            "description": "头像 URL；样本为空字符串。"
+            "description": "头像 URL；可能为空字符串，不会为 null。"
           },
           "bind_mobile": {
             "type": "integer",
@@ -2468,7 +5000,7 @@
           },
           "color": {
             "type": "string",
-            "description": "头像颜色；样本为 `purple`。"
+            "description": "头像颜色；样本为 `purple`，不会为 null。"
           },
           "create_time": {
             "type": "integer",
@@ -2501,11 +5033,906 @@
           },
           "name": {
             "type": "string",
-            "description": "用户完整名称。"
+            "description": "用户昵称（账号级名称）。"
           },
           "nickname": {
             "type": "string",
-            "description": "用户昵称。"
+            "description": "团队昵称；传 `team_id` 时返回该团队内的团队昵称，不传时与 `name` 相同（样本）。"
+          },
+          "notify_type": {
+            "type": "string",
+            "description": "通知类型；样本为 `at_self`。"
+          },
+          "open_id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "object",
+            "description": "团队内角色；仅传 `team_id` 时返回（样本）。",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "角色编码；样本为 `201`。"
+              },
+              "display": {
+                "type": "string",
+                "description": "角色展示名；样本为 `超级管理员`。"
+              },
+              "name": {
+                "type": "string",
+                "description": "角色名；样本为 `superadmin`。"
+              }
+            }
+          },
+          "role_name": {
+            "type": "string",
+            "description": "角色名；样本为空字符串。"
+          },
+          "seats": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "席位信息；不传 `team_id` 时为 null，传 `team_id` 时为对象（样本键 `saas`、`ts`、`creation`，均为 boolean）。",
+            "properties": {
+              "saas": {
+                "type": "boolean"
+              },
+              "ts": {
+                "type": "boolean"
+              },
+              "creation": {
+                "type": "boolean"
+              }
+            }
+          },
+          "settings": {
+            "type": "string",
+            "description": "设置内容；样本为空字符串。"
+          },
+          "team_num_max": {
+            "type": "integer",
+            "description": "语义未确认；样本为 1。"
+          },
+          "user_in_team_time": {
+            "type": "string",
+            "description": "加入团队时间；传 `team_id` 时为 ISO-8601（样本 `2023-06-07T17:49:42.023605Z`），不传时为空字符串。"
+          },
+          "vip": {
+            "type": "boolean"
+          },
+          "wechat_nickname": {
+            "type": "string"
+          }
+        },
+        "x-apifox-orders": [
+          "active",
+          "avatar",
+          "bind_mobile",
+          "bind_wechat",
+          "color",
+          "create_time",
+          "email",
+          "fs_notify_type",
+          "id",
+          "is_redirect",
+          "mid_url",
+          "mobile",
+          "mobpush_reg_id",
+          "name",
+          "nickname",
+          "notify_type",
+          "open_id",
+          "role",
+          "role_name",
+          "seats",
+          "settings",
+          "team_num_max",
+          "user_in_team_time",
+          "vip",
+          "wechat_nickname"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "EnvelopeOfUserDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StringEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "$ref": "#/components/schemas/UserDetail"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "TeamUser": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "username",
+          "nickname"
+        ],
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "description": "结果类型；样本为 `user`。"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "用户 id；评论 `at_list` 与 mention span 的 `data-id` 用的就是它。"
+          },
+          "username": {
+            "type": "string",
+            "description": "用户昵称（样本如 `Flycran.星宿11`）。"
+          },
+          "nickname": {
+            "type": "string",
+            "description": "团队昵称（样本如 `Flycran`；可能为空字符串）。"
+          },
+          "mobile": {
+            "type": "string",
+            "description": "手机号；接口返回完整资料，注意不要透出敏感信息。"
+          },
+          "email": {
+            "type": "string",
+            "description": "邮箱；接口返回完整资料，注意不要透出敏感信息。"
+          },
+          "avatar": {
+            "type": "string",
+            "description": "头像 URL；样本为空字符串。"
+          },
+          "team_avatar": {
+            "type": "string",
+            "description": "团队内头像 URL；样本为空字符串。"
+          },
+          "color": {
+            "type": "string",
+            "description": "头像颜色；样本为 `purple`。"
+          }
+        },
+        "x-apifox-orders": [
+          "bucket",
+          "user_id",
+          "username",
+          "nickname",
+          "mobile",
+          "email",
+          "avatar",
+          "team_avatar",
+          "color"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "TeamUserSearchResult": {
+        "type": "object",
+        "required": [
+          "records",
+          "total"
+        ],
+        "properties": {
+          "records": {
+            "type": "array",
+            "description": "命中的成员；`page_size` 必传，始终返回数组。",
+            "items": {
+              "$ref": "#/components/schemas/TeamUser"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "命中总数。"
+          }
+        },
+        "x-apifox-orders": [
+          "records",
+          "total"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "EnvelopeOfTeamUserSearchResult": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NumberEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "$ref": "#/components/schemas/TeamUserSearchResult"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "CommentAnchor": {
+        "type": "object",
+        "required": [
+          "anchor_id",
+          "anchor_uuid",
+          "op_status",
+          "op_time",
+          "op_by",
+          "create_by",
+          "create_time",
+          "update_time",
+          "ext_data",
+          "group_id",
+          "group_type",
+          "resource_id",
+          "resource_type"
+        ],
+        "properties": {
+          "anchor_id": {
+            "type": "string",
+            "description": "锚点 id。"
+          },
+          "anchor_uuid": {
+            "type": "string",
+            "description": "锚点 UUID。"
+          },
+          "op_status": {
+            "type": "integer",
+            "description": "操作状态；样本（查询到的）锚点均为 1，完整语义 UNVERIFIED。"
+          },
+          "op_time": {
+            "type": "integer",
+            "description": "最近操作时间，Unix 秒。"
+          },
+          "op_by": {
+            "type": "string",
+            "description": "最近操作用户 id。"
+          },
+          "create_by": {
+            "type": "string",
+            "description": "创建用户 id。"
+          },
+          "create_time": {
+            "type": "integer",
+            "description": "创建时间，Unix 秒。"
+          },
+          "update_time": {
+            "type": "integer",
+            "description": "更新时间，Unix 秒。"
+          },
+          "ext_data": {
+            "type": "string",
+            "description": "JSON 字符串，不是嵌套对象。已观察到 `position_x`、`position_y`、`position`、`image_id`、`version_id`、`user`、`content_text`、`comment_id` 字段；完整结构 UNVERIFIED。锚点移动/换绑资源时会整体重写 `ext_data`（位置、image_id、version_id 等随之更新）；但 `content_text` 只在创建时写入、编辑评论正文不会回写，评论正文应取评论接口的 `comment_text`。"
+          },
+          "group_id": {
+            "type": "string",
+            "description": "锚点所属分组 id。"
+          },
+          "group_type": {
+            "type": "integer",
+            "description": "锚点所属分组类型；样本为 7，完整取值语义 UNVERIFIED。"
+          },
+          "resource_id": {
+            "type": "string",
+            "description": "锚点挂载的资源 id；样本中可为版本 id 或分组 id。"
+          },
+          "resource_type": {
+            "type": "integer",
+            "description": "锚点挂载的资源类型。接口样本观察到 3（设计图版本）和 7（分组/项目级）；反编译前端的映射：3 = 设计图版本（`image` / `set` / `setChild`，以及 `image` + `sub_type=card_link` 的链接卡片）、4 = 超级文档卡片（`image` + `sub_type=dc_doc`）、5 = 思维云图卡片（`image` + `sub_type=dc_board`）、6 = 文字卡片（`card`）、7 = 分组（项目级默认）。4/5/6 未在接口样本中验证，完整取值语义 UNVERIFIED。"
+          }
+        },
+        "x-apifox-orders": [
+          "anchor_id",
+          "anchor_uuid",
+          "op_status",
+          "op_time",
+          "op_by",
+          "create_by",
+          "create_time",
+          "update_time",
+          "ext_data",
+          "group_id",
+          "group_type",
+          "resource_id",
+          "resource_type"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "CommentAnchorMulti": {
+        "type": "object",
+        "required": [
+          "anchors",
+          "count"
+        ],
+        "properties": {
+          "anchors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentAnchor"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "description": "返回或命中的锚点数量；分页语义 UNVERIFIED。"
+          }
+        },
+        "x-apifox-orders": [
+          "anchors",
+          "count"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "EnvelopeOfCommentAnchorMulti": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NumberEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "$ref": "#/components/schemas/CommentAnchorMulti"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "CommentItem": {
+        "type": "object",
+        "required": [
+          "comment_id",
+          "type",
+          "anchor_id",
+          "comment_text",
+          "at_list",
+          "create_by",
+          "create_time",
+          "update_time",
+          "ext_data"
+        ],
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "description": "评论 id。"
+          },
+          "type": {
+            "type": "integer",
+            "description": "评论类型：1 = 根评论，2 = 回复。"
+          },
+          "anchor_id": {
+            "type": "string",
+            "description": "所属锚点 id。"
+          },
+          "parent_id": {
+            "type": "string",
+            "description": "仅回复（type=2）携带，指向根评论的 comment_id；蓝湖界面不支持嵌套回复，但接口不校验（实测 parent_id 指向回复也能成功并原样返回）。"
+          },
+          "comment_text": {
+            "type": "string",
+            "description": "评论正文，富文本 HTML（样本形如 `<p>...</p>`）。"
+          },
+          "at_list": {
+            "type": "array",
+            "description": "被 @ 的用户 id 字符串列表（实测形如 `[\"<user_id>\"]`）；与 `comment_text` 里的 mention span 的 `data-id` 对应。",
+            "items": {
+              "type": "string"
+            }
+          },
+          "create_by": {
+            "type": "string",
+            "description": "创建用户 id。"
+          },
+          "create_time": {
+            "type": "integer",
+            "description": "创建时间，Unix 秒。"
+          },
+          "update_time": {
+            "type": "integer",
+            "description": "更新时间，Unix 秒。"
+          },
+          "ext_data": {
+            "type": "string",
+            "description": "JSON 字符串；样本为空字符串，意义未知，不要使用（UNVERIFIED）。"
+          }
+        },
+        "x-apifox-orders": [
+          "comment_id",
+          "type",
+          "anchor_id",
+          "parent_id",
+          "comment_text",
+          "at_list",
+          "create_by",
+          "create_time",
+          "update_time",
+          "ext_data"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "CommentMulti": {
+        "type": "object",
+        "required": [
+          "comments",
+          "count"
+        ],
+        "properties": {
+          "comments": {
+            "type": "array",
+            "description": "根评论与回复混排（用 type 区分），样本按 create_time 升序。",
+            "items": {
+              "$ref": "#/components/schemas/CommentItem"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "description": "命中的评论总数（含回复），分页按此计数。"
+          }
+        },
+        "x-apifox-orders": [
+          "comments",
+          "count"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "EnvelopeOfCommentMulti": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NumberEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "$ref": "#/components/schemas/CommentMulti"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "CommentResourceMulti": {
+        "type": "object",
+        "required": [
+          "anchors",
+          "comments",
+          "count"
+        ],
+        "properties": {
+          "anchors": {
+            "type": "array",
+            "description": "命中的锚点。",
+            "items": {
+              "$ref": "#/components/schemas/CommentAnchor"
+            }
+          },
+          "comments": {
+            "type": "array",
+            "description": "锚点下的根评论与回复（用 type 区分）。",
+            "items": {
+              "$ref": "#/components/schemas/CommentItem"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "description": "锚点数量（不是评论数）；实测 per_page 较小时分页结果不稳定，分页语义 UNVERIFIED。"
+          }
+        },
+        "x-apifox-orders": [
+          "anchors",
+          "comments",
+          "count"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "EnvelopeOfCommentResourceMulti": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NumberEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "$ref": "#/components/schemas/CommentResourceMulti"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "CommentCreated": {
+        "type": "object",
+        "required": [
+          "comment_id",
+          "create_by",
+          "create_time",
+          "anchor_id",
+          "anchor_uuid",
+          "op_status"
+        ],
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "description": "新建的评论/回复 id。"
+          },
+          "create_by": {
+            "type": "string",
+            "description": "创建用户 id。"
+          },
+          "create_time": {
+            "type": "integer",
+            "description": "创建时间，Unix 秒。"
+          },
+          "anchor_id": {
+            "type": "string",
+            "description": "所属锚点 id；新建锚点时也会返回。"
+          },
+          "anchor_uuid": {
+            "type": "string",
+            "description": "所属锚点 UUID。"
+          },
+          "op_status": {
+            "type": "integer",
+            "description": "操作状态；样本为 1，语义 UNVERIFIED。"
+          }
+        },
+        "x-apifox-orders": [
+          "comment_id",
+          "create_by",
+          "create_time",
+          "anchor_id",
+          "anchor_uuid",
+          "op_status"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "EnvelopeOfCommentCreated": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NumberEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "$ref": "#/components/schemas/CommentCreated"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "CommentUpdated": {
+        "type": "object",
+        "required": [
+          "comment_id",
+          "update_time"
+        ],
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "description": "被编辑的评论/回复 id。"
+          },
+          "update_time": {
+            "type": "integer",
+            "description": "更新时间，Unix 秒。"
+          }
+        },
+        "x-apifox-orders": [
+          "comment_id",
+          "update_time"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "EnvelopeOfCommentUpdated": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NumberEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "$ref": "#/components/schemas/CommentUpdated"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "CommentAnchorUpdated": {
+        "type": "object",
+        "required": [
+          "anchor_id",
+          "op_status",
+          "op_time",
+          "op_by",
+          "ext_data",
+          "update_time",
+          "update_by"
+        ],
+        "properties": {
+          "anchor_id": {
+            "type": "string",
+            "description": "锚点 id。"
+          },
+          "op_status": {
+            "type": "integer",
+            "description": "操作状态；样本为 1，语义 UNVERIFIED。"
+          },
+          "op_time": {
+            "type": "integer",
+            "description": "最近操作时间，Unix 秒。"
+          },
+          "op_by": {
+            "type": "string",
+            "description": "最近操作用户 id。"
+          },
+          "ext_data": {
+            "type": "string",
+            "description": "更新后的锚点数据 JSON 字符串。"
+          },
+          "update_time": {
+            "type": "integer",
+            "description": "更新时间，Unix 秒。"
+          },
+          "update_by": {
+            "type": "string",
+            "description": "更新用户 id。"
+          }
+        },
+        "x-apifox-orders": [
+          "anchor_id",
+          "op_status",
+          "op_time",
+          "op_by",
+          "ext_data",
+          "update_time",
+          "update_by"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "EnvelopeOfCommentAnchorUpdated": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NumberEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "$ref": "#/components/schemas/CommentAnchorUpdated"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "EnvelopeOfCommentAnchorBatchUpdated": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NumberEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "boolean",
+                "description": "成功为 true。"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "EnvelopeOfCommentAnchorResourceUpdated": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NumberEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "null"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "EnvelopeOfCommentAnchorDeleted": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NumberEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "null"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "EnvelopeOfCommentDeleted": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NumberEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "null"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "DesignCommentUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "nickname",
+          "avatar",
+          "color"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "avatar": {
+            "type": "string",
+            "description": "头像 URL；可能为空字符串，不会为 null。"
+          },
+          "bind_mobile": {
+            "type": "integer",
+            "description": "是否绑定手机号；样本为 1。"
+          },
+          "bind_wechat": {
+            "type": "integer",
+            "description": "是否绑定微信；样本为 1。"
+          },
+          "color": {
+            "type": "string",
+            "description": "头像颜色；样本为 `purple`，不会为 null。"
+          },
+          "create_time": {
+            "type": "integer",
+            "description": "用户创建时间，Unix 秒。"
+          },
+          "email": {
+            "type": "string",
+            "description": "用户邮箱；接口返回完整资料，注意不要透出敏感信息。"
+          },
+          "fs_notify_type": {
+            "type": "string",
+            "description": "飞书通知类型；样本为 `all`。"
+          },
+          "id": {
+            "type": "string",
+            "description": "用户 id。"
+          },
+          "is_redirect": {
+            "type": "boolean"
+          },
+          "mid_url": {
+            "type": "string"
+          },
+          "mobile": {
+            "type": "string",
+            "description": "用户手机号；接口返回完整资料，注意不要透出敏感信息。"
+          },
+          "mobpush_reg_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "用户昵称（账号级名称）。"
+          },
+          "nickname": {
+            "type": "string",
+            "description": "团队昵称（可能为空，为空时显示名用 `name`）。"
           },
           "notify_type": {
             "type": "string",
@@ -2562,7 +5989,7 @@
           "user_in_team_time",
           "wechat_nickname"
         ],
-        "x-apifox-folder": "",
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "DesignCommentVersion": {
@@ -2591,7 +6018,7 @@
           "version_id",
           "version_info"
         ],
-        "x-apifox-folder": "",
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "DesignComment": {
@@ -2601,16 +6028,20 @@
           "content",
           "replies",
           "user",
-          "version"
+          "version",
+          "create_time",
+          "update_time",
+          "position_x",
+          "position_y"
         ],
         "properties": {
           "content": {
             "type": "string",
-            "description": "纯文本评论内容。"
+            "description": "纯文本评论内容（@ 提及只剩 `@<昵称>` 文本，无法与普通文本里的 `@昵称` 区分）。"
           },
           "content_rich_text": {
             "type": "string",
-            "description": "富文本评论内容。"
+            "description": "富文本 HTML 评论内容（前端 contenteditable 的 innerHTML）。画板评论的 @ 提及写成 `<span contenteditable=\"false\" lh-user-id=\"<用户 id>\">@<昵称></span>`；正文用 `&nbsp;` 连接、不用 `<p>` 包裹。`content` 与 `content_rich_text` 都由前端创建/编辑时传入（不是服务端派生），也可能被手动调接口写成异常值。样本中观察到 `content_rich_text=\"<br>\"` 而 `content` 有文本的评论（空 contenteditable 的占位 HTML；前端按 `content_rich_text || content` 渲染，这条在界面上显示为空白）。读取时把空字符串或 `<br>` 视为无正文并回退 `content`。画板评论与 `/api/comment/*` 的总看板评论是独立的两套数据，互不可见。"
           },
           "create_time": {
             "type": "integer",
@@ -2621,16 +6052,22 @@
             "description": "锚点 id；样本为空字符串。"
           },
           "dot_x": {
-            "type": "string",
-            "description": "锚点 x 坐标；接口以字符串返回。"
+            "type": [
+              "string",
+              "number"
+            ],
+            "description": "锚点 x 坐标；/api/project/image 以字符串返回，/api/project/comment 以数字返回。"
           },
           "dot_y": {
-            "type": "string",
-            "description": "锚点 y 坐标；接口以字符串返回。"
+            "type": [
+              "string",
+              "number"
+            ],
+            "description": "锚点 y 坐标；/api/project/image 以字符串返回，/api/project/comment 以数字返回。"
           },
           "height": {
             "type": "integer",
-            "description": "锚点区域高度。"
+            "description": "锚点区域高度；实测固定为 0.0，没有作用（UNVERIFIED），读取时原样回传。"
           },
           "id": {
             "type": "string",
@@ -2638,7 +6075,7 @@
           },
           "page_id": {
             "type": "string",
-            "description": "页面 id；样本为空字符串。"
+            "description": "页面 id；样本为空字符串，作用未验证（UNVERIFIED），读取时原样回传。"
           },
           "position_x": {
             "type": "number",
@@ -2650,7 +6087,7 @@
           },
           "read": {
             "type": "boolean",
-            "description": "当前用户是否已读。"
+            "description": "当前用户是否已读；只对根评论有效（回复无法标记已读），用于按已读状态筛选根评论。"
           },
           "replies": {
             "type": "array",
@@ -2661,15 +6098,15 @@
           },
           "scale_x": {
             "type": "number",
-            "description": "锚点 x 方向缩放；样本为 0。"
+            "description": "锚点 x 方向缩放；样本为 0，作用未验证（UNVERIFIED），读取时原样回传。"
           },
           "scale_y": {
             "type": "number",
-            "description": "锚点 y 方向缩放；样本为 0。"
+            "description": "锚点 y 方向缩放；样本为 0，作用未验证（UNVERIFIED），读取时原样回传。"
           },
           "text": {
             "type": "string",
-            "description": "锚点上的序号/角标文本。"
+            "description": "锚点上的序号/角标文本；会过期，已不允许使用。"
           },
           "update_time": {
             "type": "integer",
@@ -2685,7 +6122,7 @@
           },
           "width": {
             "type": "integer",
-            "description": "锚点区域宽度。"
+            "description": "锚点区域宽度；实测固定为 0.0，没有作用（UNVERIFIED），读取时原样回传。"
           }
         },
         "x-apifox-orders": [
@@ -2710,8 +6147,692 @@
           "version",
           "width"
         ],
-        "x-apifox-folder": "",
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
+      },
+      "ImageCommentList": {
+        "type": "object",
+        "required": [
+          "has_comment",
+          "has_next",
+          "total",
+          "result"
+        ],
+        "properties": {
+          "has_comment": {
+            "type": "boolean",
+            "description": "该画板是否有评论。"
+          },
+          "has_next": {
+            "type": "boolean",
+            "description": "是否还有下一页。"
+          },
+          "total": {
+            "type": "integer",
+            "description": "根评论数量（不含回复）。"
+          },
+          "result": {
+            "type": "array",
+            "description": "评论树：根评论带嵌套 `replies`。",
+            "items": {
+              "$ref": "#/components/schemas/DesignComment"
+            }
+          }
+        },
+        "x-apifox-orders": [
+          "has_comment",
+          "has_next",
+          "total",
+          "result"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "ImageCommentCreated": {
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "type": "array",
+            "description": "整张画板的评论树；新评论的 `id` 回显请求里的 `comment_id`。",
+            "items": {
+              "$ref": "#/components/schemas/DesignComment"
+            }
+          }
+        },
+        "x-apifox-orders": [
+          "result"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "ProjectUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "nickname"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "用户 id。"
+          },
+          "username": {
+            "type": "string",
+            "description": "用户昵称，如 `Flycran.星宿11`（与 `DesignComment.user.name` 一致）。"
+          },
+          "nickname": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "团队昵称，可能为空字符串或 null（未设置时）；为空时显示名用 `username`。"
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "头像 URL；样本为 null。"
+          },
+          "color": {
+            "type": "string",
+            "description": "头像颜色；样本为 `purple`。"
+          },
+          "email": {
+            "type": "string",
+            "description": "用户邮箱；接口返回完整资料，注意不要透出敏感信息。"
+          }
+        },
+        "x-apifox-orders": [
+          "id",
+          "username",
+          "nickname",
+          "avatar",
+          "color",
+          "email"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "ProjectUsernames": {
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "result": {
+            "type": "array",
+            "description": "项目成员列表。",
+            "items": {
+              "$ref": "#/components/schemas/ProjectUser"
+            }
+          }
+        },
+        "x-apifox-orders": [
+          "result"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "UnreadCount": {
+        "type": "object",
+        "description": "未读数映射：key 为请求的 `source_type`（`all` / `team` / `project` / `ts` / `company`），value 为对应未读数；实测只返回请求的那个 key。",
+        "properties": {
+          "all": {
+            "type": "integer",
+            "description": "`source_type=all` 时的未读总数。"
+          },
+          "team": {
+            "type": "integer",
+            "description": "`source_type=team` 时的未读数。"
+          },
+          "project": {
+            "type": "integer",
+            "description": "`source_type=project` 时的未读数。"
+          },
+          "ts": {
+            "type": "integer",
+            "description": "`source_type=ts` 时的未读数。"
+          },
+          "company": {
+            "type": "integer",
+            "description": "`source_type=company` 时的未读数。"
+          }
+        },
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "x-apifox-orders": [
+          "all",
+          "team",
+          "project",
+          "ts",
+          "company"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "EnvelopeOfUnreadCount": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StringEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "$ref": "#/components/schemas/UnreadCount"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "MessageRef": {
+        "type": "object",
+        "description": "消息模板里的资源引用（id + name）；目标不适用时是 id/name 都为空字符串的占位对象。",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "资源 id；不适用时为空字符串。"
+          },
+          "name": {
+            "type": "string",
+            "description": "资源名称；不适用时为空字符串。"
+          }
+        },
+        "x-apifox-orders": [
+          "id",
+          "name"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageUserRef": {
+        "type": "object",
+        "description": "消息关联的用户信息（操作人 / 被授权人）；不适用时字段为空字符串或 0。",
+        "required": [
+          "action",
+          "avatar",
+          "color",
+          "email",
+          "id",
+          "mobile",
+          "name",
+          "type"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "动作类型编码（如操作人为 `2001`）；语义 UNVERIFIED。"
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "头像 URL；样本为 null 或空字符串。"
+          },
+          "color": {
+            "type": "string",
+            "description": "头像颜色。"
+          },
+          "email": {
+            "type": "string",
+            "description": "邮箱。"
+          },
+          "id": {
+            "type": "string",
+            "description": "用户 id。"
+          },
+          "mobile": {
+            "type": "string",
+            "description": "手机号。"
+          },
+          "name": {
+            "type": "string",
+            "description": "用户显示名。"
+          },
+          "type": {
+            "type": "integer",
+            "description": "用户类型；样本为 0。"
+          }
+        },
+        "x-apifox-orders": [
+          "action",
+          "avatar",
+          "color",
+          "email",
+          "id",
+          "mobile",
+          "name",
+          "type"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageAction": {
+        "type": "object",
+        "description": "动作变更描述（如重命名/移动前后的值）；样本中 desc / value 均为空字符串。",
+        "properties": {
+          "curr": {
+            "type": "object",
+            "properties": {
+              "desc": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "x-apifox-orders": [
+              "desc",
+              "value"
+            ],
+            "x-apifox-ignore-properties": []
+          },
+          "new": {
+            "type": "object",
+            "properties": {
+              "desc": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "x-apifox-orders": [
+              "desc",
+              "value"
+            ],
+            "x-apifox-ignore-properties": []
+          }
+        },
+        "x-apifox-orders": [
+          "curr",
+          "new"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageLinkTarget": {
+        "type": "object",
+        "description": "跳转目标：params 为跳转定位参数（不适用的字段为空字符串），target_id 为目标类型（如 `image`）。",
+        "properties": {
+          "params": {
+            "type": "object",
+            "properties": {
+              "team_id": {
+                "type": "string"
+              },
+              "project_id": {
+                "type": "string"
+              },
+              "image_id": {
+                "type": "string"
+              },
+              "image_type": {
+                "type": "string"
+              },
+              "version_id": {
+                "type": "string"
+              },
+              "comment_id": {
+                "type": "string"
+              },
+              "page_id": {
+                "type": "string"
+              },
+              "folder_id": {
+                "type": "string"
+              }
+            },
+            "x-apifox-orders": [
+              "team_id",
+              "project_id",
+              "image_id",
+              "image_type",
+              "version_id",
+              "comment_id",
+              "page_id",
+              "folder_id"
+            ],
+            "x-apifox-ignore-properties": []
+          },
+          "target_id": {
+            "type": "string",
+            "description": "跳转目标类型，样本观察到 `image`；不适用时为空字符串。"
+          }
+        },
+        "x-apifox-orders": [
+          "params",
+          "target_id"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageLinkInfo": {
+        "type": "object",
+        "description": "按目标类型区分的跳转参数集合；未使用的目标为空字符串占位对象。",
+        "properties": {
+          "approve": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "comment": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "folder": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "image": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "product": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "样本中均为 null。"
+          },
+          "sector": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "target_folder": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "target_image": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "target_sector": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          }
+        },
+        "x-apifox-orders": [
+          "approve",
+          "comment",
+          "folder",
+          "image",
+          "product",
+          "sector",
+          "target_folder",
+          "target_image",
+          "target_sector"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageObjs": {
+        "type": "object",
+        "description": "消息模板的渲染与跳转数据。顶层 key 随 `msg_template` 变化：项目消息通常有 `project` / `user`（以及 `action` / `link_addr` / `link_info` / `team`），团队消息只有 `team` / `user`（如 `team_project_delete`）。",
+        "properties": {
+          "team": {
+            "type": "object",
+            "description": "团队/项目引用。",
+            "properties": {
+              "curr": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "folder": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "project": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "target_folder": {
+                "$ref": "#/components/schemas/MessageRef"
+              }
+            },
+            "x-apifox-orders": [
+              "curr",
+              "folder",
+              "project",
+              "target_folder"
+            ],
+            "x-apifox-ignore-properties": []
+          },
+          "project": {
+            "type": "object",
+            "description": "项目及其下资源的引用（`curr` 为当前项目）。",
+            "properties": {
+              "bookmark": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "comment": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "curr": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "image": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "product": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "样本中均为 null。"
+              },
+              "sector": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "target_image": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "target_sector": {
+                "$ref": "#/components/schemas/MessageRef"
+              }
+            },
+            "x-apifox-orders": [
+              "bookmark",
+              "comment",
+              "curr",
+              "image",
+              "product",
+              "sector",
+              "target_image",
+              "target_sector"
+            ],
+            "x-apifox-ignore-properties": []
+          },
+          "user": {
+            "type": "object",
+            "description": "消息关联的用户：`operator` 为操作人，`grantee` 为被授权人（部分模板不存在）。",
+            "properties": {
+              "operator": {
+                "$ref": "#/components/schemas/MessageUserRef"
+              },
+              "grantee": {
+                "$ref": "#/components/schemas/MessageUserRef"
+              }
+            },
+            "x-apifox-orders": [
+              "operator",
+              "grantee"
+            ],
+            "x-apifox-ignore-properties": []
+          },
+          "action": {
+            "$ref": "#/components/schemas/MessageAction"
+          },
+          "link_addr": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "link_info": {
+            "$ref": "#/components/schemas/MessageLinkInfo"
+          }
+        },
+        "x-apifox-orders": [
+          "team",
+          "project",
+          "user",
+          "action",
+          "link_addr",
+          "link_info"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageItem": {
+        "type": "object",
+        "required": [
+          "create_time",
+          "is_read",
+          "msg_custom",
+          "msg_id",
+          "msg_objs",
+          "msg_template"
+        ],
+        "properties": {
+          "create_time": {
+            "type": "integer",
+            "description": "创建时间，Unix 毫秒（13 位时间戳，与评论接口的 Unix 秒不同）。"
+          },
+          "is_read": {
+            "type": "boolean",
+            "description": "消息本身的已读状态（消息中心系统通知的已读），与评论的 `read` 无关；`state=unread` 时均为 false，`state=history` 时均为 true。"
+          },
+          "msg_custom": {
+            "type": "object",
+            "description": "自定义扩展字段；样本均为空对象 `{}`。",
+            "additionalProperties": true
+          },
+          "msg_id": {
+            "type": "string",
+            "description": "消息 id（UUID）。"
+          },
+          "msg_template": {
+            "type": "string",
+            "description": "消息模板名，决定消息文案和跳转；样本观察到 `project_comment_new` / `project_comment_reply` / `project_comment_update` / `project_comment_del` / `project_image_new` / `project_image_del` / `project_card_new` / `project_sector_del` / `team_project_delete`，完整取值未穷举。"
+          },
+          "msg_objs": {
+            "$ref": "#/components/schemas/MessageObjs"
+          },
+          "project_id": {
+            "type": "string",
+            "description": "消息关联的项目 id；project / team 来源的样本均携带。"
+          },
+          "project_name": {
+            "type": "string",
+            "description": "消息关联的项目名称；project / team 来源的样本均携带。"
+          },
+          "tenant_name": {
+            "type": "string",
+            "description": "团队名称；project 样本为团队名，team 样本为空字符串。"
+          },
+          "username": {
+            "type": "string",
+            "description": "消息触发人的显示名；样本均携带。"
+          }
+        },
+        "x-apifox-orders": [
+          "create_time",
+          "is_read",
+          "msg_custom",
+          "msg_id",
+          "msg_objs",
+          "msg_template",
+          "project_id",
+          "project_name",
+          "tenant_name",
+          "username"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageList": {
+        "type": "object",
+        "required": [
+          "has_next",
+          "msgs",
+          "total"
+        ],
+        "properties": {
+          "has_next": {
+            "type": "boolean",
+            "description": "是否还有下一页。"
+          },
+          "msgs": {
+            "type": "array",
+            "description": "消息列表，按 `create_time` 倒序。",
+            "items": {
+              "$ref": "#/components/schemas/MessageItem"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "当前筛选条件下的消息总数（不是本页条数）。"
+          }
+        },
+        "x-apifox-orders": [
+          "has_next",
+          "msgs",
+          "total"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "EnvelopeOfMessageList": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StringEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "$ref": "#/components/schemas/MessageList"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "EnvelopeOfMessageMarkRead": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StringEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "description": "固定为空字符串 `\"\"`。"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
       }
     },
     "responses": {},

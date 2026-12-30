@@ -51,6 +51,7 @@
 | 资产导出     | 整图、切图（PNG / SVG）、任意图层截图                                                  |
 | 设计图转代码 | 将画板生成 HTML + CSS 或 Tailwind 代码（需在蓝湖开启该功能）                           |
 | 设计走查     | 设计图与实现截图逐像素对比，给出差异区域和候选图层                                     |
+| 评论         | 查看评论，创建和编辑评论，回复评论                                                     |
 
 ## ✨为什么是 Swan Lake
 
@@ -112,6 +113,8 @@ Swan Lake 内置项目和团队查询能力，需要的时候 Agent 可以自主
 
 部分 Agent 会用 MCP `initialize` 响应里的 `serverInfo.name`（而不是配置里的实例名）给工具加命名空间。默认名称是 `swan-lake`，多实例共存时可在 MCP 配置的 `args` 里加 `--name-suffix <后缀>`，名称会变成 `swan-lake-<后缀>`，例如 `--name-suffix account-a` 对应 `swan-lake-account-a`。
 
+写入类工具默认不注册，按需在 MCP 配置的 `args` 里加 `--write` 开启。
+
 ## 📋要求
 
 - 使用：Node.js 20+
@@ -163,6 +166,8 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 ```
 
 响应缓存默认 600 秒，可在 `args` 里追加 `--cache-ttl <秒>` 调整（如 `["-y", "@swan-lake/mcp@latest", "--cache-ttl", "60"]`），`--cache-ttl 0` 表示禁用缓存。
+
+消息中心未读通知数量以资源 `swan-lake://messages/unread-count` 提供，服务端默认每 60 秒轮询一次，可在 `args` 里追加 `--poll-interval <秒>` 调整；`--poll-interval 0` 表示禁用轮询（资源读取时即时请求）。
 
 ### 3. 开始使用
 
@@ -252,6 +257,55 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
       <td>设计走查</td>
       <td><code>compareDesignImage</code></td>
       <td>设计图与实现截图对比，返回差异区域与候选图层</td>
+    </tr>
+    <tr>
+      <td rowspan="12">评论</td>
+      <td><code>getCurrentUser</code></td>
+      <td>获取当前登录用户的用户昵称与团队昵称（不返回用户 id）</td>
+    </tr>
+    <tr>
+      <td><code>searchTeamUsers</code></td>
+      <td>按关键词搜索团队成员，用于评论 @ 提及查用户 id</td>
+    </tr>
+    <tr>
+      <td><code>getUnreadMessageCount</code></td>
+      <td>获取消息中心未读通知数量</td>
+    </tr>
+    <tr>
+      <td><code>listMessages</code></td>
+      <td>列出消息中心通知消息</td>
+    </tr>
+    <tr>
+      <td><code>markCommentRead</code></td>
+      <td>把一条画板根评论标记为已读（需 <code>--write</code>）</td>
+    </tr>
+    <tr>
+      <td><code>markAllMessagesRead</code></td>
+      <td>把消息中心通知全部标记为已读（需 <code>--write</code>）</td>
+    </tr>
+    <tr>
+      <td><code>createBoardComment</code></td>
+      <td>在总看板新建评论或回复（需 <code>--write</code>）</td>
+    </tr>
+    <tr>
+      <td><code>updateBoardComment</code></td>
+      <td>编辑总看板评论或回复正文（需 <code>--write</code>）</td>
+    </tr>
+    <tr>
+      <td><code>deleteBoardComment</code></td>
+      <td>删除总看板评论或回复（需 <code>--write</code>）</td>
+    </tr>
+    <tr>
+      <td><code>createImageComment</code></td>
+      <td>在画板新建评论或回复（需 <code>--write</code>）</td>
+    </tr>
+    <tr>
+      <td><code>updateImageComment</code></td>
+      <td>编辑画板评论或回复正文（需 <code>--write</code>）</td>
+    </tr>
+    <tr>
+      <td><code>deleteImageComment</code></td>
+      <td>删除画板评论或回复（需 <code>--write</code>）</td>
     </tr>
   </tbody>
 </table>

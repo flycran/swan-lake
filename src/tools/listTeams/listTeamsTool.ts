@@ -1,9 +1,9 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
-import { listUserTeams } from '../../api';
+import { listUserTeamsOptions } from '../../api/@tanstack/react-query.gen';
+import { read } from '../../lanhu/api/query-client';
 import { toolWrap } from '../../tool-result';
 import { paginateSlice } from '../../utils';
-import { unwrap } from '../../utils/request-result-helpers';
 import { limit, no_cache, offset, search, text_offset } from '../../utils/schema';
 import listTeamsDescription from './listTeams.md' with { type: 'text' };
 
@@ -25,8 +25,8 @@ export function listTeamsTool(server: McpServer) {
       inputSchema,
     },
     toolWrap(async ({ limit, offset, search }) => {
-      const teams =
-        unwrap(await listUserTeams({ query: { need_open_related: 'true' } })).result ?? [];
+      const teams = (await read(listUserTeamsOptions({ query: { need_open_related: 'true' } })))
+        .result;
       const matched = search ? teams.filter((e) => e.name.includes(search)) : teams;
 
       return {

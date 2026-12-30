@@ -1,6 +1,14 @@
-import type { CommentAnchor, ImageSummary, ProjectMultiInfo, ProjectSectors } from '../../api';
+import { z } from 'zod/v4';
+import type {
+  CommentItem,
+  CommentResourceMulti,
+  ImageSummary,
+  ProjectMultiInfo,
+  ProjectSectors,
+} from '../../api';
 import { decodeHtmlEntities } from '../../utils/html';
 import { supportsCodegen } from '../codegen/model';
+import { normalizeBoardCommentText } from '../comment/text';
 import { type GroupedImages, groupItemsByGrid } from './group';
 
 export interface BoardMapLink {
@@ -9,13 +17,24 @@ export interface BoardMapLink {
   to: string;
 }
 
-export interface BoardMapComment {
+/** 评论接口一次返回的锚点与评论（根评论和回复混排）。 */
+export type BoardMapCommentSource = Pick<CommentResourceMulti, 'anchors' | 'comments'>;
+
+/** 回复只带评论信息；顶层评论额外带所属画板和坐标。 */
+export interface BoardMapReply {
   id: string;
+  name: string;
+  content: string;
+  date: string;
+  /** 是否当前登录用户发的评论 */
+  from_self: boolean;
+  replies?: BoardMapReply[];
+}
+
+export interface BoardMapComment extends BoardMapReply {
   imageId: string;
   x: number;
   y: number;
-  name: string;
-  content: string;
 }
 
 export interface BoardMapFilter {
@@ -27,12 +46,24 @@ export interface BoardMapFilter {
 
 export type BoardMapSectorInput = ProjectSectors['sectors'][number];
 
-export interface BoardMapOptions extends BoardMapFilter {
+interface BoardMapBaseOptions extends BoardMapFilter {
   links?: readonly BoardMapLinkInput[];
-  comments?: readonly CommentAnchor[];
   /** 仅在 search 筛选时需要；sector 名称命中后，其全部 images 都算搜索命中。 */
   sectors?: readonly BoardMapSectorInput[];
 }
+
+/** 评论数据及归属判断所需信息；有评论时必须带当前用户 id，未知归属不能输出为 `from_self: false` */
+export type BoardMapCommentOptions =
+  | { comments?: undefined; currentUserId?: undefined; userNames?: undefined }
+  | {
+      comments: BoardMapCommentSource;
+      /** 当前登录用户 id，用于给评论标记 `from_self` */
+      currentUserId: string;
+      /** 项目成员 id → 显示名（团队昵称优先），用于把评论的 `create_by` 解析成作者名 */
+      userNames?: ReadonlyMap<string, string>;
+    };
+
+export type BoardMapOptions = BoardMapBaseOptions & BoardMapCommentOptions;
 
 export type BoardMapLinkInput = NonNullable<ProjectMultiInfo['links']>[number];
 
@@ -103,7 +134,9 @@ export function buildBoardMap(
   const selectedImageIds = new Set(selectedImages.map((item) => item.id));
 
   const links = options.links ? filterLinks(options.links, selectedImageIds) : [];
-  const comments = options.comments ? filterComments(options.comments, selectedImages) : [];
+  const comments = options.comments
+    ? buildComments(options.comments, selectedImages, options.currentUserId, options.userNames)
+    : [];
 
   const groups = selected.map(({ group, index }) => {
     const bounds = groupBounds(group);
@@ -209,7 +242,7 @@ function selectGroups(
 function searchableText(item: ImageSummary): string {
   const texts = [decodeHtmlEntities(item.name)];
 
-  const data = parseLayoutData(item.layout_data);
+  const data = parseJsonObject(item.layout_data);
   if (data) {
     // 文字卡片匹配文字内容；链接卡片匹配 URL / 标题 / 描述。
     const keys =
@@ -228,7 +261,42 @@ function searchableText(item: ImageSummary): string {
     .join('\n');
 }
 
-function parseLayoutData(raw: string): Record<string, unknown> | undefined {
+/**
+ * 总看板锚点 `ext_data`（JSON 字符串）。契约只记录了已观察到的字段，这里只校验工具实际消费的部分：
+ * `image_id`、`position.x/y` 必有；`user` 是创建锚点的用户，兼容字符串或带显示名的对象。
+ */
+const anchorExtDataSchema = z.object({
+  image_id: z.string().trim().min(1),
+  position: z.object({ x: z.number(), y: z.number() }),
+  user: z
+    .union([
+      z.string(),
+      z.object({
+        name: z.string().optional(),
+        nickname: z.string().optional(),
+        username: z.string().optional(),
+        user_name: z.string().optional(),
+      }),
+    ])
+    .optional()
+    .transform((user) => {
+      if (user === undefined) return undefined;
+      if (typeof user === 'string') return user.trim() || undefined;
+      return [user.nickname, user.name, user.username, user.user_name]
+        .map((value) => value?.trim())
+        .find(Boolean);
+    }),
+});
+
+type AnchorExtData = z.output<typeof anchorExtDataSchema>;
+
+function parseAnchorExtData(raw: string): AnchorExtData | undefined {
+  const parsed = anchorExtDataSchema.safeParse(parseJsonObject(raw));
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** 契约里的扩展字段（layout_data、ext_data）是 JSON 字符串；损坏时不阻断总看板。 */
+function parseJsonObject(raw: string): Record<string, unknown> | undefined {
   if (!raw.trim()) return undefined;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -236,7 +304,6 @@ function parseLayoutData(raw: string): Record<string, unknown> | undefined {
       ? (parsed as Record<string, unknown>)
       : undefined;
   } catch {
-    // 不合法 layout_data 不阻断总看板，至少仍能匹配 image.name。
     return undefined;
   }
 }
@@ -250,70 +317,110 @@ function filterLinks(
     .map((link) => ({ id: link.id, from: link.parent, to: link.son }));
 }
 
-interface BoardImageComment {
-  id: string;
-  imageId: string;
-  x: number;
-  y: number;
-  name: string;
-  content: string;
-}
-
-function filterComments(
-  anchors: readonly CommentAnchor[],
+function buildComments(
+  source: BoardMapCommentSource,
   selectedImages: readonly ImageSummary[],
+  currentUserId: string,
+  userNames: ReadonlyMap<string, string> | undefined,
 ): BoardMapComment[] {
   const selectedById = new Map(selectedImages.map((item) => [item.id, item]));
-  const comments: BoardImageComment[] = [];
+  const commentsByAnchor = groupCommentsByAnchor(source.comments);
+  const result: BoardMapComment[] = [];
 
-  for (const anchor of anchors) {
+  for (const anchor of source.anchors) {
     if (anchor.resource_type !== 3) continue;
 
-    let ext: Record<string, unknown>;
-    try {
-      const parsed: unknown = JSON.parse(anchor.ext_data);
-      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) continue;
-      ext = parsed as Record<string, unknown>;
-    } catch {
-      continue;
+    const ext = parseAnchorExtData(anchor.ext_data);
+    if (!ext) continue;
+
+    const imageId = ext.image_id;
+    // 画板删除后锚点不会自动清理，评论接口仍会返回这些残留锚点；只输出当前看板上的画板评论。
+    if (!selectedById.has(imageId)) continue;
+
+    const { x, y } = ext.position;
+
+    const anchorComments = commentsByAnchor.get(anchor.anchor_id);
+    if (!anchorComments) continue;
+
+    for (const root of buildCommentTree(anchorComments)) {
+      result.push({
+        id: root.comment.comment_id,
+        imageId,
+        x: Math.round(x),
+        y: Math.round(y),
+        name: authorName(root.comment, ext.user, userNames),
+        content: normalizeBoardCommentText(root.comment.comment_text),
+        date: isoTime(root.comment.create_time),
+        from_self: root.comment.create_by === currentUserId,
+        ...(root.replies.length > 0
+          ? { replies: root.replies.map((node) => toBoardReply(node, currentUserId, userNames)) }
+          : {}),
+      });
     }
-
-    const imageIdValue = text(ext.image_id);
-    if (!imageIdValue) continue;
-    const image = selectedById.get(imageIdValue);
-    const position = ext.position;
-    if (!image || typeof position !== 'object' || position === null) continue;
-
-    const point = position as Record<string, unknown>;
-    const x = point.x;
-    const y = point.y;
-    const content = text(ext.content_text);
-    if (typeof x !== 'number' || typeof y !== 'number' || content === undefined) continue;
-
-    comments.push({
-      id: text(ext.comment_id) ?? anchor.anchor_id,
-      imageId: imageIdValue,
-      x: Math.round(x),
-      y: Math.round(y),
-      name: commentator(ext, anchor),
-      content,
-    });
   }
 
-  return comments;
+  return result;
 }
 
-function commentator(ext: Record<string, unknown>, anchor: CommentAnchor): string {
-  const user = ext.user;
-  if (typeof user === 'string' && user.trim()) return user.trim();
-  if (typeof user === 'object' && user !== null && !Array.isArray(user)) {
-    const record = user as Record<string, unknown>;
-    for (const key of ['name', 'nickname', 'username', 'user_name'] as const) {
-      const value = record[key];
-      if (typeof value === 'string' && value.trim()) return value.trim();
-    }
+function groupCommentsByAnchor(comments: readonly CommentItem[]): Map<string, CommentItem[]> {
+  const byAnchor = new Map<string, CommentItem[]>();
+  for (const comment of comments) {
+    const list = byAnchor.get(comment.anchor_id);
+    if (list) list.push(comment);
+    else byAnchor.set(comment.anchor_id, [comment]);
   }
-  return anchor.create_by;
+  return byAnchor;
+}
+
+interface CommentNode {
+  comment: CommentItem;
+  replies: CommentNode[];
+}
+
+/** 评论接口把根评论和回复混排，回复通过 parent_id 指向父评论。 */
+function buildCommentTree(comments: readonly CommentItem[]): CommentNode[] {
+  const nodes = new Map<string, CommentNode>();
+  for (const comment of comments) nodes.set(comment.comment_id, { comment, replies: [] });
+
+  const roots: CommentNode[] = [];
+  for (const node of nodes.values()) {
+    const parent = node.comment.parent_id ? nodes.get(node.comment.parent_id) : undefined;
+    if (parent) parent.replies.push(node);
+    else roots.push(node);
+  }
+  return roots;
+}
+
+function toBoardReply(
+  node: CommentNode,
+  currentUserId: string,
+  userNames: ReadonlyMap<string, string> | undefined,
+): BoardMapReply {
+  return {
+    id: node.comment.comment_id,
+    name: authorName(node.comment, undefined, userNames),
+    content: normalizeBoardCommentText(node.comment.comment_text),
+    date: isoTime(node.comment.create_time),
+    from_self: node.comment.create_by === currentUserId,
+    ...(node.replies.length > 0
+      ? {
+          replies: node.replies.map((child) => toBoardReply(child, currentUserId, userNames)),
+        }
+      : {}),
+  };
+}
+
+/** 评论作者显示名：优先项目成员表（id → 团队昵称优先的显示名），其次锚点 ext_data 里的 user，匿名时为空字符串。 */
+function authorName(
+  comment: CommentItem,
+  anchorUserName: string | undefined,
+  userNames: ReadonlyMap<string, string> | undefined,
+): string {
+  return userNames?.get(comment.create_by) ?? anchorUserName ?? '';
+}
+
+function isoTime(unixSeconds: number): string {
+  return new Date(unixSeconds * 1000).toISOString();
 }
 
 function text(value: unknown): string | undefined {
@@ -450,10 +557,13 @@ function formatMarkdown(
         lines.push(
           `- ${JSON.stringify({
             id: comment.id,
-            x: comment.x,
-            y: comment.y,
             name: comment.name,
             content: comment.content,
+            date: comment.date,
+            from_self: comment.from_self,
+            x: comment.x,
+            y: comment.y,
+            ...(comment.replies ? { replies: comment.replies } : {}),
           })}`,
         );
       }
@@ -480,7 +590,7 @@ function formatRows(group: GroupedImages): string[] {
 
 function rowItem(item: ImageSummary) {
   const type = cardType(item);
-  const data = type === 'link' ? parseLayoutData(item.layout_data) : undefined;
+  const data = type === 'link' ? parseJsonObject(item.layout_data) : undefined;
   const url = text(data?.url);
   const desc = text(data?.desc);
 

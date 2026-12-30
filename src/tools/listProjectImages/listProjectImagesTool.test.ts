@@ -3,10 +3,11 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import projectImages from '../../../mocks/project_images.json';
 import type { EnvelopeOfProjectImages } from '../../api';
-import { listProjectImages, listProjectSectors } from '../../api';
+import { listProjectImages, listProjectSectors } from '../../api/sdk.gen';
+import { ApiBusinessError } from '../../lanhu/api/client-config';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({
+vi.mock('../../api/sdk.gen', () => ({
   listProjectImages: vi.fn(),
   listProjectSectors: vi.fn(),
 }));
@@ -63,9 +64,9 @@ describe('listProjectImagesTool', () => {
     expect(payload.name).toBe('swan-lake');
     expect(payload.total).toBe(projectImages.data.images.length);
     expect(payload.images).toEqual(allImages);
-    expect(mockedApi.listProjectImages).toHaveBeenCalledWith({
-      query: { project_id: projectImages.data.id, dds_status: '1' },
-    });
+    expect(mockedApi.listProjectImages).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { project_id: projectImages.data.id, dds_status: '1' } }),
+    );
   });
 
   it('给支持设计图转代码的画板添加 codegen 标志', async () => {
@@ -165,9 +166,9 @@ describe('listProjectImagesTool', () => {
     );
 
     expect(payload.images.map((image: any) => image.id)).toEqual(ids);
-    expect(mockedApi.listProjectSectors).toHaveBeenCalledWith({
-      query: { project_id: projectImages.data.id },
-    });
+    expect(mockedApi.listProjectSectors).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { project_id: projectImages.data.id } }),
+    );
   });
 
   it('sector_id 不存在时报错', async () => {
@@ -197,9 +198,7 @@ describe('listProjectImagesTool', () => {
   });
 
   it('业务码非 00000 时报错，正文为 msg', async () => {
-    mockedApi.listProjectImages.mockResolvedValue({
-      data: { code: '10009', msg: '画板不存在' },
-    } as never);
+    mockedApi.listProjectImages.mockRejectedValue(new ApiBusinessError('10009', '画板不存在'));
 
     const result = await callTool({
       project_id: projectImages.data.id,
@@ -209,7 +208,7 @@ describe('listProjectImagesTool', () => {
   });
 
   it('请求错误时返回错误文本', async () => {
-    mockedApi.listProjectImages.mockResolvedValue({ error: new Error('boom') } as never);
+    mockedApi.listProjectImages.mockRejectedValue(new Error('boom'));
 
     const result = await callTool({
       project_id: projectImages.data.id,

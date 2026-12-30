@@ -1,11 +1,14 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import type { ImageSummary } from '../../api';
-import { listProjectImages, listProjectSectors } from '../../api';
+import {
+  listProjectImagesOptions,
+  listProjectSectorsOptions,
+} from '../../api/@tanstack/react-query.gen';
+import { read } from '../../lanhu/api/query-client';
 import { supportsCodegen } from '../../lanhu/codegen/model';
 import { toolWrap } from '../../tool-result';
 import { paginateSlice } from '../../utils';
-import { unwrap } from '../../utils/request-result-helpers';
 import {
   limit,
   no_cache,
@@ -37,13 +40,16 @@ export function listProjectImagesTool(server: McpServer) {
       inputSchema,
     },
     toolWrap(async ({ project_id, sector_id, limit, offset, search }) => {
-      const { data } = unwrap(await listProjectImages({ query: { project_id, dds_status: '1' } }));
+      const { data } = await read(
+        listProjectImagesOptions({ query: { project_id, dds_status: '1' } }),
+      );
       let images = data.images.filter(
         (image) => image.type !== 'card' && image.sub_type !== 'card_link',
       );
 
       if (sector_id) {
-        const sectors = unwrap(await listProjectSectors({ query: { project_id } })).data.sectors;
+        const sectors = (await read(listProjectSectorsOptions({ query: { project_id } }))).data
+          .sectors;
         const sector = sectors.find((e) => e.id === sector_id);
         if (!sector) throw new Error('分组不存在');
         const ids = new Set(sector.images);

@@ -20,3 +20,5 @@
 - 查看和还原设计图：`getDesignVdom` 拿底图、虚拟 DOM 和评论；需要精确数值或筛选时用 `runDesignRuntime`；整图用 `downloadDesignImage`，切图用 `downloadDesignSlice`，任意节点截图用 `getDesignNodeImage`。
 - 生成设计图代码： `listProjectImages` / `getProjectBoardMap` 的 `codegen: true` 表示支持转代码功能，使用 `generateDesignCode` 生成 HTML / CSS 或 Tailwind 代码。
 - 还原后视觉走查：`compareDesignImage`。
+- 当前登录用户：`getCurrentUser` 获取用户昵称和团队昵称；评论输出里的 `from_self` 标出当前用户发的评论。
+- 消息通知：消息中心里都是系统通知（文档创建、设计图上传、评论创建/更新/删除等）。`getUnreadMessageCount` 获取未读通知数量，`listMessages` 列出通知消息（不限定板块或模板，可用 `template_type` 等参数过滤）；未读数量同时以资源 `swan-lake://messages/unread-count` 提供，服务端定时轮询。消息已读与评论已读是两套状态，互不影响。

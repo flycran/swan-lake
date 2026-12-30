@@ -34,6 +34,7 @@ describe('fetchDesignSource', () => {
       url: '/files/design.json?sign=abc',
       baseUrl: 'https://lanhu.test',
       parseAs: 'json',
+      throwOnError: true,
       client: custom,
     });
   });
@@ -76,6 +77,7 @@ describe('fetchAxurePageMapping', () => {
       url: '/page-md5',
       baseUrl: AXURE_CDN,
       parseAs: 'json',
+      throwOnError: true,
       client: custom,
     });
   });

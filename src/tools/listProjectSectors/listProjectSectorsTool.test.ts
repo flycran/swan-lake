@@ -4,10 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import projectImages from '../../../mocks/project_images.json';
 import projectSectors from '../../../mocks/project_sectors.json';
 import type { EnvelopeOfProjectImages, EnvelopeOfSectors } from '../../api';
-import { listProjectImages, listProjectSectors } from '../../api';
+import { listProjectImages, listProjectSectors } from '../../api/sdk.gen';
+import { ApiBusinessError } from '../../lanhu/api/client-config';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({
+vi.mock('../../api/sdk.gen', () => ({
   listProjectImages: vi.fn(),
   listProjectSectors: vi.fn(),
 }));
@@ -75,9 +76,9 @@ describe('listProjectSectorsTool', () => {
 
     expect(payload.total).toBe(projectSectors.data.sectors.length);
     expect(payload.sectors).toEqual(allSectors);
-    expect(mockedApi.listProjectSectors).toHaveBeenCalledWith({
-      query: { project_id },
-    });
+    expect(mockedApi.listProjectSectors).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { project_id } }),
+    );
     expect(mockedApi.listProjectImages).not.toHaveBeenCalled();
   });
 
@@ -110,22 +111,20 @@ describe('listProjectSectorsTool', () => {
         images: allImages.filter((e) => typography.images.includes(e.id)),
       },
     ]);
-    expect(mockedApi.listProjectImages).toHaveBeenCalledWith({
-      query: { project_id },
-    });
+    expect(mockedApi.listProjectImages).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { project_id } }),
+    );
   });
 
   it('expand_images 启用但画板列表请求错误时返回错误文本', async () => {
-    mockedApi.listProjectImages.mockResolvedValue({ error: new Error('boom') } as never);
+    mockedApi.listProjectImages.mockRejectedValue(new Error('boom'));
 
     const result = await callTool({ project_id, expand_images: true });
     expect(result.content[0].text).toContain('boom');
   });
 
   it('业务码非 00000 时报错，正文为 msg', async () => {
-    mockedApi.listProjectSectors.mockResolvedValue({
-      data: { code: '10009', msg: '画板不存在' },
-    } as never);
+    mockedApi.listProjectSectors.mockRejectedValue(new ApiBusinessError('10009', '画板不存在'));
 
     const result = await callTool({ project_id });
     expect(result.isError).toBe(true);
@@ -133,7 +132,7 @@ describe('listProjectSectorsTool', () => {
   });
 
   it('请求错误时返回错误文本', async () => {
-    mockedApi.listProjectSectors.mockResolvedValue({ error: new Error('boom') } as never);
+    mockedApi.listProjectSectors.mockRejectedValue(new Error('boom'));
 
     const result = await callTool({ project_id });
     expect(result.content[0].text).toContain('boom');

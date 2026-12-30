@@ -5,8 +5,8 @@
  * - `/api/board?project_id=` 返回项目总看板的原始 images 数据；
  * - 图片代理、目录与版本检查来自公共预览路由。
  */
-import { listProjectImages } from '../../../api';
-import { unwrap } from '../../../utils/request-result-helpers';
+import { listProjectImagesOptions } from '../../../api/@tanstack/react-query.gen';
+import { read } from '../../api/query-client';
 import { previewRoutes } from '../../preview/server';
 import index from './index.html';
 
@@ -20,8 +20,8 @@ const server = Bun.serve({
       if (!projectId) return Response.json({ message: '缺少 project_id' }, { status: 400 });
 
       try {
-        const { data } = unwrap(
-          await listProjectImages({
+        const { data } = await read(
+          listProjectImagesOptions({
             query: {
               project_id: projectId,
               dds_status: '1',

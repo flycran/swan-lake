@@ -12,9 +12,20 @@ await createClient({
     '@hey-api/sdk',
     {
       name: '@hey-api/client-fetch',
-      // 官方 Runtime API：client.gen.ts 在创建 client 前调用该文件的 createClientConfig()
-      // 不写 .ts 扩展名，避免生成需要 allowImportingTsExtensions 的 import
       runtimeConfigPath: './src/lanhu/api/client-config',
     },
+    {
+      name: '@tanstack/react-query',
+      getQueryData: true,
+      setQueryData: true,
+    },
   ],
+  parser: {
+    hooks: {
+      operations: {
+        // x-operation-kind: query 的读型 POST 按 query 生成
+        getKind: (operation) => (operation['x-operation-kind'] === 'query' ? ['query'] : undefined),
+      },
+    },
+  },
 });

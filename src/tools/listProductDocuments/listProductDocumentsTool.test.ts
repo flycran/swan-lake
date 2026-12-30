@@ -2,10 +2,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvelopeOfProductDocuments } from '../../api';
-import { listProductDocuments } from '../../api';
+import { listProductDocuments } from '../../api/sdk.gen';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({
+vi.mock('../../api/sdk.gen', () => ({
   listProductDocuments: vi.fn(),
 }));
 
@@ -21,13 +21,11 @@ const documents = [
 
 function mockSuccess(): void {
   mockedApi.listProductDocuments.mockResolvedValue({
-    data: { code: 0, msg: 'success', result: { resources: documents } },
-  } as unknown as EnvelopeOfProductDocuments as never);
-}
-
-function mockMissingPayload(): void {
-  mockedApi.listProductDocuments.mockResolvedValue({
-    data: { code: 0, msg: 'success' },
+    data: {
+      code: 0,
+      msg: 'success',
+      result: { doc_can_download: true, need_group: false, resources: documents },
+    },
   } as unknown as EnvelopeOfProductDocuments as never);
 }
 
@@ -64,29 +62,23 @@ describe('listProductDocumentsTool', () => {
 
     expect(payload.total).toBe(documents.length);
     expect(payload.documents.map((doc: any) => doc.name)).toEqual(['交互文档', '护理培训与考核']);
-    expect(mockedApi.listProductDocuments).toHaveBeenCalledWith({
-      query: { team_id, project_id },
-    });
+    expect(mockedApi.listProductDocuments).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { team_id, project_id } }),
+    );
   });
 
-  it('result 缺失时不返回空列表，而是报接口结构异常', async () => {
-    mockMissingPayload();
-    const result = await callTool({ team_id, project_id });
-
-    expect(result.isError).toBe(true);
-    expect(result.content).toHaveLength(1);
-    expect(result.content[0].text).toContain('接口未返回文档列表');
-  });
-
-  it('resources 不是数组时报告接口结构异常', async () => {
+  it('没有文档时返回空列表', async () => {
     mockedApi.listProductDocuments.mockResolvedValue({
-      data: { code: 0, msg: 'success', result: { resources: null } },
+      data: {
+        code: '00000',
+        msg: 'Success',
+        result: { doc_can_download: true, need_group: false, resources: [] },
+      },
     } as unknown as EnvelopeOfProductDocuments as never);
 
-    const result = await callTool({ team_id, project_id });
+    const payload = payloadOf(await callTool({ team_id, project_id }));
 
-    expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain('接口未返回文档资源列表');
+    expect(payload).toEqual({ total: 0, documents: [] });
   });
 
   it('update_time 合法时转 ISO，非法时保留原值', async () => {
@@ -95,6 +87,8 @@ describe('listProductDocumentsTool', () => {
         code: 0,
         msg: 'success',
         result: {
+          doc_can_download: true,
+          need_group: false,
           resources: [
             { id: 'doc-1', name: '合法', type: 'pdf', update_time: '2026-01-02T03:04:05Z' },
             { id: 'doc-2', name: '非法', type: 'pdf', update_time: 'not-a-date' },

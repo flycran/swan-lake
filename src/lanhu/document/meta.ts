@@ -1,5 +1,5 @@
-import { getDesignImageInfo } from '../../api';
-import { unwrap } from '../../utils/request-result-helpers';
+import { getDesignImageInfoOptions } from '../../api/@tanstack/react-query.gen';
+import { read } from '../api/query-client';
 
 /** 产品文档的元信息，字段按最新版本取值 */
 export interface ProductDocumentMeta {
@@ -17,12 +17,12 @@ export async function loadProductDocument(
   projectId: string,
   docId: string,
 ): Promise<ProductDocumentMeta> {
-  const body = unwrap(
-    await getDesignImageInfo({ query: { project_id: projectId, image_id: docId } }),
+  const body = await read(
+    getDesignImageInfoOptions({ query: { project_id: projectId, image_id: docId } }),
   );
   const info = body.result;
-  const version = info?.versions?.[0];
-  if (!info || !version) throw new Error('文档缺少版本信息');
+  const version = info.versions[0];
+  if (!version) throw new Error('文档缺少版本信息');
   if (!info.type) throw new Error('文档缺少类型');
 
   return {

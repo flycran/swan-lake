@@ -4,11 +4,19 @@ export type ClientOptions = {
     baseUrl: string;
 };
 
-export type Envelope = {
+export type StringEnvelope = {
     /**
      * 成功为 "00000"（product_documents 同时接受数字 0）；"10009" = 画板不存在。
      */
     code: string;
+    msg: string;
+};
+
+export type NumberEnvelope = {
+    /**
+     * 成功为数字 0（与 /api/project* 的字符串 "00000" 不同）。
+     */
+    code: number;
     msg: string;
 };
 
@@ -39,8 +47,8 @@ export type ProjectImages = {
     has_next?: boolean;
 };
 
-export type EnvelopeOfProjectImages = Envelope & {
-    data?: ProjectImages;
+export type EnvelopeOfProjectImages = StringEnvelope & {
+    data: ProjectImages;
 };
 
 export type ImageSummary = {
@@ -183,8 +191,8 @@ export type ProjectSectors = {
     }>;
 };
 
-export type EnvelopeOfSectors = Envelope & {
-    data?: ProjectSectors;
+export type EnvelopeOfSectors = StringEnvelope & {
+    data: ProjectSectors;
 };
 
 export type DesignInfo = {
@@ -195,8 +203,8 @@ export type DesignInfo = {
      *
      */
     type?: string;
-    width?: number;
-    height?: number;
+    width: number;
+    height: number;
     latest_version?: string;
     /**
      * 设计图转代码（DDS）可用状态；仅当请求携带 dds_status=1 时返回，此时必定存在；未携带 dds_status 时不返回。观察到 1 表示已开启/可用，4 表示未开启/不可用；0 和 3 也观察到过，语义未确认。
@@ -227,8 +235,8 @@ export type DesignInfo = {
     }>;
 };
 
-export type EnvelopeOfDesignInfo = Envelope & {
-    result?: DesignInfo;
+export type EnvelopeOfDesignInfo = StringEnvelope & {
+    result: DesignInfo;
 };
 
 export type ProjectMultiInfo = {
@@ -262,15 +270,15 @@ export type ProjectMultiInfo = {
     }>;
 };
 
-export type EnvelopeOfMultiInfo = Envelope & {
-    result?: ProjectMultiInfo;
+export type EnvelopeOfMultiInfo = StringEnvelope & {
+    result: ProjectMultiInfo;
 };
 
 export type ProductDocuments = {
     default_group_id?: string;
-    doc_can_download?: boolean;
-    need_group?: boolean;
-    resources?: Array<{
+    doc_can_download: boolean;
+    need_group: boolean;
+    resources: Array<{
         /**
          * 用于 product URL 的 docId。
          */
@@ -294,8 +302,8 @@ export type ProductDocuments = {
     }>;
 };
 
-export type EnvelopeOfProductDocuments = Envelope & {
-    result?: ProductDocuments;
+export type EnvelopeOfProductDocuments = StringEnvelope & {
+    result: ProductDocuments;
 };
 
 export type SchemaRevise = {
@@ -354,8 +362,8 @@ export type SchemaRevise = {
     version_id?: string;
 };
 
-export type EnvelopeOfSchemaRevise = Envelope & {
-    data?: SchemaRevise;
+export type EnvelopeOfSchemaRevise = StringEnvelope & {
+    data: SchemaRevise;
 };
 
 export type AbstractFile = {
@@ -440,12 +448,7 @@ export type AbstractFile = {
 
 export type AbstractFileList = Array<AbstractFile>;
 
-export type EnvelopeOfAbstractFileList = {
-    /**
-     * 成功为数字 0（与 /api/project* 的字符串 "00000" 不同）。
-     */
-    code: number;
-    msg: string;
+export type EnvelopeOfAbstractFileList = NumberEnvelope & {
     data: AbstractFileList;
 };
 
@@ -544,7 +547,7 @@ export type TeamSummary = {
         code?: string;
     };
     /**
-     * 当前用户昵称。
+     * 当前用户在该团队内的团队昵称（未设置团队昵称时为用户昵称）。
      */
     nickname?: string;
     /**
@@ -575,8 +578,165 @@ export type TeamSummary = {
 
 export type UserTeams = Array<TeamSummary>;
 
-export type EnvelopeOfUserTeams = Envelope & {
-    result?: UserTeams;
+export type EnvelopeOfUserTeams = StringEnvelope & {
+    result: UserTeams;
+};
+
+export type UserDetail = {
+    active?: boolean;
+    /**
+     * 头像 URL；可能为空字符串，不会为 null。
+     */
+    avatar: string;
+    /**
+     * 是否绑定手机号；样本为 1。
+     */
+    bind_mobile?: number;
+    /**
+     * 是否绑定微信；样本为 1。
+     */
+    bind_wechat?: number;
+    /**
+     * 头像颜色；样本为 `purple`，不会为 null。
+     */
+    color: string;
+    /**
+     * 用户创建时间，Unix 秒。
+     */
+    create_time?: number;
+    /**
+     * 用户邮箱；接口返回完整资料，注意不要透出敏感信息。
+     */
+    email?: string;
+    /**
+     * 飞书通知类型；样本为 `all`。
+     */
+    fs_notify_type?: string;
+    /**
+     * 用户 id。
+     */
+    id: string;
+    is_redirect?: boolean;
+    mid_url?: string;
+    /**
+     * 用户手机号；接口返回完整资料，注意不要透出敏感信息。
+     */
+    mobile?: string;
+    mobpush_reg_id?: string;
+    /**
+     * 用户昵称（账号级名称）。
+     */
+    name: string;
+    /**
+     * 团队昵称；传 `team_id` 时返回该团队内的团队昵称，不传时与 `name` 相同（样本）。
+     */
+    nickname: string;
+    /**
+     * 通知类型；样本为 `at_self`。
+     */
+    notify_type?: string;
+    open_id?: string;
+    /**
+     * 团队内角色；仅传 `team_id` 时返回（样本）。
+     */
+    role?: {
+        /**
+         * 角色编码；样本为 `201`。
+         */
+        code?: string;
+        /**
+         * 角色展示名；样本为 `超级管理员`。
+         */
+        display?: string;
+        /**
+         * 角色名；样本为 `superadmin`。
+         */
+        name?: string;
+    };
+    /**
+     * 角色名；样本为空字符串。
+     */
+    role_name?: string;
+    /**
+     * 席位信息；不传 `team_id` 时为 null，传 `team_id` 时为对象（样本键 `saas`、`ts`、`creation`，均为 boolean）。
+     */
+    seats?: {
+        saas?: boolean;
+        ts?: boolean;
+        creation?: boolean;
+    } | null;
+    /**
+     * 设置内容；样本为空字符串。
+     */
+    settings?: string;
+    /**
+     * 语义未确认；样本为 1。
+     */
+    team_num_max?: number;
+    /**
+     * 加入团队时间；传 `team_id` 时为 ISO-8601（样本 `2023-06-07T17:49:42.023605Z`），不传时为空字符串。
+     */
+    user_in_team_time?: string;
+    vip?: boolean;
+    wechat_nickname?: string;
+};
+
+export type EnvelopeOfUserDetail = StringEnvelope & {
+    result: UserDetail;
+};
+
+export type TeamUser = {
+    /**
+     * 结果类型；样本为 `user`。
+     */
+    bucket?: string;
+    /**
+     * 用户 id；评论 `at_list` 与 mention span 的 `data-id` 用的就是它。
+     */
+    user_id: string;
+    /**
+     * 用户昵称（样本如 `Flycran.星宿11`）。
+     */
+    username: string;
+    /**
+     * 团队昵称（样本如 `Flycran`；可能为空字符串）。
+     */
+    nickname: string;
+    /**
+     * 手机号；接口返回完整资料，注意不要透出敏感信息。
+     */
+    mobile?: string;
+    /**
+     * 邮箱；接口返回完整资料，注意不要透出敏感信息。
+     */
+    email?: string;
+    /**
+     * 头像 URL；样本为空字符串。
+     */
+    avatar?: string;
+    /**
+     * 团队内头像 URL；样本为空字符串。
+     */
+    team_avatar?: string;
+    /**
+     * 头像颜色；样本为 `purple`。
+     */
+    color?: string;
+};
+
+export type TeamUserSearchResult = {
+    /**
+     * 命中的成员；`page_size` 必传，始终返回数组。
+     */
+    records: Array<TeamUser>;
+    /**
+     * 命中总数。
+     */
+    total: number;
+};
+
+export type EnvelopeOfTeamUserSearchResult = NumberEnvelope & {
+    result: TeamUserSearchResult;
 };
 
 export type CommentAnchor = {
@@ -589,7 +749,7 @@ export type CommentAnchor = {
      */
     anchor_uuid: string;
     /**
-     * 操作状态；样本为 1，语义 UNVERIFIED。
+     * 操作状态；样本（查询到的）锚点均为 1，完整语义 UNVERIFIED。
      *
      * @deprecated
      */
@@ -615,7 +775,7 @@ export type CommentAnchor = {
      */
     update_time: number;
     /**
-     * JSON 字符串，不是嵌套对象。已观察到位置、image_id、version_id、用户、content_text 和 comment_id 字段；完整结构 UNVERIFIED。
+     * JSON 字符串，不是嵌套对象。已观察到 `position_x`、`position_y`、`position`、`image_id`、`version_id`、`user`、`content_text`、`comment_id` 字段；完整结构 UNVERIFIED。锚点移动/换绑资源时会整体重写 `ext_data`（位置、image_id、version_id 等随之更新）；但 `content_text` 只在创建时写入、编辑评论正文不会回写，评论正文应取评论接口的 `comment_text`。
      *
      * @deprecated
      */
@@ -635,7 +795,7 @@ export type CommentAnchor = {
      */
     resource_id: string;
     /**
-     * 锚点挂载的资源类型；样本观察到 3（版本）和 7（分组），完整取值语义 UNVERIFIED。
+     * 锚点挂载的资源类型。接口样本观察到 3（设计图版本）和 7（分组/项目级）；反编译前端的映射：3 = 设计图版本（`image` / `set` / `setChild`，以及 `image` + `sub_type=card_link` 的链接卡片）、4 = 超级文档卡片（`image` + `sub_type=dc_doc`）、5 = 思维云图卡片（`image` + `sub_type=dc_board`）、6 = 文字卡片（`card`）、7 = 分组（项目级默认）。4/5/6 未在接口样本中验证，完整取值语义 UNVERIFIED。
      *
      * @deprecated
      */
@@ -652,21 +812,201 @@ export type CommentAnchorMulti = {
     count: number;
 };
 
-export type EnvelopeOfCommentAnchorMulti = {
-    /**
-     * 成功为数字 0（与 /api/project* 的字符串 "00000" 不同）。
-     */
-    code: number;
-    msg: string;
+export type EnvelopeOfCommentAnchorMulti = NumberEnvelope & {
     result: CommentAnchorMulti;
+};
+
+export type CommentItem = {
+    /**
+     * 评论 id。
+     */
+    comment_id: string;
+    /**
+     * 评论类型：1 = 根评论，2 = 回复。
+     */
+    type: number;
+    /**
+     * 所属锚点 id。
+     */
+    anchor_id: string;
+    /**
+     * 仅回复（type=2）携带，指向根评论的 comment_id；蓝湖界面不支持嵌套回复，但接口不校验（实测 parent_id 指向回复也能成功并原样返回）。
+     */
+    parent_id?: string;
+    /**
+     * 评论正文，富文本 HTML（样本形如 `<p>...</p>`）。
+     */
+    comment_text: string;
+    /**
+     * 被 @ 的用户 id 字符串列表（实测形如 `["<user_id>"]`）；与 `comment_text` 里的 mention span 的 `data-id` 对应。
+     */
+    at_list: Array<string>;
+    /**
+     * 创建用户 id。
+     */
+    create_by: string;
+    /**
+     * 创建时间，Unix 秒。
+     */
+    create_time: number;
+    /**
+     * 更新时间，Unix 秒。
+     */
+    update_time: number;
+    /**
+     * JSON 字符串；样本为空字符串，意义未知，不要使用（UNVERIFIED）。
+     *
+     * @deprecated
+     */
+    ext_data: string;
+};
+
+export type CommentMulti = {
+    /**
+     * 根评论与回复混排（用 type 区分），样本按 create_time 升序。
+     */
+    comments: Array<CommentItem>;
+    /**
+     * 命中的评论总数（含回复），分页按此计数。
+     */
+    count: number;
+};
+
+export type EnvelopeOfCommentMulti = NumberEnvelope & {
+    result: CommentMulti;
+};
+
+export type CommentResourceMulti = {
+    /**
+     * 命中的锚点。
+     */
+    anchors: Array<CommentAnchor>;
+    /**
+     * 锚点下的根评论与回复（用 type 区分）。
+     */
+    comments: Array<CommentItem>;
+    /**
+     * 锚点数量（不是评论数）；实测 per_page 较小时分页结果不稳定，分页语义 UNVERIFIED。
+     *
+     * @deprecated
+     */
+    count: number;
+};
+
+export type EnvelopeOfCommentResourceMulti = NumberEnvelope & {
+    result: CommentResourceMulti;
+};
+
+export type CommentCreated = {
+    /**
+     * 新建的评论/回复 id。
+     */
+    comment_id: string;
+    /**
+     * 创建用户 id。
+     */
+    create_by: string;
+    /**
+     * 创建时间，Unix 秒。
+     */
+    create_time: number;
+    /**
+     * 所属锚点 id；新建锚点时也会返回。
+     */
+    anchor_id: string;
+    /**
+     * 所属锚点 UUID。
+     */
+    anchor_uuid: string;
+    /**
+     * 操作状态；样本为 1，语义 UNVERIFIED。
+     *
+     * @deprecated
+     */
+    op_status: number;
+};
+
+export type EnvelopeOfCommentCreated = NumberEnvelope & {
+    result: CommentCreated;
+};
+
+export type CommentUpdated = {
+    /**
+     * 被编辑的评论/回复 id。
+     */
+    comment_id: string;
+    /**
+     * 更新时间，Unix 秒。
+     */
+    update_time: number;
+};
+
+export type EnvelopeOfCommentUpdated = NumberEnvelope & {
+    result: CommentUpdated;
+};
+
+export type CommentAnchorUpdated = {
+    /**
+     * 锚点 id。
+     */
+    anchor_id: string;
+    /**
+     * 操作状态；样本为 1，语义 UNVERIFIED。
+     *
+     * @deprecated
+     */
+    op_status: number;
+    /**
+     * 最近操作时间，Unix 秒。
+     */
+    op_time: number;
+    /**
+     * 最近操作用户 id。
+     */
+    op_by: string;
+    /**
+     * 更新后的锚点数据 JSON 字符串。
+     */
+    ext_data: string;
+    /**
+     * 更新时间，Unix 秒。
+     */
+    update_time: number;
+    /**
+     * 更新用户 id。
+     */
+    update_by: string;
+};
+
+export type EnvelopeOfCommentAnchorUpdated = NumberEnvelope & {
+    result: CommentAnchorUpdated;
+};
+
+export type EnvelopeOfCommentAnchorBatchUpdated = NumberEnvelope & {
+    /**
+     * 成功为 true。
+     */
+    result: boolean;
+};
+
+export type EnvelopeOfCommentAnchorResourceUpdated = NumberEnvelope & {
+    result: null;
+};
+
+export type EnvelopeOfCommentAnchorDeleted = NumberEnvelope & {
+    result: null;
+};
+
+export type EnvelopeOfCommentDeleted = NumberEnvelope & {
+    result: null;
 };
 
 export type DesignCommentUser = {
     active?: boolean;
     /**
-     * 头像 URL；样本为空字符串。
+     * 头像 URL；可能为空字符串，不会为 null。
      */
-    avatar?: string;
+    avatar: string;
     /**
      * 是否绑定手机号；样本为 1。
      */
@@ -676,9 +1016,9 @@ export type DesignCommentUser = {
      */
     bind_wechat?: number;
     /**
-     * 头像颜色；样本为 `purple`。
+     * 头像颜色；样本为 `purple`，不会为 null。
      */
-    color?: string;
+    color: string;
     /**
      * 用户创建时间，Unix 秒。
      */
@@ -703,11 +1043,11 @@ export type DesignCommentUser = {
     mobile?: string;
     mobpush_reg_id?: string;
     /**
-     * 用户完整名称。
+     * 用户昵称（账号级名称）。
      */
     name: string;
     /**
-     * 用户昵称。
+     * 团队昵称（可能为空，为空时显示名用 `name`）。
      */
     nickname: string;
     /**
@@ -756,31 +1096,33 @@ export type DesignCommentVersion = {
 
 export type DesignComment = {
     /**
-     * 纯文本评论内容。
+     * 纯文本评论内容（@ 提及只剩 `@<昵称>` 文本，无法与普通文本里的 `@昵称` 区分）。
      */
     content: string;
     /**
-     * 富文本评论内容。
+     * 富文本 HTML 评论内容（前端 contenteditable 的 innerHTML）。画板评论的 @ 提及写成 `<span contenteditable="false" lh-user-id="<用户 id>">@<昵称></span>`；正文用 `&nbsp;` 连接、不用 `<p>` 包裹。`content` 与 `content_rich_text` 都由前端创建/编辑时传入（不是服务端派生），也可能被手动调接口写成异常值。样本中观察到 `content_rich_text="<br>"` 而 `content` 有文本的评论（空 contenteditable 的占位 HTML；前端按 `content_rich_text || content` 渲染，这条在界面上显示为空白）。读取时把空字符串或 `<br>` 视为无正文并回退 `content`。画板评论与 `/api/comment*` 的总看板评论是独立的两套数据，互不可见。
      */
     content_rich_text?: string;
     /**
      * 创建时间，Unix 秒。
      */
-    create_time?: number;
+    create_time: number;
     /**
      * 锚点 id；样本为空字符串。
      */
     dot_id?: string;
     /**
-     * 锚点 x 坐标；接口以字符串返回。
+     * 锚点 x 坐标；/api/project/image 以字符串返回，/api/project/comment 以数字返回。
      */
-    dot_x?: string;
+    dot_x?: string | number;
     /**
-     * 锚点 y 坐标；接口以字符串返回。
+     * 锚点 y 坐标；/api/project/image 以字符串返回，/api/project/comment 以数字返回。
      */
-    dot_y?: string;
+    dot_y?: string | number;
     /**
-     * 锚点区域高度。
+     * 锚点区域高度；实测固定为 0.0，没有作用（UNVERIFIED），读取时原样回传。
+     *
+     * @deprecated
      */
     height?: number;
     /**
@@ -788,19 +1130,21 @@ export type DesignComment = {
      */
     id: string;
     /**
-     * 页面 id；样本为空字符串。
+     * 页面 id；样本为空字符串，作用未验证（UNVERIFIED），读取时原样回传。
+     *
+     * @deprecated
      */
     page_id?: string;
     /**
      * 画布上的相对 x 坐标。
      */
-    position_x?: number;
+    position_x: number;
     /**
      * 画布上的相对 y 坐标。
      */
-    position_y?: number;
+    position_y: number;
     /**
-     * 当前用户是否已读。
+     * 当前用户是否已读；只对根评论有效（回复无法标记已读），用于按已读状态筛选根评论。
      */
     read?: boolean;
     /**
@@ -808,21 +1152,25 @@ export type DesignComment = {
      */
     replies: Array<DesignComment>;
     /**
-     * 锚点 x 方向缩放；样本为 0。
+     * 锚点 x 方向缩放；样本为 0，作用未验证（UNVERIFIED），读取时原样回传。
+     *
+     * @deprecated
      */
     scale_x?: number;
     /**
-     * 锚点 y 方向缩放；样本为 0。
+     * 锚点 y 方向缩放；样本为 0，作用未验证（UNVERIFIED），读取时原样回传。
+     *
+     * @deprecated
      */
     scale_y?: number;
     /**
-     * 锚点上的序号/角标文本。
+     * 锚点上的序号/角标文本；会过期，已不允许使用。
      */
     text?: string;
     /**
      * 更新时间，Unix 秒。
      */
-    update_time?: number;
+    update_time: number;
     /**
      * 评论作者；接口返回完整用户资料。
      */
@@ -832,9 +1180,321 @@ export type DesignComment = {
      */
     version: DesignCommentVersion;
     /**
-     * 锚点区域宽度。
+     * 锚点区域宽度；实测固定为 0.0，没有作用（UNVERIFIED），读取时原样回传。
+     *
+     * @deprecated
      */
     width?: number;
+};
+
+export type ImageCommentList = {
+    /**
+     * 该画板是否有评论。
+     */
+    has_comment: boolean;
+    /**
+     * 是否还有下一页。
+     */
+    has_next: boolean;
+    /**
+     * 根评论数量（不含回复）。
+     */
+    total: number;
+    /**
+     * 评论树：根评论带嵌套 `replies`。
+     */
+    result: Array<DesignComment>;
+};
+
+export type ImageCommentCreated = {
+    /**
+     * 整张画板的评论树；新评论的 `id` 回显请求里的 `comment_id`。
+     */
+    result: Array<DesignComment>;
+};
+
+export type ProjectUser = {
+    /**
+     * 用户 id。
+     */
+    id: string;
+    /**
+     * 用户昵称，如 `Flycran.星宿11`（与 `DesignComment.user.name` 一致）。
+     */
+    username: string;
+    /**
+     * 团队昵称，可能为空字符串或 null（未设置时）；为空时显示名用 `username`。
+     */
+    nickname: string | null;
+    /**
+     * 头像 URL；样本为 null。
+     */
+    avatar?: string | null;
+    /**
+     * 头像颜色；样本为 `purple`。
+     */
+    color?: string;
+    /**
+     * 用户邮箱；接口返回完整资料，注意不要透出敏感信息。
+     */
+    email?: string;
+};
+
+export type ProjectUsernames = {
+    /**
+     * 项目成员列表。
+     */
+    result: Array<ProjectUser>;
+};
+
+/**
+ * 未读数映射：key 为请求的 `source_type`（`all` / `team` / `project` / `ts` / `company`），value 为对应未读数；实测只返回请求的那个 key。
+ */
+export type UnreadCount = {
+    /**
+     * `source_type=all` 时的未读总数。
+     */
+    all?: number;
+    /**
+     * `source_type=team` 时的未读数。
+     */
+    team?: number;
+    /**
+     * `source_type=project` 时的未读数。
+     */
+    project?: number;
+    /**
+     * `source_type=ts` 时的未读数。
+     */
+    ts?: number;
+    /**
+     * `source_type=company` 时的未读数。
+     */
+    company?: number;
+    [key: string]: number | undefined;
+};
+
+export type EnvelopeOfUnreadCount = StringEnvelope & {
+    result: UnreadCount;
+};
+
+/**
+ * 消息模板里的资源引用（id + name）；目标不适用时是 id/name 都为空字符串的占位对象。
+ */
+export type MessageRef = {
+    /**
+     * 资源 id；不适用时为空字符串。
+     */
+    id: string;
+    /**
+     * 资源名称；不适用时为空字符串。
+     */
+    name: string;
+};
+
+/**
+ * 消息关联的用户信息（操作人 / 被授权人）；不适用时字段为空字符串或 0。
+ */
+export type MessageUserRef = {
+    /**
+     * 动作类型编码（如操作人为 `2001`）；语义 UNVERIFIED。
+     *
+     * @deprecated
+     */
+    action: string;
+    /**
+     * 头像 URL；样本为 null 或空字符串。
+     */
+    avatar: string | null;
+    /**
+     * 头像颜色。
+     */
+    color: string;
+    /**
+     * 邮箱。
+     */
+    email: string;
+    /**
+     * 用户 id。
+     */
+    id: string;
+    /**
+     * 手机号。
+     */
+    mobile: string;
+    /**
+     * 用户显示名。
+     */
+    name: string;
+    /**
+     * 用户类型；样本为 0。
+     */
+    type: number;
+};
+
+/**
+ * 动作变更描述（如重命名/移动前后的值）；样本中 desc / value 均为空字符串。
+ */
+export type MessageAction = {
+    curr?: {
+        desc?: string;
+        value?: string;
+    };
+    new?: {
+        desc?: string;
+        value?: string;
+    };
+};
+
+/**
+ * 跳转目标：params 为跳转定位参数（不适用的字段为空字符串），target_id 为目标类型（如 `image`）。
+ */
+export type MessageLinkTarget = {
+    params?: {
+        team_id?: string;
+        project_id?: string;
+        image_id?: string;
+        image_type?: string;
+        version_id?: string;
+        comment_id?: string;
+        page_id?: string;
+        folder_id?: string;
+    };
+    /**
+     * 跳转目标类型，样本观察到 `image`；不适用时为空字符串。
+     */
+    target_id?: string;
+};
+
+/**
+ * 按目标类型区分的跳转参数集合；未使用的目标为空字符串占位对象。
+ */
+export type MessageLinkInfo = {
+    approve?: MessageLinkTarget;
+    comment?: MessageLinkTarget;
+    folder?: MessageLinkTarget;
+    image?: MessageLinkTarget;
+    /**
+     * 样本中均为 null。
+     */
+    product?: {
+        [key: string]: unknown;
+    } | null;
+    sector?: MessageLinkTarget;
+    target_folder?: MessageLinkTarget;
+    target_image?: MessageLinkTarget;
+    target_sector?: MessageLinkTarget;
+};
+
+/**
+ * 消息模板的渲染与跳转数据。顶层 key 随 `msg_template` 变化：项目消息通常有 `project` / `user`（以及 `action` / `link_addr` / `link_info` / `team`），团队消息只有 `team` / `user`（如 `team_project_delete`）。
+ */
+export type MessageObjs = {
+    /**
+     * 团队/项目引用。
+     */
+    team?: {
+        curr?: MessageRef;
+        folder?: MessageRef;
+        project?: MessageRef;
+        target_folder?: MessageRef;
+    };
+    /**
+     * 项目及其下资源的引用（`curr` 为当前项目）。
+     */
+    project?: {
+        bookmark?: MessageRef;
+        comment?: MessageRef;
+        curr?: MessageRef;
+        image?: MessageRef;
+        /**
+         * 样本中均为 null。
+         */
+        product?: {
+            [key: string]: unknown;
+        } | null;
+        sector?: MessageRef;
+        target_image?: MessageRef;
+        target_sector?: MessageRef;
+    };
+    /**
+     * 消息关联的用户：`operator` 为操作人，`grantee` 为被授权人（部分模板不存在）。
+     */
+    user?: {
+        operator?: MessageUserRef;
+        grantee?: MessageUserRef;
+    };
+    action?: MessageAction;
+    link_addr?: MessageLinkTarget;
+    link_info?: MessageLinkInfo;
+};
+
+export type MessageItem = {
+    /**
+     * 创建时间，Unix 毫秒（13 位时间戳，与评论接口的 Unix 秒不同）。
+     */
+    create_time: number;
+    /**
+     * 消息本身的已读状态（消息中心系统通知的已读），与评论的 `read` 无关；`state=unread` 时均为 false，`state=history` 时均为 true。
+     */
+    is_read: boolean;
+    /**
+     * 自定义扩展字段；样本均为空对象 `{}`。
+     */
+    msg_custom: {
+        [key: string]: unknown;
+    };
+    /**
+     * 消息 id（UUID）。
+     */
+    msg_id: string;
+    /**
+     * 消息模板名，决定消息文案和跳转；样本观察到 `project_comment_new` / `project_comment_reply` / `project_comment_update` / `project_comment_del` / `project_image_new` / `project_image_del` / `project_card_new` / `project_sector_del` / `team_project_delete`，完整取值未穷举。
+     */
+    msg_template: string;
+    msg_objs: MessageObjs;
+    /**
+     * 消息关联的项目 id；project / team 来源的样本均携带。
+     */
+    project_id?: string;
+    /**
+     * 消息关联的项目名称；project / team 来源的样本均携带。
+     */
+    project_name?: string;
+    /**
+     * 团队名称；project 样本为团队名，team 样本为空字符串。
+     */
+    tenant_name?: string;
+    /**
+     * 消息触发人的显示名；样本均携带。
+     */
+    username?: string;
+};
+
+export type MessageList = {
+    /**
+     * 是否还有下一页。
+     */
+    has_next: boolean;
+    /**
+     * 消息列表，按 `create_time` 倒序。
+     */
+    msgs: Array<MessageItem>;
+    /**
+     * 当前筛选条件下的消息总数（不是本页条数）。
+     */
+    total: number;
+};
+
+export type EnvelopeOfMessageList = StringEnvelope & {
+    result: MessageList;
+};
+
+export type EnvelopeOfMessageMarkRead = StringEnvelope & {
+    /**
+     * 固定为空字符串 `""`。
+     */
+    result: string;
 };
 
 export type ListProjectImagesData = {
@@ -982,6 +1642,284 @@ export type ListProductDocumentsResponses = {
 
 export type ListProductDocumentsResponse = ListProductDocumentsResponses[keyof ListProductDocumentsResponses];
 
+export type DeleteImageCommentData = {
+    body?: never;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query: {
+        /**
+         * 评论 id（客户端生成 UUID v4；创建、回复、编辑、删除都用它，等于 `GET /api/project/comment` 返回的 `id`；与 `GET /api/project/image` 里 `versions[].comments[].id` 不是同一套）。
+         */
+        comment_id: string;
+        /**
+         * 画板 id。
+         */
+        image_id: string;
+        /**
+         * 项目 id。
+         */
+        project_id: string;
+        /**
+         * 前端固定传 1。
+         */
+        update_time?: number;
+    };
+    url: '/api/project/comment';
+};
+
+export type DeleteImageCommentResponses = {
+    /**
+     * {code, msg}
+     */
+    200: StringEnvelope;
+};
+
+export type DeleteImageCommentResponse = DeleteImageCommentResponses[keyof DeleteImageCommentResponses];
+
+export type ListImageCommentsData = {
+    body?: never;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query: {
+        /**
+         * 画板 id。
+         */
+        image_id: string;
+        /**
+         * `true` 返回全部评论（前端固定传 true）。
+         */
+        all?: string;
+        /**
+         * 页码，从 1 开始；前端固定传 1。
+         */
+        page?: number;
+        /**
+         * 每页根评论数；前端固定传 10000。
+         */
+        pageSize?: number;
+        /**
+         * Axure/响应式页面 id；普通设计图不需要。
+         */
+        page_id?: string;
+        /**
+         * 实测不参与服务端过滤，仍返回全部评论。
+         */
+        vid?: string;
+    };
+    url: '/api/project/comment';
+};
+
+export type ListImageCommentsResponses = {
+    /**
+     * 画板评论列表
+     */
+    200: ImageCommentList;
+};
+
+export type ListImageCommentsResponse = ListImageCommentsResponses[keyof ListImageCommentsResponses];
+
+export type CreateImageCommentData = {
+    body: {
+        /**
+         * 评论 id（客户端生成 UUID v4；创建、回复、编辑、删除都用它，等于 `GET /api/project/comment` 返回的 `id`；与 `GET /api/project/image` 里 `versions[].comments[].id` 不是同一套）。
+         */
+        comment_id: string;
+        /**
+         * 项目 id。
+         */
+        project_id: string;
+        /**
+         * 项目名称；实测必填。
+         */
+        p_name: string;
+        /**
+         * 画板版本 id（最新版本）。
+         */
+        version_id: string;
+        /**
+         * 画板 id。
+         */
+        image_id: string;
+        /**
+         * 纯文本正文（前端用 stripHtml(content_rich_text) 得到）。
+         */
+        content: string;
+        /**
+         * 富文本 HTML 正文。画板评论的 @ 提及写成 `<span contenteditable="false" lh-user-id="<用户 id>">@<昵称></span>`（编辑器会在两侧补 `&nbsp;`）。
+         */
+        content_rich_text: string;
+        /**
+         * 被 @ 的用户 id 列表（从 mention span 的 `lh-user-id` 收集去重）。
+         */
+        users_id?: Array<string>;
+        /**
+         * 根评论锚点相对画板的 x（0~1）；回复不需要。
+         */
+        position_x?: number;
+        /**
+         * 根评论锚点相对画板的 y（0~1）；回复不需要。
+         */
+        position_y?: number;
+        /**
+         * 样本为 0。
+         */
+        scale_x?: number;
+        /**
+         * 样本为 0。
+         */
+        scale_y?: number;
+        /**
+         * 样本为 0。
+         */
+        width?: number;
+        /**
+         * 样本为 0。
+         */
+        height?: number;
+        /**
+         * 团队 id；实测可省略。
+         */
+        team_id?: string;
+        /**
+         * Axure/响应式页面 id；普通设计图省略或空字符串。
+         */
+        page_id?: string;
+        /**
+         * 回复时传根评论的 comment_id。
+         */
+        reply_id?: string;
+        /**
+         * 前端回复时传 1。
+         */
+        update_time?: number;
+        /**
+         * 响应式模式用；普通设计图省略。
+         */
+        dot_id?: string;
+        dot_x?: number | string;
+        dot_y?: number | string;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/project/comment';
+};
+
+export type CreateImageCommentResponses = {
+    /**
+     * {result: DesignComment[]}
+     */
+    200: ImageCommentCreated;
+};
+
+export type CreateImageCommentResponse = CreateImageCommentResponses[keyof CreateImageCommentResponses];
+
+export type UpdateImageCommentData = {
+    body: {
+        /**
+         * 项目 id。
+         */
+        project_id: string;
+        /**
+         * 评论 id（客户端生成 UUID v4；创建、回复、编辑、删除都用它，等于 `GET /api/project/comment` 返回的 `id`；与 `GET /api/project/image` 里 `versions[].comments[].id` 不是同一套）。
+         */
+        comment_id: string;
+        /**
+         * 新的纯文本正文。
+         */
+        content?: string;
+        /**
+         * 新的富文本 HTML 正文。
+         */
+        content_rich_text?: string;
+        /**
+         * 被 @ 的用户 id 列表。
+         */
+        users_id?: Array<string>;
+        /**
+         * 根评论锚点相对画板的 x（0~1）。
+         */
+        position_x?: number;
+        /**
+         * 根评论锚点相对画板的 y（0~1）。
+         */
+        position_y?: number;
+        /**
+         * 作用未验证（UNVERIFIED），编辑根评论时原样回传。
+         *
+         * @deprecated
+         */
+        scale_x?: number;
+        /**
+         * 作用未验证（UNVERIFIED），编辑根评论时原样回传。
+         *
+         * @deprecated
+         */
+        scale_y?: number;
+        /**
+         * 实测固定为 0.0，没有作用（UNVERIFIED），编辑根评论时原样回传。
+         *
+         * @deprecated
+         */
+        width?: number;
+        /**
+         * 实测固定为 0.0，没有作用（UNVERIFIED），编辑根评论时原样回传。
+         *
+         * @deprecated
+         */
+        height?: number;
+        /**
+         * 团队 id；样本传了。
+         */
+        team_id?: string;
+        /**
+         * Axure/响应式页面 id；作用未验证（UNVERIFIED），编辑根评论时原样回传。
+         *
+         * @deprecated
+         */
+        page_id?: string;
+        /**
+         * 标记已读时传 true。
+         */
+        read?: boolean;
+        /**
+         * 改角标序号时传序号；会过期，已不允许使用。
+         */
+        text?: number;
+        /**
+         * 样本传 1。
+         */
+        update_time?: number;
+        dot_x?: number | string;
+        dot_y?: number | string;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/project/comment';
+};
+
+export type UpdateImageCommentResponses = {
+    /**
+     * {code, msg}
+     */
+    200: StringEnvelope;
+};
+
+export type UpdateImageCommentResponse = UpdateImageCommentResponses[keyof UpdateImageCommentResponses];
+
 export type StoreSchemaReviseData = {
     body?: never;
     headers?: {
@@ -1007,28 +1945,6 @@ export type StoreSchemaReviseResponses = {
 
 export type StoreSchemaReviseResponse = StoreSchemaReviseResponses[keyof StoreSchemaReviseResponses];
 
-export type FetchDesignJsonData = {
-    body?: never;
-    headers?: {
-        'User-Agent'?: string;
-        'request-from'?: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/FigmaJSON58c68e0f43851ec40555a633fcc7e5e2.json';
-};
-
-export type FetchDesignJsonResponses = {
-    /**
-     * 见 docs/lanhu-design-source-format.md
-     */
-    200: {
-        [key: string]: unknown;
-    };
-};
-
-export type FetchDesignJsonResponse = FetchDesignJsonResponses[keyof FetchDesignJsonResponses];
-
 export type ListTeamProjectsData = {
     body: {
         tenantId: string;
@@ -1048,6 +1964,31 @@ export type ListTeamProjectsResponses = {
 };
 
 export type ListTeamProjectsResponse = ListTeamProjectsResponses[keyof ListTeamProjectsResponses];
+
+export type GetUserDetailData = {
+    body?: never;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: {
+        /**
+         * 可选；团队 id。传入时返回该团队相关的 `role`、`seats`、`user_in_team_time` 和团队昵称。
+         */
+        team_id?: string;
+    };
+    url: '/api/account/user/detail';
+};
+
+export type GetUserDetailResponses = {
+    /**
+     * 封套；payload 在 `result` 下
+     */
+    200: EnvelopeOfUserDetail;
+};
+
+export type GetUserDetailResponse = GetUserDetailResponses[keyof GetUserDetailResponses];
 
 export type ListUserTeamsData = {
     body?: never;
@@ -1074,10 +2015,76 @@ export type ListUserTeamsResponses = {
 
 export type ListUserTeamsResponse = ListUserTeamsResponses[keyof ListUserTeamsResponses];
 
+export type ListProjectUsernamesData = {
+    body?: never;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query: {
+        /**
+         * 项目 id。
+         */
+        project_id: string;
+        /**
+         * 团队 id；实测可省略。
+         */
+        team_id?: string;
+    };
+    url: '/api/account/project_usernames';
+};
+
+export type ListProjectUsernamesResponses = {
+    /**
+     * {result: ProjectUser[]}
+     */
+    200: ProjectUsernames;
+};
+
+export type ListProjectUsernamesResponse = ListProjectUsernamesResponses[keyof ListProjectUsernamesResponses];
+
+export type SearchTeamUsersData = {
+    body?: never;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query: {
+        /**
+         * 团队 id。
+         */
+        team_id: string;
+        /**
+         * 搜索关键词；省略或空字符串时返回默认成员列表。
+         */
+        keyword?: string;
+        /**
+         * 页码，从 1 开始；样本为 1。
+         */
+        page_num?: number;
+        /**
+         * 每页条数，必传。不传时后端返回 `records` 为 null 且不报错，属异常。
+         */
+        page_size: number;
+    };
+    url: '/api/dayu/design/globalsearch/user';
+};
+
+export type SearchTeamUsersResponses = {
+    /**
+     * 封套；payload 在 `result` 下
+     */
+    200: EnvelopeOfTeamUserSearchResult;
+};
+
+export type SearchTeamUsersResponse = SearchTeamUsersResponses[keyof SearchTeamUsersResponses];
+
 export type ListCommentAnchorsData = {
     body: {
         /**
-         * 要批量查询的资源定位列表。
+         * 要批量查询的资源定位列表。实测只按 `group_id` / `group_type` 过滤，`resource_id` / `resource_type` 不参与过滤。
          */
         resources: Array<{
             /**
@@ -1085,7 +2092,7 @@ export type ListCommentAnchorsData = {
              */
             resource_id: string;
             /**
-             * 目标资源类型；样本为 7，完整取值语义 UNVERIFIED。
+             * 目标资源类型；样本为 7。实测不参与过滤，完整取值语义 UNVERIFIED。
              *
              * @deprecated
              */
@@ -1095,24 +2102,24 @@ export type ListCommentAnchorsData = {
              */
             group_id: string;
             /**
-             * 分组类型；样本为 7，完整取值语义 UNVERIFIED。
+             * 分组类型；实测必须为 7（其它值返回 code=300「无权限」），完整取值语义 UNVERIFIED。
              *
              * @deprecated
              */
             group_type: number;
         }>;
         /**
-         * 必填；实测省略返回参数错误。样本为 500，Number.MAX_SAFE_INTEGER 可成功提交。
+         * 必填；实测省略返回 code=2「参数错误」。样本为 500，Number.MAX_SAFE_INTEGER 可成功提交。
          */
         per_page: number;
         /**
-         * 可选；样本为 1，语义 UNVERIFIED。实测省略可成功。
+         * 实测传 1 才返回锚点；省略、0、2~12 均返回空列表。前端默认传 1。完整取值语义 UNVERIFIED。
          *
          * @deprecated
          */
         op_status?: number;
         /**
-         * 必填，从 1 开始；实测省略返回参数错误。样本为 1。
+         * 必填，从 1 开始；实测省略返回 code=2「参数错误」。样本为 1。
          */
         page_num: number;
     };
@@ -1133,3 +2140,552 @@ export type ListCommentAnchorsResponses = {
 };
 
 export type ListCommentAnchorsResponse = ListCommentAnchorsResponses[keyof ListCommentAnchorsResponses];
+
+export type ListCommentsByAnchorsData = {
+    body: {
+        /**
+         * 要查询评论的锚点 id 列表。
+         */
+        anchor_ids: Array<string>;
+        /**
+         * 必填；实测省略返回 code=2「参数错误」。样本为 500，Number.MAX_SAFE_INTEGER 可成功提交。
+         */
+        per_page: number;
+        /**
+         * 必填，从 1 开始；实测省略返回 code=2「参数错误」。样本为 1。
+         */
+        page_num: number;
+        /**
+         * 锚点挂载的资源 id，必须与 anchor_ids 对应锚点一致；样本为设计图版本 id。
+         */
+        resource_id: string;
+        /**
+         * 锚点挂载的资源类型，必须与锚点一致；样本为 3（设计图版本）。
+         */
+        resource_type: number;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/comment/v1/comment/multi';
+};
+
+export type ListCommentsByAnchorsResponses = {
+    /**
+     * 封套，payload 在 `result` 下
+     */
+    200: EnvelopeOfCommentMulti;
+};
+
+export type ListCommentsByAnchorsResponse = ListCommentsByAnchorsResponses[keyof ListCommentsByAnchorsResponses];
+
+export type ListCommentsByResourcesData = {
+    body: {
+        /**
+         * 要批量查询的资源定位列表。实测只按 `group_id` / `group_type` 过滤，`resource_id` / `resource_type` 不参与过滤。
+         */
+        resources: Array<{
+            /**
+             * 目标资源 id。
+             */
+            resource_id: string;
+            /**
+             * 目标资源类型；样本为 7。实测不参与过滤，完整取值语义 UNVERIFIED。
+             *
+             * @deprecated
+             */
+            resource_type: number;
+            /**
+             * 资源所属分组 id；样本与 resource_id 相同。
+             */
+            group_id: string;
+            /**
+             * 分组类型；实测必须为 7（其它值返回 code=300「无权限」），完整取值语义 UNVERIFIED。
+             *
+             * @deprecated
+             */
+            group_type: number;
+        }>;
+        /**
+         * 必填；实测省略返回 code=2「参数错误」。样本为 500，Number.MAX_SAFE_INTEGER 可成功提交。
+         */
+        per_page: number;
+        /**
+         * 必填，从 1 开始；实测省略返回 code=2「参数错误」。样本为 1。
+         */
+        page_num: number;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/comment/v1/comment/resource/multi';
+};
+
+export type ListCommentsByResourcesResponses = {
+    /**
+     * 封套，payload 在 `result` 下
+     */
+    200: EnvelopeOfCommentResourceMulti;
+};
+
+export type ListCommentsByResourcesResponse = ListCommentsByResourcesResponses[keyof ListCommentsByResourcesResponses];
+
+export type DeleteCommentData = {
+    body: {
+        /**
+         * 评论或回复 id。
+         */
+        comment_id: string;
+        /**
+         * 评论所属锚点的资源 id。
+         */
+        resource_id: string;
+        /**
+         * 评论所属锚点的资源类型；样本为 3。
+         */
+        resource_type: number;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/comment/v1/comment';
+};
+
+export type DeleteCommentResponses = {
+    /**
+     * 封套，payload 在 `result` 下
+     */
+    200: EnvelopeOfCommentDeleted;
+};
+
+export type DeleteCommentResponse = DeleteCommentResponses[keyof DeleteCommentResponses];
+
+export type CreateCommentData = {
+    body: {
+        /**
+         * 已有锚点 id；给已有锚点评论/回复时必传，新建锚点时不传。
+         */
+        anchor_id?: string;
+        /**
+         * 锚点 UUID；新建锚点时由客户端生成（UUID v4），已有锚点传该锚点的 anchor_uuid。
+         */
+        anchor_uuid: string;
+        /**
+         * 锚点挂载的资源 id；样本为设计图版本 id。
+         */
+        resource_id: string;
+        /**
+         * 锚点挂载的资源类型；样本为 3（设计图版本）。
+         */
+        resource_type: number;
+        /**
+         * 分组 id（项目 id）；新建锚点时传，给已有锚点评论/回复时不传。
+         */
+        group_id?: string;
+        /**
+         * 分组类型，样本为 7；新建锚点时传。
+         */
+        group_type?: number;
+        /**
+         * 父评论 id；回复（type=2）时必传，指向根评论的 comment_id（蓝湖界面不支持嵌套回复；接口不校验，传回复 id 也能成功）。
+         */
+        parent_id?: string;
+        /**
+         * 锚点数据 JSON 字符串（`position`、`position_x`、`position_y`、`image_id`、`version_id`、`user`、`content_text` 等）。
+         */
+        ext_data: string;
+        /**
+         * 评论正文，富文本 HTML（样本形如 `<p>...</p>`）。
+         */
+        comment_text: string;
+        /**
+         * 评论扩展数据 JSON 字符串；样本未观察，前端仅在回复时传（与 ext_data 同结构）。
+         */
+        comment_ext_data?: string;
+        /**
+         * 被 @ 的用户 id 字符串列表（实测形如 `["<user_id>"]`）。评论正文 `comment_text` 里对应 `<span data-type="mention" class="lh-comment-mention" data-id="<user_id>" data-label="<昵称>">@<昵称></span>`；前端从编辑器里这些 mention span 的 `data-id` 收集去重得到 `at_list`。
+         */
+        at_list?: Array<string>;
+        /**
+         * 1 = 根评论，2 = 回复。
+         */
+        type: number;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/comment/v1/comment';
+};
+
+export type CreateCommentResponses = {
+    /**
+     * 封套，payload 在 `result` 下
+     */
+    200: EnvelopeOfCommentCreated;
+};
+
+export type CreateCommentResponse = CreateCommentResponses[keyof CreateCommentResponses];
+
+export type UpdateCommentData = {
+    body: {
+        /**
+         * 评论或回复 id。
+         */
+        comment_id: string;
+        /**
+         * 新的评论正文，富文本 HTML。
+         */
+        comment_text: string;
+        /**
+         * 被 @ 的用户 id 字符串列表（实测形如 `["<user_id>"]`）。评论正文 `comment_text` 里对应 `<span data-type="mention" class="lh-comment-mention" data-id="<user_id>" data-label="<昵称>">@<昵称></span>`；前端从编辑器里这些 mention span 的 `data-id` 收集去重得到 `at_list`。
+         */
+        at_list?: Array<string>;
+        /**
+         * 锚点挂载的资源 id（与该评论所属锚点一致）；样本为设计图版本 id。
+         */
+        resource_id: string;
+        /**
+         * 锚点挂载的资源类型；样本为 3（设计图版本）。
+         */
+        resource_type: number;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/comment/v1/comment';
+};
+
+export type UpdateCommentResponses = {
+    /**
+     * 封套，payload 在 `result` 下
+     */
+    200: EnvelopeOfCommentUpdated;
+};
+
+export type UpdateCommentResponse = UpdateCommentResponses[keyof UpdateCommentResponses];
+
+export type DeleteCommentAnchorData = {
+    body: {
+        /**
+         * 锚点 id。
+         */
+        anchor_id: string;
+        /**
+         * 锚点挂载的资源 id（与锚点一致）。
+         */
+        resource_id: string;
+        /**
+         * 锚点挂载的资源类型；样本为 3。
+         */
+        resource_type: number;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/comment/v1/anchor';
+};
+
+export type DeleteCommentAnchorResponses = {
+    /**
+     * 封套，payload 在 `result` 下
+     */
+    200: EnvelopeOfCommentAnchorDeleted;
+};
+
+export type DeleteCommentAnchorResponse = DeleteCommentAnchorResponses[keyof DeleteCommentAnchorResponses];
+
+export type UpdateCommentAnchorData = {
+    body: {
+        /**
+         * 锚点 id。
+         */
+        anchor_id: string;
+        /**
+         * 锚点当前挂载的资源 id（与锚点一致）；样本为设计图版本 id。
+         */
+        resource_id: string;
+        /**
+         * 锚点挂载的资源类型；样本为 3（设计图版本）。
+         */
+        resource_type: number;
+        /**
+         * 操作状态；样本为 1，语义 UNVERIFIED。
+         *
+         * @deprecated
+         */
+        op_status: number;
+        /**
+         * 锚点数据 JSON 字符串（整段覆盖）：position、position_x、position_y、image_id、version_id、user、content_text、comment_id 等。
+         */
+        ext_data: string;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/comment/v1/anchor';
+};
+
+export type UpdateCommentAnchorResponses = {
+    /**
+     * 封套，payload 在 `result` 下
+     */
+    200: EnvelopeOfCommentAnchorUpdated;
+};
+
+export type UpdateCommentAnchorResponse = UpdateCommentAnchorResponses[keyof UpdateCommentAnchorResponses];
+
+export type UpdateCommentAnchorResourceData = {
+    body: {
+        /**
+         * 锚点 id。
+         */
+        anchor_id: string;
+        /**
+         * 换绑前的资源 id（锚点当前 resource_id）。
+         */
+        old_resource_id: string;
+        /**
+         * 换绑前的资源类型。
+         */
+        old_resource_type: number;
+        /**
+         * 换绑后的资源 id；拖到设计图时为该图 latestVersion。
+         */
+        new_resource_id: string;
+        /**
+         * 换绑后的资源类型；拖到设计图为 3、文字卡片 6、空白画布 7。
+         */
+        new_resource_type: number;
+        /**
+         * 按新资源重新算过的锚点数据 JSON 字符串。
+         */
+        ext_data: string;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/comment/v1/anchor/resource';
+};
+
+export type UpdateCommentAnchorResourceResponses = {
+    /**
+     * 封套，payload 在 `result` 下
+     */
+    200: EnvelopeOfCommentAnchorResourceUpdated;
+};
+
+export type UpdateCommentAnchorResourceResponse = UpdateCommentAnchorResourceResponses[keyof UpdateCommentAnchorResourceResponses];
+
+export type BatchUpdateCommentAnchorsData = {
+    body: Array<{
+        /**
+         * 锚点 id。
+         */
+        anchor_id: string;
+        /**
+         * 锚点当前挂载的资源 id（与锚点一致）；样本为设计图版本 id。
+         */
+        resource_id: string;
+        /**
+         * 锚点挂载的资源类型；样本为 3（设计图版本）。
+         */
+        resource_type: number;
+        /**
+         * 操作状态；样本为 1，语义 UNVERIFIED。
+         *
+         * @deprecated
+         */
+        op_status: number;
+        /**
+         * 锚点数据 JSON 字符串（整段覆盖）：position、position_x、position_y、image_id、version_id、user、content_text、comment_id 等。
+         */
+        ext_data: string;
+    }>;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/comment/v2/anchor';
+};
+
+export type BatchUpdateCommentAnchorsResponses = {
+    /**
+     * 封套，payload 在 `result` 下
+     */
+    200: EnvelopeOfCommentAnchorBatchUpdated;
+};
+
+export type BatchUpdateCommentAnchorsResponse = BatchUpdateCommentAnchorsResponses[keyof BatchUpdateCommentAnchorsResponses];
+
+export type GetUnreadMessageCountData = {
+    body?: never;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: {
+        /**
+         * 统计来源：`all`（默认）/ `team` / `project` / `ts` / `company`。返回对象的 key 与传入值相同。
+         */
+        source_type?: string;
+        /**
+         * 团队 id。
+         */
+        tenant_id?: string;
+        /**
+         * 项目 id；`source_type=project` 时用于限定到具体项目，省略时统计团队全部项目。
+         */
+        project_id?: string;
+        /**
+         * 消息模板类别：`all` / `image` / `comment_image` / `product` / `comment_product` / `bookmark`；不传等同 `all`，未知值返回 0。
+         */
+        template_type?: string;
+        /**
+         * 模板子类；样本为 `all`，实测其它值无变化（UNVERIFIED）。
+         */
+        template_sub_type?: string;
+    };
+    url: '/api/msg_center/server/unread_count';
+};
+
+export type GetUnreadMessageCountResponses = {
+    /**
+     * 封套；payload 在 `result` 下
+     */
+    200: EnvelopeOfUnreadCount;
+};
+
+export type GetUnreadMessageCountResponse = GetUnreadMessageCountResponses[keyof GetUnreadMessageCountResponses];
+
+export type ListMessagesData = {
+    body?: never;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query: {
+        /**
+         * 消息状态：`all` / `unread` / `history`。必填，缺失或非法返回 code=19991。
+         */
+        state: string;
+        /**
+         * 消息来源：`ts` / `team` / `project` / `company`。必填，缺失或非法（包括 `all`）返回 code=19991。
+         */
+        source_type: string;
+        /**
+         * 页码，从 1 开始；必须为正整数（0 报 code=19991）；省略默认 1。
+         */
+        page?: number;
+        /**
+         * 每页条数，实测 1~100 可用（101 及以上报 code=19991）；省略或 0 时默认 10。
+         */
+        page_size?: number;
+        /**
+         * 团队 id。
+         */
+        tenant_id?: string;
+        /**
+         * 项目 id；`source_type=project` 时限定到该项目。
+         */
+        project_id?: string;
+        /**
+         * 是否只看与我相关的消息（`true` / `false`）。
+         */
+        about_me?: string;
+        /**
+         * 按模板类别过滤：`image` / `comment_image` / `product` / `comment_product` / `bookmark` 等；不传返回全部。
+         */
+        template_type?: string;
+        /**
+         * 模板子类筛选；具体取值未穷举，样本中未见过滤效果（UNVERIFIED）。
+         */
+        template_sub_type?: string;
+        /**
+         * 评论类型筛选；样本为 `image`，未见过滤效果（UNVERIFIED）。
+         */
+        comment_type?: string;
+    };
+    url: '/api/msg_center/server/msg_list';
+};
+
+export type ListMessagesResponses = {
+    /**
+     * 封套；payload 在 `result` 下
+     */
+    200: EnvelopeOfMessageList;
+};
+
+export type ListMessagesResponse = ListMessagesResponses[keyof ListMessagesResponses];
+
+export type MarkMessagesReadData = {
+    body: {
+        /**
+         * 消息来源：`ts` / `team` / `project` / `company` / `all` / `banner`（服务端校验失败时返回的允许列表）。必填，缺失或非法返回 code=19991。
+         */
+        source_type: string;
+        /**
+         * `true` 标记全部已读；`false` 按 `msg_ids` 标记单条已读。
+         */
+        read_all?: boolean;
+        /**
+         * 要标记已读的消息 id 列表；`read_all=false` 且为空或缺失返回 code=10001「read mark params error」（未知 id 仍返回成功）。
+         */
+        msg_ids?: Array<string>;
+        /**
+         * 团队 id；用于限定标记范围。
+         */
+        tenant_id?: string;
+        /**
+         * 项目 id；用于限定标记范围。
+         */
+        project_id?: string;
+        /**
+         * 模板类型过滤，如 `image` / `comment` / `bookmark` / `product`（未穷举）。
+         */
+        template_type?: string;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/msg_center/server/mark_read';
+};
+
+export type MarkMessagesReadResponses = {
+    /**
+     * 封套；payload 在 `result` 下
+     */
+    200: EnvelopeOfMessageMarkRead;
+};
+
+export type MarkMessagesReadResponse = MarkMessagesReadResponses[keyof MarkMessagesReadResponses];
