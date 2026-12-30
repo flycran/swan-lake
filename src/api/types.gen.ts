@@ -1695,28 +1695,6 @@ export type StoreSchemaReviseResponses = {
 
 export type StoreSchemaReviseResponse = StoreSchemaReviseResponses[keyof StoreSchemaReviseResponses];
 
-export type FetchDesignJsonData = {
-    body?: never;
-    headers?: {
-        'User-Agent'?: string;
-        'request-from'?: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/FigmaJSON58c68e0f43851ec40555a633fcc7e5e2.json';
-};
-
-export type FetchDesignJsonResponses = {
-    /**
-     * 见 docs/lanhu-design-source-format.md
-     */
-    200: {
-        [key: string]: unknown;
-    };
-};
-
-export type FetchDesignJsonResponse = FetchDesignJsonResponses[keyof FetchDesignJsonResponses];
-
 export type ListTeamProjectsData = {
     body: {
         tenantId: string;

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BatchUpdateCommentAnchorsData, BatchUpdateCommentAnchorsResponses, CreateCommentData, CreateCommentResponses, CreateImageCommentData, CreateImageCommentResponses, DeleteCommentAnchorData, DeleteCommentAnchorResponses, DeleteCommentData, DeleteCommentResponses, DeleteImageCommentData, DeleteImageCommentResponses, FetchDesignJsonData, FetchDesignJsonResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, GetUserDetailData, GetUserDetailResponses, ListCommentAnchorsData, ListCommentAnchorsResponses, ListCommentsByAnchorsData, ListCommentsByAnchorsResponses, ListCommentsByResourcesData, ListCommentsByResourcesResponses, ListImageCommentsData, ListImageCommentsResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, ListProjectUsernamesData, ListProjectUsernamesResponses, ListTeamProjectsData, ListTeamProjectsResponses, ListUserTeamsData, ListUserTeamsResponses, SearchTeamUsersData, SearchTeamUsersResponses, StoreSchemaReviseData, StoreSchemaReviseResponses, UpdateCommentAnchorData, UpdateCommentAnchorResourceData, UpdateCommentAnchorResourceResponses, UpdateCommentAnchorResponses, UpdateCommentData, UpdateCommentResponses, UpdateImageCommentData, UpdateImageCommentResponses } from './types.gen';
+import type { BatchUpdateCommentAnchorsData, BatchUpdateCommentAnchorsResponses, CreateCommentData, CreateCommentResponses, CreateImageCommentData, CreateImageCommentResponses, DeleteCommentAnchorData, DeleteCommentAnchorResponses, DeleteCommentData, DeleteCommentResponses, DeleteImageCommentData, DeleteImageCommentResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, GetUserDetailData, GetUserDetailResponses, ListCommentAnchorsData, ListCommentAnchorsResponses, ListCommentsByAnchorsData, ListCommentsByAnchorsResponses, ListCommentsByResourcesData, ListCommentsByResourcesResponses, ListImageCommentsData, ListImageCommentsResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, ListProjectUsernamesData, ListProjectUsernamesResponses, ListTeamProjectsData, ListTeamProjectsResponses, ListUserTeamsData, ListUserTeamsResponses, SearchTeamUsersData, SearchTeamUsersResponses, StoreSchemaReviseData, StoreSchemaReviseResponses, UpdateCommentAnchorData, UpdateCommentAnchorResourceData, UpdateCommentAnchorResourceResponses, UpdateCommentAnchorResponses, UpdateCommentData, UpdateCommentResponses, UpdateImageCommentData, UpdateImageCommentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -198,23 +198,6 @@ export const updateImageComment = <ThrowOnError extends boolean = false>(options
 export const storeSchemaRevise = <ThrowOnError extends boolean = false>(options: Options<StoreSchemaReviseData, ThrowOnError>): RequestResult<StoreSchemaReviseResponses, unknown, ThrowOnError> => (options.client ?? client).get<StoreSchemaReviseResponses, unknown, ThrowOnError>({
     security: [{ name: 'Cookie', type: 'apiKey' }],
     url: '/api/dds/image/store_schema_revise',
-    ...options
-});
-
-/**
- * 设计源数据 JSON（URL 来自 versions[].json_url，非固定路径）
- *
- * 不是固定路径：`versions[].json_url` 是绝对签名 URL。
- * 用普通 GET 抓取；主机必须是受批准的蓝湖源之一
- * （lanhuapp.com / *.lanhuapp.com / lanhu.oss-cn-beijing.aliyuncs.com /
- * lanhu-dds-backend.oss-cn-beijing.aliyuncs.com），此为主机范围凭证规则。
- * 内容即 docs/lanhu-design-source-format.md 所描述的设计源数据文档。
- * 此 path 项仅用于说明传输方式，"/resource/json_url" 不是字面路径。
- *
- */
-export const fetchDesignJson = <ThrowOnError extends boolean = false>(options?: Options<FetchDesignJsonData, ThrowOnError>): RequestResult<FetchDesignJsonResponses, unknown, ThrowOnError> => (options?.client ?? client).get<FetchDesignJsonResponses, unknown, ThrowOnError>({
-    security: [{ name: 'Cookie', type: 'apiKey' }],
-    url: '/FigmaJSON58c68e0f43851ec40555a633fcc7e5e2.json',
     ...options
 });
 

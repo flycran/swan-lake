@@ -1417,99 +1417,11 @@
         "x-run-in-apifox": "https://app.apifox.com/web/project/9081125/apis/api-540598320-run"
       }
     },
-    "/FigmaJSON58c68e0f43851ec40555a633fcc7e5e2.json": {
-      "get": {
-        "summary": "设计源数据 JSON（URL 来自 versions[].json_url，非固定路径）",
-        "deprecated": false,
-        "description": "不是固定路径：`versions[].json_url` 是绝对签名 URL。\n用普通 GET 抓取；主机必须是受批准的蓝湖源之一\n（lanhuapp.com / *.lanhuapp.com / lanhu.oss-cn-beijing.aliyuncs.com /\nlanhu-dds-backend.oss-cn-beijing.aliyuncs.com），此为主机范围凭证规则。\n内容即 docs/lanhu-design-source-format.md 所描述的设计源数据文档。\n此 path 项仅用于说明传输方式，\"/resource/json_url\" 不是字面路径。\n",
-        "operationId": "fetchDesignJson",
-        "tags": [
-          "resources"
-        ],
-        "parameters": [
-          {
-            "name": "User-Agent",
-            "in": "header",
-            "description": "",
-            "required": false,
-            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
-            "schema": {
-              "type": "string",
-              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
-            }
-          },
-          {
-            "name": "request-from",
-            "in": "header",
-            "description": "",
-            "required": false,
-            "example": "web",
-            "schema": {
-              "type": "string",
-              "default": "web"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "x-apifox-ordering": 0,
-            "description": "设计源数据 JSON 文档",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "见 docs/lanhu-design-source-format.md",
-                  "x-apifox-orders": [],
-                  "properties": {},
-                  "x-apifox-ignore-properties": []
-                }
-              }
-            },
-            "headers": {}
-          }
-        },
-        "security": [
-          {
-            "LanhuSessionCookie": [],
-            "x-apifox": {
-              "schemeGroups": [
-                {
-                  "id": "Vv3dHzEvMHmER1CXh_4k6",
-                  "schemeIds": [
-                    "LanhuSessionCookie"
-                  ]
-                }
-              ],
-              "required": true,
-              "use": {
-                "id": "Vv3dHzEvMHmER1CXh_4k6",
-                "configs": {
-                  "LanhuSessionCookie": {
-                    "authConfigs": {
-                      "x-apifox": {
-                        "value": "{{apiKey}}"
-                      }
-                    }
-                  }
-                }
-              },
-              "scopes": {
-                "Vv3dHzEvMHmER1CXh_4k6": {
-                  "LanhuSessionCookie": []
-                }
-              }
-            }
-          }
-        ],
-        "x-apifox-folder": "resources",
-        "x-apifox-status": "released",
-        "x-run-in-apifox": "https://app.apifox.com/web/project/9081125/apis/api-542916937-run"
-      }
-    },
     "/workbench/api/workbench/abstractfile/list": {
       "post": {
         "summary": "获取团队下的所有项目",
         "operationId": "listTeamProjects",
+        "x-operation-kind": "query",
         "deprecated": false,
         "description": "",
         "tags": [
@@ -2050,6 +1962,7 @@
         "deprecated": false,
         "description": "读取型 POST；分页参数在请求体中，payload 在 `result` 下。\n请求的 `resources` 实测只按 `group_id` / `group_type` 过滤：`resource_id` / `resource_type` 传 image id、版本 id 或项目 id 都返回同一批锚点；`group_type` 不是 7 时返回 code=300「无权限」。\n`op_status` 传 1 才返回锚点（省略、0、2~12 均返回空列表），前端默认传 1；完整取值语义 UNVERIFIED。\n响应中的锚点可能挂在版本资源（观察到 `resource_type=3`）或分组资源（观察到 `resource_type=7`）上。锚点对应的设计图被删除后锚点仍会返回；锚点移动/换绑资源时 `ext_data` 里的 `position`、`image_id`、`version_id` 等会随之更新，但 `ext_data.content_text` 是创建时写死的文本快照、编辑评论后不更新，评论正文需另取 `/api/comment/v1/comment/multi` 或 `/api/comment/v1/comment/resource/multi`。\n",
         "operationId": "listCommentAnchors",
+        "x-operation-kind": "query",
         "tags": [
           "comment"
         ],
@@ -2209,6 +2122,7 @@
         "deprecated": false,
         "description": "读取型 POST；分页参数在请求体中，payload 在 `result` 下。\n按 `anchor_ids` 批量查询评论，`comments` 里混排根评论（`type=1`）和回复（`type=2`，带 `parent_id` 指向根评论的 `comment_id`）；蓝湖界面不支持嵌套回复。\n`resource_id` / `resource_type` 必填且必须与锚点自身的 `resource_id` / `resource_type` 一致（样本为版本 id + 3），缺失或不一致返回 code=101「获取评论失败」；锚点对应的设计图已删除时返回 code=300「无权限」，此时可改用 `/api/comment/v1/comment/resource/multi` 取评论。\n正文在 `comment_text`（富文本 HTML）；锚点 `ext_data.content_text` 是创建时快照、编辑后不更新（`ext_data` 里的位置等锚点信息会随锚点移动更新），不能当正文。\n",
         "operationId": "listCommentsByAnchors",
+        "x-operation-kind": "query",
         "tags": [
           "comment"
         ],
@@ -2344,6 +2258,7 @@
         "deprecated": false,
         "description": "读取型 POST；分页参数在请求体中，payload 在 `result` 下。\n一次返回 `anchors`（`CommentAnchor`）与这些锚点下的 `comments`（`CommentItem`，含回复），`count` 为锚点数量。\n与 `/api/comment/v1/anchor/multi` 不同：没有 `op_status` 参数，且锚点对应的设计图已删除时仍会返回锚点与评论。\n请求的 `resources` 实测只按 `group_id` / `group_type` 过滤（`group_type` 必须为 7，否则返回空结果）；`resource_id` / `resource_type` 不参与过滤，传版本 id 或项目 id 返回同一批数据。\n`comments` 里 `type=1` 为根评论、`type=2` 为回复（`parent_id` 指向根评论 `comment_id`；蓝湖界面不支持嵌套回复）；前端 SDK 在本地按 `anchor_id` / `comment_id` 组装成树。\n",
         "operationId": "listCommentsByResources",
+        "x-operation-kind": "query",
         "tags": [
           "comment"
         ],

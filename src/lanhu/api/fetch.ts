@@ -1,7 +1,7 @@
 /**
  * 远程 JSON 抓取。
  */
-import type { FetchDesignJsonData, FetchDesignJsonResponses, Options } from '../../api';
+import type { Options } from '../../api';
 import type { RequestResult } from '../../api/client';
 import { client } from '../../api/client.gen';
 import type { CodeMetadataNode } from '../codegen/model';
@@ -37,9 +37,9 @@ const fetchJson = <TData, TDataShape extends { url: string }, ThrowOnError exten
  */
 export const fetchDesignSource = <ThrowOnError extends boolean = false>(
   jsonUrl: string,
-  options?: Options<FetchDesignJsonData, ThrowOnError>,
+  options?: Options<{ url: string }, ThrowOnError>,
 ): RequestResult<DesignSourceUnknown, unknown, ThrowOnError> =>
-  fetchJson<DesignSourceUnknown, FetchDesignJsonData, ThrowOnError>(jsonUrl, options);
+  fetchJson<DesignSourceUnknown, { url: string }, ThrowOnError>(jsonUrl, options);
 
 /** 抓取 Axure 工程 mapping（`versions[].json_url` 指向的文档） */
 export const fetchAxureMapping = <ThrowOnError extends boolean = false>(
