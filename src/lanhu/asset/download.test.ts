@@ -1,15 +1,11 @@
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// client-config 在模块加载时读取环境变量并创建缓存 fetch，须在 import 前完成注入
+// client-config 在模块加载时读取 LANHU_COOKIE，须在 import 前完成注入
 const { fetchMock } = vi.hoisted(() => {
   process.env.LANHU_COOKIE ||= 'test-cookie';
   return { fetchMock: vi.fn() };
 });
-
-vi.mock('../../utils/cache', () => ({
-  createCachedFetch: () => fetchMock,
-}));
 
 import {
   downloadAsset,
@@ -59,6 +55,7 @@ async function size(asset: { data: ArrayBuffer }): Promise<{ width?: number; hei
 }
 
 beforeEach(() => {
+  vi.stubGlobal('fetch', fetchMock);
   fetchMock.mockReset();
   fetchMock.mockImplementation(
     async () =>

@@ -2,10 +2,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DesignComment, ImageCommentList } from '../../api';
-import { getUserDetail, listImageComments, updateImageComment } from '../../api';
+import { getUserDetail, listImageComments, updateImageComment } from '../../api/sdk.gen';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({
+vi.mock('../../api/sdk.gen', () => ({
   getUserDetail: vi.fn(),
   listImageComments: vi.fn(),
   updateImageComment: vi.fn(),
@@ -88,6 +88,7 @@ describe('updateImageCommentTool', () => {
     expect(result.isError).toBeUndefined();
     expect(JSON.parse(result.content[0].text)).toEqual({ comment_id: 'comment-root' });
     expect(mockedApi.updateImageComment).toHaveBeenCalledWith({
+      throwOnError: true,
       body: {
         project_id,
         comment_id: 'comment-root',

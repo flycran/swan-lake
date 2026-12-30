@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getDesignImageInfo } from '../../api';
+import { getDesignImageInfo } from '../../api/sdk.gen';
+import { ApiBusinessError } from '../api/client-config';
 import { loadProductDocument } from './meta';
 
-vi.mock('../../api', () => ({ getDesignImageInfo: vi.fn() }));
+vi.mock('../../api/sdk.gen', () => ({ getDesignImageInfo: vi.fn() }));
 
 const mockedApi = vi.mocked(getDesignImageInfo);
 const projectId = '00000000-0000-4000-8000-000000000001';
@@ -34,19 +35,19 @@ describe('loadProductDocument', () => {
       sourceUrl: 'https://example.test/source',
       mappingUrl: 'https://example.test/mapping',
     });
-    expect(mockedApi).toHaveBeenCalledWith({
-      query: { project_id: projectId, image_id: docId },
-    });
+    expect(mockedApi).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { project_id: projectId, image_id: docId } }),
+    );
   });
 
   it('接口传输失败时透传错误', async () => {
-    mockedApi.mockResolvedValue({ error: new Error('network') } as never);
+    mockedApi.mockRejectedValue(new Error('network'));
 
-    await expect(loadProductDocument(projectId, docId)).rejects.toThrow('接口请求失败');
+    await expect(loadProductDocument(projectId, docId)).rejects.toThrow('network');
   });
 
   it('业务失败时透传服务端 msg', async () => {
-    mockedApi.mockResolvedValue({ data: { code: '10009', msg: '文档不存在' } } as never);
+    mockedApi.mockRejectedValue(new ApiBusinessError('10009', '文档不存在'));
 
     await expect(loadProductDocument(projectId, docId)).rejects.toThrow('文档不存在');
   });

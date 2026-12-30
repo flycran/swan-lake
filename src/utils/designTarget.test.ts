@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../api', () => ({ listProjectImages: vi.fn() }));
+vi.mock('../api/sdk.gen', () => ({ listProjectImages: vi.fn() }));
 
-import { listProjectImages } from '../api';
+import { listProjectImages } from '../api/sdk.gen';
 import { DuplicateImageNameError, resolveImageTarget } from './designTarget';
 
 const mocked = vi.mocked(listProjectImages);

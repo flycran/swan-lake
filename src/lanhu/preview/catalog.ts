@@ -1,11 +1,14 @@
 /**
  * 预览页使用的工作台目录：团队 → 项目（文件夹展平）→ 分组 → 设计图。
- *
- * 直接读取蓝湖 API；GET 响应由 API 客户端的 fetch 缓存统一处理，这里不再单独缓存。
  */
 import type { TeamSummary } from '../../api';
-import { listProjectImages, listProjectSectors, listTeamProjects, listUserTeams } from '../../api';
-import { unwrap } from '../../utils/request-result-helpers';
+import {
+  listProjectImagesOptions,
+  listProjectSectorsOptions,
+  listTeamProjectsOptions,
+  listUserTeamsOptions,
+} from '../../api/@tanstack/react-query.gen';
+import { read } from '../api/query-client';
 import type { Catalog, CatalogProject, CatalogSector, CatalogTeam } from './types';
 
 const UNGROUPED_SECTOR_ID = '__ungrouped__';
@@ -13,7 +16,7 @@ const UNGROUPED_SECTOR_NAME = '未分组';
 
 /** 读取目录。 */
 export async function loadCatalog(): Promise<Catalog> {
-  const teams = unwrap(await listUserTeams({ query: { need_open_related: 'true' } })).result;
+  const teams = (await read(listUserTeamsOptions({ query: { need_open_related: 'true' } }))).result;
   return { teams: await Promise.all(teams.map(loadTeam)) };
 }
 
@@ -42,7 +45,8 @@ async function collectProjects(
   parentId: number,
   folderPath: string,
 ): Promise<ProjectSeed[]> {
-  const files = unwrap(await listTeamProjects({ body: { tenantId: teamId, parentId } })).data;
+  const files = (await read(listTeamProjectsOptions({ body: { tenantId: teamId, parentId } })))
+    .data;
   const projects: ProjectSeed[] = [];
   for (const file of files) {
     if (file.sourceType === 'dc_prj') {
@@ -59,15 +63,15 @@ async function collectProjects(
 
 /** 读取项目的设计图并按蓝湖分组归类；不在任何分组里的归入“未分组” */
 async function loadProjectSectors(projectId: string): Promise<CatalogSector[]> {
-  const [imagesResult, sectorsResult] = await Promise.all([
-    listProjectImages({ query: { project_id: projectId, dds_status: '1' } }),
-    listProjectSectors({ query: { project_id: projectId } }),
+  const [imagesBody, sectorsBody] = await Promise.all([
+    read(listProjectImagesOptions({ query: { project_id: projectId, dds_status: '1' } })),
+    read(listProjectSectorsOptions({ query: { project_id: projectId } })),
   ]);
 
-  const images = unwrap(imagesResult)
-    .data.images.filter((image) => image.type !== 'card' && image.sub_type !== 'card_link')
+  const images = imagesBody.data.images
+    .filter((image) => image.type !== 'card' && image.sub_type !== 'card_link')
     .map((image) => ({ id: image.id, name: image.name }));
-  const sectors = unwrap(sectorsResult).data.sectors;
+  const sectors = sectorsBody.data.sectors;
 
   const sectorIdByImageId = new Map<string, string>();
   for (const sector of sectors) {

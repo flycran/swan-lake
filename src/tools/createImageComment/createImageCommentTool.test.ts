@@ -2,11 +2,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DesignComment, EnvelopeOfProjectImages, ImageCommentList } from '../../api';
-import { createImageComment, listImageComments, listProjectImages } from '../../api';
+import { createImageComment, listImageComments, listProjectImages } from '../../api/sdk.gen';
 import { loadDesignTree } from '../../lanhu/design/load';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({
+vi.mock('../../api/sdk.gen', () => ({
   createImageComment: vi.fn(),
   listImageComments: vi.fn(),
   listProjectImages: vi.fn(),
@@ -110,6 +110,7 @@ describe('createImageCommentTool', () => {
     expect(payload.comment_id).toMatch(/^[0-9a-f-]{36}$/);
 
     expect(mockedApi.createImageComment).toHaveBeenCalledWith({
+      throwOnError: true,
       body: {
         comment_id: payload.comment_id,
         image_id,
@@ -145,6 +146,7 @@ describe('createImageCommentTool', () => {
     expect(result.isError).toBeUndefined();
     const payload = JSON.parse(result.content[0].text);
     expect(mockedApi.createImageComment).toHaveBeenCalledWith({
+      throwOnError: true,
       body: {
         comment_id: payload.comment_id,
         image_id,
@@ -211,6 +213,7 @@ describe('createImageCommentTool', () => {
 
     expect(result.isError).toBeUndefined();
     expect(mockedApi.createImageComment).toHaveBeenCalledWith({
+      throwOnError: true,
       body: expect.objectContaining({
         position_x: 400 / 1440,
         position_y: 200 / 1160,

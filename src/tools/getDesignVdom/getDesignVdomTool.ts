@@ -38,7 +38,7 @@ const inputSchema = z.object({
     .enum(['none', 'unread', 'read', 'all'])
     .default('unread')
     .describe(
-      '评论返回模式：none 不返回评论；unread（默认）只返回未读，read 只返回已读，all 返回全部并额外输出 read',
+      '评论返回模式：none 不返回评论；unread（默认）只返回未读，read 只返回已读，all 返回全部并额外输出 read；已读只对根评论有效，回复无法标记已读',
     ),
   css_vars,
   no_cache,
@@ -84,7 +84,7 @@ function toVdomReply(
   const date = new Date(comment.create_time * 1000).toISOString();
   const value: VdomReply = {
     id: comment.id,
-    name: comment.user.name,
+    name: comment.user.nickname || comment.user.name,
     content: normalizeImageCommentText(comment),
     date,
     from_self: comment.user.id === currentUserId,

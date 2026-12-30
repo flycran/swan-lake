@@ -2,14 +2,14 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DesignComment } from '../../api';
-import { getUserDetail, listImageComments } from '../../api';
+import { getUserDetail, listImageComments } from '../../api/sdk.gen';
 import { downloadDesignImage } from '../../lanhu/asset/download';
 import { loadDesignTree } from '../../lanhu/design/load';
 import type { SketchColor, SketchTextStyle } from '../../lanhu/design/model';
 import type { SketchLayerNode } from '../../lanhu/design/tree';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({ getUserDetail: vi.fn(), listImageComments: vi.fn() }));
+vi.mock('../../api/sdk.gen', () => ({ getUserDetail: vi.fn(), listImageComments: vi.fn() }));
 vi.mock('../../lanhu/design/load', () => ({ loadDesignTree: vi.fn() }));
 vi.mock('../../lanhu/asset/download', () => ({ downloadDesignImage: vi.fn() }));
 
@@ -79,7 +79,7 @@ const designComment = (props: Partial<DesignComment> & { id: string }): DesignCo
   position_y: 0.6526312399980496,
   read: false,
   replies: [],
-  user: { id: 'user', name: '张三', nickname: '张三', avatar: '', color: 'purple' },
+  user: { id: 'user', name: '张三.星宿', nickname: '张三', avatar: '', color: 'purple' },
   version: { version_id: 'version', version_info: '版本1' },
   ...props,
 });
@@ -377,9 +377,11 @@ describe('getDesignVdomTool', () => {
       content: '@[Flycran](3f2504e0-4f89-41d3-9a0c-0305e82c3301) 提及回复',
       replies: [{ id: 'placeholder', content: '画板内评论' }],
     });
-    expect(mockedListComments).toHaveBeenCalledWith({
-      query: { image_id: imageId, all: 'true', page: 1, pageSize: 10000 },
-    });
+    expect(mockedListComments).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: { image_id: imageId, all: 'true', page: 1, pageSize: 10000 },
+      }),
+    );
   });
 
   it('只保留当前版本的评论（接口 vid 不生效，本地按 version.version_id 过滤）', async () => {

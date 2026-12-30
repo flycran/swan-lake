@@ -2,10 +2,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DesignComment, ImageCommentList } from '../../api';
-import { deleteImageComment, getUserDetail, listImageComments } from '../../api';
+import { deleteImageComment, getUserDetail, listImageComments } from '../../api/sdk.gen';
+import { ApiBusinessError } from '../../lanhu/api/client-config';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({
+vi.mock('../../api/sdk.gen', () => ({
   deleteImageComment: vi.fn(),
   getUserDetail: vi.fn(),
   listImageComments: vi.fn(),
@@ -70,6 +71,7 @@ describe('deleteImageCommentTool', () => {
     expect(result.isError).toBeUndefined();
     expect(JSON.parse(result.content[0].text)).toEqual({ deleted: true, comment_id: 'comment-1' });
     expect(mockedApi.deleteImageComment).toHaveBeenCalledWith({
+      throwOnError: true,
       query: { comment_id: 'comment-1', image_id, project_id, update_time: 1 },
     });
   });
@@ -99,9 +101,9 @@ describe('deleteImageCommentTool', () => {
   });
 
   it('接口返回 10012 时透出错误', async () => {
-    mockedApi.deleteImageComment.mockResolvedValue({
-      data: { code: '10012', msg: 'Comment is empty or not allowed' },
-    } as never);
+    mockedApi.deleteImageComment.mockRejectedValue(
+      new ApiBusinessError('10012', 'Comment is empty or not allowed'),
+    );
 
     const result = await callTool({ project_id, image_id, comment_id: 'comment-1' });
 

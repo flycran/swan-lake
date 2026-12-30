@@ -2,10 +2,8 @@
  * 总看板评论（`/api/comment/v1/*`）的读取辅助。
  */
 import type { CommentAnchor, CommentItem } from '../../api';
-import { listCommentsByResources } from '../../api';
-import { runWithoutCacheRead } from '../../utils/cache';
-import { unwrap } from '../../utils/request-result-helpers';
-import { invalidateCachedResponses } from '../api/client-config';
+import { listCommentsByResourcesOptions } from '../../api/@tanstack/react-query.gen';
+import { invalidateOperations, read, runWithoutCacheRead } from '../api/query-client';
 
 /** 项目级查询一次取回全部锚点与评论；契约没有 all / no-limit 参数。 */
 const PER_PAGE = Number.MAX_SAFE_INTEGER;
@@ -17,8 +15,8 @@ export interface ProjectComments {
 
 /** 读取项目全部总看板评论（锚点 + 根评论/回复）。 */
 export async function loadProjectComments(projectId: string): Promise<ProjectComments> {
-  const result = unwrap(
-    await listCommentsByResources({
+  const body = await read(
+    listCommentsByResourcesOptions({
       body: {
         resources: [
           { resource_id: projectId, resource_type: 7, group_id: projectId, group_type: 7 },
@@ -27,8 +25,8 @@ export async function loadProjectComments(projectId: string): Promise<ProjectCom
         page_num: 1,
       },
     }),
-  ).result;
-  return { anchors: result.anchors, comments: result.comments };
+  );
+  return { anchors: body.result.anchors, comments: body.result.comments };
 }
 
 /** 写操作前重新读取评论：跳过缓存读取，避免刚创建的评论被旧缓存挡住。 */
@@ -38,11 +36,7 @@ export function loadFreshProjectComments(projectId: string): Promise<ProjectComm
 
 /** 写完评论后让总看板评论的读缓存失效。 */
 export function invalidateBoardCommentCache(): void {
-  invalidateCachedResponses([
-    '/api/comment/v1/anchor/multi',
-    '/api/comment/v1/comment/multi',
-    '/api/comment/v1/comment/resource/multi',
-  ]);
+  invalidateOperations(['listCommentAnchors', 'listCommentsByAnchors', 'listCommentsByResources']);
 }
 
 export interface LocatedBoardComment {

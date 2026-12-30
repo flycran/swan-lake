@@ -547,7 +547,7 @@ export type TeamSummary = {
         code?: string;
     };
     /**
-     * 当前用户昵称。
+     * 当前用户在该团队内的团队昵称（未设置团队昵称时为用户昵称）。
      */
     nickname?: string;
     /**
@@ -624,11 +624,11 @@ export type UserDetail = {
     mobile?: string;
     mobpush_reg_id?: string;
     /**
-     * 用户完整名称。
+     * 用户昵称（账号级名称）。
      */
     name: string;
     /**
-     * 用户昵称；传 `team_id` 时返回团队内昵称，不传时与 `name` 相同（样本）。
+     * 团队昵称；传 `team_id` 时返回该团队内的团队昵称，不传时与 `name` 相同（样本）。
      */
     nickname: string;
     /**
@@ -695,11 +695,11 @@ export type TeamUser = {
      */
     user_id: string;
     /**
-     * 用户名（样本为完整名称，如 `Flycran.星宿`）。
+     * 用户昵称（样本如 `Flycran.星宿11`）。
      */
     username: string;
     /**
-     * 昵称（样本为团队内昵称，如 `Flycran`）。
+     * 团队昵称（样本如 `Flycran`；可能为空字符串）。
      */
     nickname: string;
     /**
@@ -1043,11 +1043,11 @@ export type DesignCommentUser = {
     mobile?: string;
     mobpush_reg_id?: string;
     /**
-     * 用户完整名称。
+     * 用户昵称（账号级名称）。
      */
     name: string;
     /**
-     * 用户昵称。
+     * 团队昵称（可能为空，为空时显示名用 `name`）。
      */
     nickname: string;
     /**
@@ -1144,7 +1144,7 @@ export type DesignComment = {
      */
     position_y: number;
     /**
-     * 当前用户是否已读。
+     * 当前用户是否已读；只对根评论有效（回复无法标记已读），用于按已读状态筛选根评论。
      */
     read?: boolean;
     /**
@@ -1219,13 +1219,13 @@ export type ProjectUser = {
      */
     id: string;
     /**
-     * 用户完整名称，如 `Flycran.星宿`（与 `DesignComment.user.name` 一致）。
+     * 用户昵称，如 `Flycran.星宿11`（与 `DesignComment.user.name` 一致）。
      */
     username: string;
     /**
-     * 团队内昵称，可能为空字符串（未设置团队昵称时可能是账号昵称）；为空时显示名用 `username`。
+     * 团队昵称，可能为空字符串或 null（未设置时）；为空时显示名用 `username`。
      */
-    nickname: string;
+    nickname: string | null;
     /**
      * 头像 URL；样本为 null。
      */
@@ -1245,6 +1245,256 @@ export type ProjectUsernames = {
      * 项目成员列表。
      */
     result: Array<ProjectUser>;
+};
+
+/**
+ * 未读数映射：key 为请求的 `source_type`（`all` / `team` / `project` / `ts` / `company`），value 为对应未读数；实测只返回请求的那个 key。
+ */
+export type UnreadCount = {
+    /**
+     * `source_type=all` 时的未读总数。
+     */
+    all?: number;
+    /**
+     * `source_type=team` 时的未读数。
+     */
+    team?: number;
+    /**
+     * `source_type=project` 时的未读数。
+     */
+    project?: number;
+    /**
+     * `source_type=ts` 时的未读数。
+     */
+    ts?: number;
+    /**
+     * `source_type=company` 时的未读数。
+     */
+    company?: number;
+    [key: string]: number | undefined;
+};
+
+export type EnvelopeOfUnreadCount = StringEnvelope & {
+    result: UnreadCount;
+};
+
+/**
+ * 消息模板里的资源引用（id + name）；目标不适用时是 id/name 都为空字符串的占位对象。
+ */
+export type MessageRef = {
+    /**
+     * 资源 id；不适用时为空字符串。
+     */
+    id: string;
+    /**
+     * 资源名称；不适用时为空字符串。
+     */
+    name: string;
+};
+
+/**
+ * 消息关联的用户信息（操作人 / 被授权人）；不适用时字段为空字符串或 0。
+ */
+export type MessageUserRef = {
+    /**
+     * 动作类型编码（如操作人为 `2001`）；语义 UNVERIFIED。
+     *
+     * @deprecated
+     */
+    action: string;
+    /**
+     * 头像 URL；样本为 null 或空字符串。
+     */
+    avatar: string | null;
+    /**
+     * 头像颜色。
+     */
+    color: string;
+    /**
+     * 邮箱。
+     */
+    email: string;
+    /**
+     * 用户 id。
+     */
+    id: string;
+    /**
+     * 手机号。
+     */
+    mobile: string;
+    /**
+     * 用户显示名。
+     */
+    name: string;
+    /**
+     * 用户类型；样本为 0。
+     */
+    type: number;
+};
+
+/**
+ * 动作变更描述（如重命名/移动前后的值）；样本中 desc / value 均为空字符串。
+ */
+export type MessageAction = {
+    curr?: {
+        desc?: string;
+        value?: string;
+    };
+    new?: {
+        desc?: string;
+        value?: string;
+    };
+};
+
+/**
+ * 跳转目标：params 为跳转定位参数（不适用的字段为空字符串），target_id 为目标类型（如 `image`）。
+ */
+export type MessageLinkTarget = {
+    params?: {
+        team_id?: string;
+        project_id?: string;
+        image_id?: string;
+        image_type?: string;
+        version_id?: string;
+        comment_id?: string;
+        page_id?: string;
+        folder_id?: string;
+    };
+    /**
+     * 跳转目标类型，样本观察到 `image`；不适用时为空字符串。
+     */
+    target_id?: string;
+};
+
+/**
+ * 按目标类型区分的跳转参数集合；未使用的目标为空字符串占位对象。
+ */
+export type MessageLinkInfo = {
+    approve?: MessageLinkTarget;
+    comment?: MessageLinkTarget;
+    folder?: MessageLinkTarget;
+    image?: MessageLinkTarget;
+    /**
+     * 样本中均为 null。
+     */
+    product?: {
+        [key: string]: unknown;
+    } | null;
+    sector?: MessageLinkTarget;
+    target_folder?: MessageLinkTarget;
+    target_image?: MessageLinkTarget;
+    target_sector?: MessageLinkTarget;
+};
+
+/**
+ * 消息模板的渲染与跳转数据。顶层 key 随 `msg_template` 变化：项目消息通常有 `project` / `user`（以及 `action` / `link_addr` / `link_info` / `team`），团队消息只有 `team` / `user`（如 `team_project_delete`）。
+ */
+export type MessageObjs = {
+    /**
+     * 团队/项目引用。
+     */
+    team?: {
+        curr?: MessageRef;
+        folder?: MessageRef;
+        project?: MessageRef;
+        target_folder?: MessageRef;
+    };
+    /**
+     * 项目及其下资源的引用（`curr` 为当前项目）。
+     */
+    project?: {
+        bookmark?: MessageRef;
+        comment?: MessageRef;
+        curr?: MessageRef;
+        image?: MessageRef;
+        /**
+         * 样本中均为 null。
+         */
+        product?: {
+            [key: string]: unknown;
+        } | null;
+        sector?: MessageRef;
+        target_image?: MessageRef;
+        target_sector?: MessageRef;
+    };
+    /**
+     * 消息关联的用户：`operator` 为操作人，`grantee` 为被授权人（部分模板不存在）。
+     */
+    user?: {
+        operator?: MessageUserRef;
+        grantee?: MessageUserRef;
+    };
+    action?: MessageAction;
+    link_addr?: MessageLinkTarget;
+    link_info?: MessageLinkInfo;
+};
+
+export type MessageItem = {
+    /**
+     * 创建时间，Unix 毫秒（13 位时间戳，与评论接口的 Unix 秒不同）。
+     */
+    create_time: number;
+    /**
+     * 消息本身的已读状态（消息中心系统通知的已读），与评论的 `read` 无关；`state=unread` 时均为 false，`state=history` 时均为 true。
+     */
+    is_read: boolean;
+    /**
+     * 自定义扩展字段；样本均为空对象 `{}`。
+     */
+    msg_custom: {
+        [key: string]: unknown;
+    };
+    /**
+     * 消息 id（UUID）。
+     */
+    msg_id: string;
+    /**
+     * 消息模板名，决定消息文案和跳转；样本观察到 `project_comment_new` / `project_comment_reply` / `project_comment_update` / `project_comment_del` / `project_image_new` / `project_image_del` / `project_card_new` / `project_sector_del` / `team_project_delete`，完整取值未穷举。
+     */
+    msg_template: string;
+    msg_objs: MessageObjs;
+    /**
+     * 消息关联的项目 id；project / team 来源的样本均携带。
+     */
+    project_id?: string;
+    /**
+     * 消息关联的项目名称；project / team 来源的样本均携带。
+     */
+    project_name?: string;
+    /**
+     * 团队名称；project 样本为团队名，team 样本为空字符串。
+     */
+    tenant_name?: string;
+    /**
+     * 消息触发人的显示名；样本均携带。
+     */
+    username?: string;
+};
+
+export type MessageList = {
+    /**
+     * 是否还有下一页。
+     */
+    has_next: boolean;
+    /**
+     * 消息列表，按 `create_time` 倒序。
+     */
+    msgs: Array<MessageItem>;
+    /**
+     * 当前筛选条件下的消息总数（不是本页条数）。
+     */
+    total: number;
+};
+
+export type EnvelopeOfMessageList = StringEnvelope & {
+    result: MessageList;
+};
+
+export type EnvelopeOfMessageMarkRead = StringEnvelope & {
+    /**
+     * 固定为空字符串 `""`。
+     */
+    result: string;
 };
 
 export type ListProjectImagesData = {
@@ -1724,7 +1974,7 @@ export type GetUserDetailData = {
     path?: never;
     query?: {
         /**
-         * 可选；团队 id。传入时返回该团队相关的 `role`、`seats`、`user_in_team_time` 和团队内昵称。
+         * 可选；团队 id。传入时返回该团队相关的 `role`、`seats`、`user_in_team_time` 和团队昵称。
          */
         team_id?: string;
     };
@@ -2292,3 +2542,150 @@ export type BatchUpdateCommentAnchorsResponses = {
 };
 
 export type BatchUpdateCommentAnchorsResponse = BatchUpdateCommentAnchorsResponses[keyof BatchUpdateCommentAnchorsResponses];
+
+export type GetUnreadMessageCountData = {
+    body?: never;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: {
+        /**
+         * 统计来源：`all`（默认）/ `team` / `project` / `ts` / `company`。返回对象的 key 与传入值相同。
+         */
+        source_type?: string;
+        /**
+         * 团队 id。
+         */
+        tenant_id?: string;
+        /**
+         * 项目 id；`source_type=project` 时用于限定到具体项目，省略时统计团队全部项目。
+         */
+        project_id?: string;
+        /**
+         * 消息模板类别：`all` / `image` / `comment_image` / `product` / `comment_product` / `bookmark`；不传等同 `all`，未知值返回 0。
+         */
+        template_type?: string;
+        /**
+         * 模板子类；样本为 `all`，实测其它值无变化（UNVERIFIED）。
+         */
+        template_sub_type?: string;
+    };
+    url: '/api/msg_center/server/unread_count';
+};
+
+export type GetUnreadMessageCountResponses = {
+    /**
+     * 封套；payload 在 `result` 下
+     */
+    200: EnvelopeOfUnreadCount;
+};
+
+export type GetUnreadMessageCountResponse = GetUnreadMessageCountResponses[keyof GetUnreadMessageCountResponses];
+
+export type ListMessagesData = {
+    body?: never;
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query: {
+        /**
+         * 消息状态：`all` / `unread` / `history`。必填，缺失或非法返回 code=19991。
+         */
+        state: string;
+        /**
+         * 消息来源：`ts` / `team` / `project` / `company`。必填，缺失或非法（包括 `all`）返回 code=19991。
+         */
+        source_type: string;
+        /**
+         * 页码，从 1 开始；必须为正整数（0 报 code=19991）；省略默认 1。
+         */
+        page?: number;
+        /**
+         * 每页条数，实测 1~100 可用（101 及以上报 code=19991）；省略或 0 时默认 10。
+         */
+        page_size?: number;
+        /**
+         * 团队 id。
+         */
+        tenant_id?: string;
+        /**
+         * 项目 id；`source_type=project` 时限定到该项目。
+         */
+        project_id?: string;
+        /**
+         * 是否只看与我相关的消息（`true` / `false`）。
+         */
+        about_me?: string;
+        /**
+         * 按模板类别过滤：`image` / `comment_image` / `product` / `comment_product` / `bookmark` 等；不传返回全部。
+         */
+        template_type?: string;
+        /**
+         * 模板子类筛选；具体取值未穷举，样本中未见过滤效果（UNVERIFIED）。
+         */
+        template_sub_type?: string;
+        /**
+         * 评论类型筛选；样本为 `image`，未见过滤效果（UNVERIFIED）。
+         */
+        comment_type?: string;
+    };
+    url: '/api/msg_center/server/msg_list';
+};
+
+export type ListMessagesResponses = {
+    /**
+     * 封套；payload 在 `result` 下
+     */
+    200: EnvelopeOfMessageList;
+};
+
+export type ListMessagesResponse = ListMessagesResponses[keyof ListMessagesResponses];
+
+export type MarkMessagesReadData = {
+    body: {
+        /**
+         * 消息来源：`ts` / `team` / `project` / `company` / `all` / `banner`（服务端校验失败时返回的允许列表）。必填，缺失或非法返回 code=19991。
+         */
+        source_type: string;
+        /**
+         * `true` 标记全部已读；`false` 按 `msg_ids` 标记单条已读。
+         */
+        read_all?: boolean;
+        /**
+         * 要标记已读的消息 id 列表；`read_all=false` 且为空或缺失返回 code=10001「read mark params error」（未知 id 仍返回成功）。
+         */
+        msg_ids?: Array<string>;
+        /**
+         * 团队 id；用于限定标记范围。
+         */
+        tenant_id?: string;
+        /**
+         * 项目 id；用于限定标记范围。
+         */
+        project_id?: string;
+        /**
+         * 模板类型过滤，如 `image` / `comment` / `bookmark` / `product`（未穷举）。
+         */
+        template_type?: string;
+    };
+    headers?: {
+        'User-Agent'?: string;
+        'request-from'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/msg_center/server/mark_read';
+};
+
+export type MarkMessagesReadResponses = {
+    /**
+     * 封套；payload 在 `result` 下
+     */
+    200: EnvelopeOfMessageMarkRead;
+};
+
+export type MarkMessagesReadResponse = MarkMessagesReadResponses[keyof MarkMessagesReadResponses];

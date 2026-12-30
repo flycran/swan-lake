@@ -2,6 +2,7 @@ import { readFile, rm } from 'node:fs/promises';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiBusinessError } from '../../lanhu/api/client-config';
 import type { CodeMetadataNode } from '../../lanhu/codegen/model';
 import { createServer } from '../../server';
 
@@ -11,8 +12,8 @@ const { getDesignImageInfoMock, storeSchemaReviseMock, fetchCodeMetadataMock } =
   fetchCodeMetadataMock: vi.fn(),
 }));
 
-vi.mock('../../api', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../api')>();
+vi.mock('../../api/sdk.gen', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/sdk.gen')>();
   return {
     ...actual,
     getDesignImageInfo: getDesignImageInfoMock,
@@ -107,7 +108,7 @@ beforeEach(async () => {
       data: { data_resource_url: schemaUrl },
     },
   });
-  fetchCodeMetadataMock.mockResolvedValue({ data: metadata });
+  fetchCodeMetadataMock.mockResolvedValue(metadata);
   client = await connectClient();
 });
 
@@ -123,10 +124,12 @@ describe('generateDesignCodeTool', () => {
     expect(blocks[1]).toMatch(/^```css\n/);
     expect(blocks[1]).toContain('.lanhu-root {');
     expect(blocks[1]).toContain('background-color: #fff;');
-    expect(getDesignImageInfoMock).toHaveBeenCalledWith({
-      query: { project_id: projectId, image_id: imageId },
-    });
-    expect(storeSchemaReviseMock).toHaveBeenCalledWith({ query: { version_id: versionId } });
+    expect(getDesignImageInfoMock).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { project_id: projectId, image_id: imageId } }),
+    );
+    expect(storeSchemaReviseMock).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { version_id: versionId } }),
+    );
     expect(fetchCodeMetadataMock).toHaveBeenCalledWith(schemaUrl);
   });
 
@@ -176,15 +179,13 @@ describe('generateDesignCodeTool', () => {
   });
 
   it('画板未开启设计图转代码或 schema 不可用时返回错误', async () => {
-    storeSchemaReviseMock.mockResolvedValue({
-      data: { code: '10001', msg: '版本数据不存在' },
-    });
+    storeSchemaReviseMock.mockRejectedValue(new ApiBusinessError('10001', '版本数据不存在'));
 
     const result = await callGenerateDesignCode(client);
     const blocks = textBlocks(result);
 
     expect(result.isError).toBe(true);
-    expect(blocks[0]).toContain('画板未开启设计图转代码或当前版本不可用：版本数据不存在');
+    expect(blocks[0]).toContain('版本数据不存在');
     expect(fetchCodeMetadataMock).not.toHaveBeenCalled();
   });
 

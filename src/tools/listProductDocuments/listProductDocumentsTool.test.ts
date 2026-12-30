@@ -2,10 +2,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvelopeOfProductDocuments } from '../../api';
-import { listProductDocuments } from '../../api';
+import { listProductDocuments } from '../../api/sdk.gen';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({
+vi.mock('../../api/sdk.gen', () => ({
   listProductDocuments: vi.fn(),
 }));
 
@@ -62,9 +62,9 @@ describe('listProductDocumentsTool', () => {
 
     expect(payload.total).toBe(documents.length);
     expect(payload.documents.map((doc: any) => doc.name)).toEqual(['交互文档', '护理培训与考核']);
-    expect(mockedApi.listProductDocuments).toHaveBeenCalledWith({
-      query: { team_id, project_id },
-    });
+    expect(mockedApi.listProductDocuments).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { team_id, project_id } }),
+    );
   });
 
   it('没有文档时返回空列表', async () => {

@@ -10,7 +10,6 @@ import {
 import { buildImageCommentText } from '../../lanhu/comment/text';
 import { getCurrentUserId } from '../../lanhu/comment/user';
 import { ToolError, toolWrap } from '../../tool-result';
-import { unwrap } from '../../utils/request-result-helpers';
 import { image_id_required, no_cache, project_id } from '../../utils/schema';
 import updateImageCommentDescription from './updateImageComment.md' with { type: 'text' };
 
@@ -21,7 +20,9 @@ const inputSchema = z.object({
   content: z
     .string()
     .min(1)
-    .describe('新的正文；@ 提及写成 @[昵称](用户 id)（用户 id 是 UUID）；普通 @昵称 不会变成提及'),
+    .describe(
+      '新的正文；@ 提及写成 @[昵称](用户 id)（用户 id 是 UUID，用 searchTeamUsers 查；昵称优先用团队昵称 nickname，为空时用用户昵称 username）；普通 @昵称 不会变成提及',
+    ),
   no_cache,
 });
 
@@ -60,7 +61,7 @@ export function updateImageCommentTool(server: McpServer) {
         ...(found.parent ? {} : rootCommentFields(found.comment)),
       };
 
-      unwrap(await updateImageComment({ body }));
+      await updateImageComment({ body, throwOnError: true });
       invalidateImageCommentCache();
       return { comment_id };
     }),

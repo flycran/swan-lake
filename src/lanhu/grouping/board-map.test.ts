@@ -210,6 +210,36 @@ describe('buildBoardMap', () => {
     );
   });
 
+  it('锚点 ext_data 的 user 对象优先用团队昵称，为空时用用户昵称', () => {
+    const images = [image('left', '左组', 0, 0)];
+    const result = buildBoardMap(images, {
+      links: [],
+      currentUserId: 'user-id',
+      comments: {
+        anchors: [
+          anchor('left', 1, 2, {
+            ext_data: JSON.stringify({
+              position: { x: 1, y: 2 },
+              image_id: 'left',
+              user: { name: '张三.星宿', nickname: '张三' },
+            }),
+          }),
+          anchor('left', 3, 4, {
+            anchor_id: 'anchor-2',
+            ext_data: JSON.stringify({
+              position: { x: 3, y: 4 },
+              image_id: 'left',
+              user: { name: '李四.太白', nickname: '' },
+            }),
+          }),
+        ],
+        comments: [commentItem('comment-a', 'anchor-1'), commentItem('comment-b', 'anchor-2')],
+      },
+    });
+
+    expect(result.comments.map((comment) => comment.name)).toEqual(['张三', '李四.太白']);
+  });
+
   it('锚点 ext_data 缺少必需字段或不是 JSON 时跳过', () => {
     const images = [image('left', '左组', 0, 0)];
     const result = buildBoardMap(images, {

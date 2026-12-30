@@ -1,10 +1,13 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
 import type { ImageSummary } from '../../api';
-import { listProjectImages, listProjectSectors } from '../../api';
+import {
+  listProjectImagesOptions,
+  listProjectSectorsOptions,
+} from '../../api/@tanstack/react-query.gen';
+import { read } from '../../lanhu/api/query-client';
 import { toolWrap } from '../../tool-result';
 import { paginateSlice } from '../../utils';
-import { unwrap } from '../../utils/request-result-helpers';
 import { limit, no_cache, offset, project_id, search, text_offset } from '../../utils/schema';
 import listProjectSectorsDescription from './listProjectSectors.md' with { type: 'text' };
 
@@ -31,13 +34,15 @@ export function listProjectSectorsTool(server: McpServer) {
       inputSchema,
     },
     toolWrap(async ({ project_id, limit, offset, search, expand_images }) => {
-      const sectors = unwrap(await listProjectSectors({ query: { project_id } })).data.sectors;
+      const sectors = (await read(listProjectSectorsOptions({ query: { project_id } }))).data
+        .sectors;
       const matched = search ? sectors.filter((e) => e.name.includes(search)) : sectors;
 
       // 画板 id -> 画板摘要，用于把分组的 images_ids 展开为 images
       let imageById: Map<string, ImageSummary> | undefined;
       if (expand_images) {
-        const imageList = unwrap(await listProjectImages({ query: { project_id } })).data.images;
+        const imageList = (await read(listProjectImagesOptions({ query: { project_id } }))).data
+          .images;
         imageById = new Map(imageList.map((e) => [e.id, e]));
       }
 

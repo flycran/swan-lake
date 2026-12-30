@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
-import { listProjectImages } from '../../api';
+import { listProjectImagesOptions } from '../../api/@tanstack/react-query.gen';
+import { read } from '../../lanhu/api/query-client';
 import {
   findImageComment,
   invalidateImageCommentCache,
@@ -12,7 +13,6 @@ import { buildImageCommentText } from '../../lanhu/comment/text';
 import { loadDesignTree } from '../../lanhu/design/load';
 import { duplicateLayerReason, indexLayerTree } from '../../lanhu/design/tree';
 import { ToolError, toolWrap } from '../../tool-result';
-import { unwrap } from '../../utils/request-result-helpers';
 import { image_id_required, no_cache, project_id } from '../../utils/schema';
 import createImageCommentDescription from './createImageComment.md' with { type: 'text' };
 
@@ -23,7 +23,7 @@ const inputSchema = z.object({
     .string()
     .min(1)
     .describe(
-      '评论正文；@ 提及写成 @[昵称](用户 id)，用户 id 是 UUID（用 searchTeamUsers 查），如 @[Flycran](3f2504e0-4f89-41d3-9a0c-0305e82c3301)；工具会生成画板评论的 mention span 和 users_id；普通 @昵称 不会变成提及',
+      '评论正文；@ 提及写成 @[昵称](用户 id)，用户 id 是 UUID（用 searchTeamUsers 查），昵称优先用团队昵称 nickname、为空时用用户昵称 username，如 @[Flycran](3f2504e0-4f89-41d3-9a0c-0305e82c3301)；工具会生成画板评论的 mention span 和 users_id；普通 @昵称 不会变成提及',
     ),
   reply_to: z
     .string()
@@ -96,8 +96,7 @@ export function createImageCommentTool(server: McpServer) {
       inputSchema,
     },
     toolWrap(async ({ project_id, image_id, content, reply_to, lid, x, y }) => {
-      const imagesRes = await listProjectImages({ query: { project_id } });
-      const project = unwrap(imagesRes).data;
+      const project = (await read(listProjectImagesOptions({ query: { project_id } }))).data;
       const image = project.images.find((item) => item.id === image_id);
       if (!image) throw new ToolError(`画板不存在：${image_id}`);
       if (!image.latest_version) {

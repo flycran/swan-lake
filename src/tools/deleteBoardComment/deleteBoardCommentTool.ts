@@ -8,7 +8,6 @@ import {
 } from '../../lanhu/comment/board';
 import { getCurrentUserId } from '../../lanhu/comment/user';
 import { ToolError, toolWrap } from '../../tool-result';
-import { unwrap } from '../../utils/request-result-helpers';
 import { no_cache, project_id } from '../../utils/schema';
 import deleteBoardCommentDescription from './deleteBoardComment.md' with { type: 'text' };
 
@@ -36,15 +35,14 @@ export function deleteBoardCommentTool(server: McpServer) {
         throw new ToolError('只能删除自己创建的评论');
       }
 
-      unwrap(
-        await deleteComment({
-          body: {
-            comment_id,
-            resource_id: found.anchor.resource_id,
-            resource_type: found.anchor.resource_type,
-          },
-        }),
-      );
+      await deleteComment({
+        body: {
+          comment_id,
+          resource_id: found.anchor.resource_id,
+          resource_type: found.anchor.resource_type,
+        },
+        throwOnError: true,
+      });
       invalidateBoardCommentCache();
       return { deleted: true, comment_id };
     }),

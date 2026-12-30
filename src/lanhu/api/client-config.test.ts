@@ -1,10 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CACHE_TTL_MS } from '../../utils/cache';
-import { configureCacheTtl, createClientConfig, routeDdsRequest } from './client-config';
+import { ApiBusinessError, createClientConfig, routeDdsRequest } from './client-config';
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  configureCacheTtl(DEFAULT_CACHE_TTL_MS);
 });
 
 describe('routeDdsRequest', () => {
@@ -30,16 +28,22 @@ describe('routeDdsRequest', () => {
   });
 });
 
-describe('configureCacheTtl', () => {
-  it('ttlMs 为 0 时禁用全局响应缓存', async () => {
-    const fetchMock = vi.fn(async () => new Response('{}'));
-    vi.stubGlobal('fetch', fetchMock);
-    configureCacheTtl(0);
-    const fetchFn = createClientConfig().fetch!;
+describe('responseValidator', () => {
+  const validate = createClientConfig().responseValidator!;
 
-    await fetchFn('https://lanhuapp.com/api/x');
-    await fetchFn('https://lanhuapp.com/api/x');
+  it('业务成功码放行', async () => {
+    await expect(validate({ code: '00000', msg: 'success', data: {} })).resolves.toBeUndefined();
+    await expect(validate({ code: 0, msg: 'success', result: null })).resolves.toBeUndefined();
+  });
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+  it('业务失败抛 ApiBusinessError 并带上业务码与 msg', async () => {
+    const error = await validate({ code: '10009', msg: '画板不存在' }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiBusinessError);
+    expect(error).toMatchObject({ code: '10009', msg: '画板不存在', message: '画板不存在' });
+  });
+
+  it('非封套响应（如设计源 JSON）放行', async () => {
+    await expect(validate({ meta: {}, artboard: [] })).resolves.toBeUndefined();
   });
 });

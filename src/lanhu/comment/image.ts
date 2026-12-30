@@ -5,22 +5,22 @@
  * `GET /api/project/image` 的 `versions[].comments[].id` 是另一套只读 id，不能用于写入。
  */
 import type { CreateImageCommentData, DesignComment } from '../../api';
-import { createImageComment, listImageComments } from '../../api';
+import { createImageComment, updateImageComment } from '../../api';
+import { listImageCommentsOptions } from '../../api/@tanstack/react-query.gen';
 import { ToolError } from '../../tool-result';
-import { runWithoutCacheRead } from '../../utils/cache';
-import { describeError, isSuccessResult } from '../../utils/request-result-helpers';
-import { invalidateCachedResponses } from '../api/client-config';
+import { invalidateOperations, read, runWithoutCacheRead } from '../api/query-client';
 
 /** 读取画板评论树；`versionId` 在本地按版本过滤（接口的 `vid` 参数实测不生效）。 */
 export async function loadImageComments(
   imageId: string,
   versionId?: string,
 ): Promise<DesignComment[]> {
-  const res = await listImageComments({
-    query: { image_id: imageId, all: 'true', page: 1, pageSize: 10000 },
-  });
-  if (!isSuccessResult(res)) throw new ToolError(`拉取画板评论失败：${describeError(res.error)}`);
-  const comments = res.data.result;
+  const body = await read(
+    listImageCommentsOptions({
+      query: { image_id: imageId, all: 'true', page: 1, pageSize: 10000 },
+    }),
+  );
+  const comments = body.result;
   if (!versionId) return comments;
   return comments.filter((comment) => {
     const id = comment.version.version_id;
@@ -35,16 +35,15 @@ export function loadFreshImageComments(imageId: string): Promise<DesignComment[]
 
 /** 写完画板评论后让读缓存失效。 */
 export function invalidateImageCommentCache(): void {
-  invalidateCachedResponses(['/api/project/comment']);
+  invalidateOperations(['listImageComments']);
 }
 
 /** 创建画板评论或回复；返回创建后的整张画板评论树（新评论 id 回显请求里的 comment_id）。 */
 export async function postImageComment(
   body: CreateImageCommentData['body'],
 ): Promise<DesignComment[]> {
-  const res = await createImageComment({ body });
-  if (!isSuccessResult(res)) throw new ToolError(`创建画板评论失败：${describeError(res.error)}`);
-  return res.data.result;
+  const { data } = await createImageComment({ body, throwOnError: true });
+  return data.result;
 }
 
 export interface LocatedImageComment {
@@ -64,4 +63,23 @@ export function findImageComment(
     if (reply) return { comment: reply, parent: comment };
   }
   return undefined;
+}
+
+/** 把画板根评论标记为已读（`read: true`）；回复无法标记已读。写后让画板评论的读缓存失效。 */
+export async function markImageCommentRead(params: {
+  project_id: string;
+  comment_id: string;
+  team_id?: string;
+}): Promise<void> {
+  await updateImageComment({
+    body: {
+      project_id: params.project_id,
+      comment_id: params.comment_id,
+      read: true,
+      update_time: 1,
+      ...(params.team_id ? { team_id: params.team_id } : {}),
+    },
+    throwOnError: true,
+  });
+  invalidateImageCommentCache();
 }

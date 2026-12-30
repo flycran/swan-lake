@@ -59,7 +59,7 @@ export type BoardMapCommentOptions =
       comments: BoardMapCommentSource;
       /** 当前登录用户 id，用于给评论标记 `from_self` */
       currentUserId: string;
-      /** 项目成员 id → 显示名，用于把评论的 `create_by` 解析成真实 display name */
+      /** 项目成员 id → 显示名（团队昵称优先），用于把评论的 `create_by` 解析成作者名 */
       userNames?: ReadonlyMap<string, string>;
     };
 
@@ -282,7 +282,7 @@ const anchorExtDataSchema = z.object({
     .transform((user) => {
       if (user === undefined) return undefined;
       if (typeof user === 'string') return user.trim() || undefined;
-      return [user.name, user.nickname, user.username, user.user_name]
+      return [user.nickname, user.name, user.username, user.user_name]
         .map((value) => value?.trim())
         .find(Boolean);
     }),
@@ -410,7 +410,7 @@ function toBoardReply(
   };
 }
 
-/** 评论作者显示名：优先项目成员表（id → 真实姓名），其次锚点 ext_data 里的 user，匿名时为空字符串。 */
+/** 评论作者显示名：优先项目成员表（id → 团队昵称优先的显示名），其次锚点 ext_data 里的 user，匿名时为空字符串。 */
 function authorName(
   comment: CommentItem,
   anchorUserName: string | undefined,

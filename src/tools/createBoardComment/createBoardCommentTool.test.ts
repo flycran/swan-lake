@@ -15,15 +15,17 @@ import {
   getUserDetail,
   listCommentsByResources,
   listProjectImages,
+  listProjectUsernames,
   updateCommentAnchor,
-} from '../../api';
+} from '../../api/sdk.gen';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({
+vi.mock('../../api/sdk.gen', () => ({
   createComment: vi.fn(),
   getUserDetail: vi.fn(),
   listCommentsByResources: vi.fn(),
   listProjectImages: vi.fn(),
+  listProjectUsernames: vi.fn(),
   updateCommentAnchor: vi.fn(),
 }));
 
@@ -32,6 +34,7 @@ const mockedApi = vi.mocked({
   getUserDetail,
   listCommentsByResources,
   listProjectImages,
+  listProjectUsernames,
   updateCommentAnchor,
 });
 
@@ -106,7 +109,7 @@ const imagesEnvelope: EnvelopeOfProjectImages = {
 const userEnvelope: EnvelopeOfUserDetail = {
   code: '00000',
   msg: 'success',
-  result: { id: 'u1', name: '张三', nickname: '张三', avatar: '', color: '' },
+  result: { id: 'u1', name: '张三.星宿', nickname: '张三.星宿', avatar: '', color: '' },
 };
 
 const createdEnvelope: EnvelopeOfCommentCreated = {
@@ -120,6 +123,10 @@ const createdEnvelope: EnvelopeOfCommentCreated = {
     anchor_uuid: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
     op_status: 1,
   },
+};
+
+const projectUsersEnvelope = {
+  result: [{ id: 'u1', username: '张三.星宿', nickname: '张三' }],
 };
 
 const anchorUpdatedEnvelope: EnvelopeOfCommentAnchorUpdated = {
@@ -151,6 +158,7 @@ beforeEach(async () => {
   mockedApi.listProjectImages.mockResolvedValue({ data: imagesEnvelope } as never);
   mockedApi.getUserDetail.mockResolvedValue({ data: userEnvelope } as never);
   mockedApi.listCommentsByResources.mockResolvedValue({ data: commentsEnvelope } as never);
+  mockedApi.listProjectUsernames.mockResolvedValue({ data: projectUsersEnvelope } as never);
   mockedApi.createComment.mockResolvedValue({ data: createdEnvelope } as never);
   mockedApi.updateCommentAnchor.mockResolvedValue({ data: anchorUpdatedEnvelope } as never);
   client = await connectClient();
@@ -177,7 +185,7 @@ describe('createBoardCommentTool', () => {
       }),
     );
 
-    expect(payload).toEqual({ comment_id: 'comment-new', anchor_id: 'anchor-new' });
+    expect(payload).toEqual({ comment_id: 'comment-new' });
 
     const body = mockedApi.createComment.mock.calls[0]?.[0]?.body as any;
     expect(body).toMatchObject({
@@ -199,7 +207,7 @@ describe('createBoardCommentTool', () => {
       position: { x: 60, y: 45 },
       image_id,
       version_id: 'version-1',
-      user: { id: 'u1', name: '张三', nickname: '张三', avatar: '', color: '' },
+      user: { id: 'u1', name: '张三.星宿', nickname: '张三', avatar: '', color: '' },
       content_text: '请 @Flycran 看下',
     });
 
@@ -225,7 +233,7 @@ describe('createBoardCommentTool', () => {
     });
 
     expect(result.isError).toBeUndefined();
-    expect(payloadOf(result)).toEqual({ comment_id: 'comment-new', anchor_id: 'anchor-new' });
+    expect(payloadOf(result)).toEqual({ comment_id: 'comment-new' });
     const text = result.content.map((block: { text?: string }) => block.text ?? '').join('\n');
     expect(text).toContain('评论已创建');
     expect(text).toContain('anchor update failed');
@@ -236,8 +244,9 @@ describe('createBoardCommentTool', () => {
       await callTool({ project_id, reply_to: 'comment-root', content: '回复一下' }),
     );
 
-    expect(payload).toEqual({ comment_id: 'comment-new', anchor_id: 'anchor-new' });
+    expect(payload).toEqual({ comment_id: 'comment-new' });
     expect(mockedApi.createComment).toHaveBeenCalledWith({
+      throwOnError: true,
       body: {
         anchor_id: 'anchor-1',
         anchor_uuid: anchor.anchor_uuid,

@@ -14,11 +14,15 @@ import { getDesignVdomTool } from './getDesignVdom/getDesignVdomTool';
 import { getProductDocumentPageTool } from './getProductDocumentPage/getProductDocumentPageTool';
 import { getProductDocumentPagesTool } from './getProductDocumentPages/getProductDocumentPagesTool';
 import { getProjectBoardMapTool } from './getProjectBoardMap/getProjectBoardMapTool';
+import { getUnreadMessageCountTool } from './getUnreadMessageCount/getUnreadMessageCountTool';
+import { listMessagesTool } from './listMessages/listMessagesTool';
 import { listProductDocumentsTool } from './listProductDocuments/listProductDocumentsTool';
 import { listProjectImagesTool } from './listProjectImages/listProjectImagesTool';
 import { listProjectSectorsTool } from './listProjectSectors/listProjectSectorsTool';
 import { listTeamProjectsTool } from './listTeamProjects/listTeamProjectsTool';
 import { listTeamsTool } from './listTeams/listTeamsTool';
+import { markAllMessagesReadTool } from './markAllMessagesRead/markAllMessagesReadTool';
+import { markCommentReadTool } from './markCommentRead/markCommentReadTool';
 import { runDesignRuntimeTool } from './runDesignRuntime/runDesignRuntimeTool';
 import { searchTeamUsersTool } from './searchTeamUsers/searchTeamUsersTool';
 import { updateBoardCommentTool } from './updateBoardComment/updateBoardCommentTool';
@@ -49,6 +53,8 @@ export function registerTools(server: McpServer, options: RegisterToolsOptions =
   getProductDocumentPageTool(server);
   getCurrentUserTool(server);
   searchTeamUsersTool(server);
+  getUnreadMessageCountTool(server);
+  listMessagesTool(server);
 
   if (!options.writable) return;
   createBoardCommentTool(server);
@@ -57,4 +63,6 @@ export function registerTools(server: McpServer, options: RegisterToolsOptions =
   createImageCommentTool(server);
   updateImageCommentTool(server);
   deleteImageCommentTool(server);
+  markCommentReadTool(server);
+  markAllMessagesReadTool(server);
 }

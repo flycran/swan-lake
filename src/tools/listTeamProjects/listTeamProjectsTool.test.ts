@@ -2,10 +2,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvelopeOfAbstractFileList } from '../../api';
-import { listTeamProjects } from '../../api';
+import { listTeamProjects } from '../../api/sdk.gen';
+import { ApiBusinessError } from '../../lanhu/api/client-config';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({
+vi.mock('../../api/sdk.gen', () => ({
   listTeamProjects: vi.fn(),
 }));
 
@@ -83,17 +84,17 @@ describe('listTeamProjectsTool', () => {
 
     expect(payload.total).toBe(rawFiles.length);
     expect(payload.projects).toEqual(allProjects);
-    expect(mockedApi.listTeamProjects).toHaveBeenCalledWith({
-      body: { tenantId: team_id, parentId: 0 },
-    });
+    expect(mockedApi.listTeamProjects).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { tenantId: team_id, parentId: 0 } }),
+    );
   });
 
   it('parent_id 显式传入时按小驼峰 parentId 请求子文件夹', async () => {
     await callTool({ team_id, parent_id: 42 });
 
-    expect(mockedApi.listTeamProjects).toHaveBeenCalledWith({
-      body: { tenantId: team_id, parentId: 42 },
-    });
+    expect(mockedApi.listTeamProjects).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { tenantId: team_id, parentId: 42 } }),
+    );
   });
 
   it('非 dc_prj 条目保留 source_id，不伪装成 project_id', async () => {
@@ -138,9 +139,7 @@ describe('listTeamProjectsTool', () => {
   });
 
   it('业务码非 0 时报错，正文为 msg', async () => {
-    mockedApi.listTeamProjects.mockResolvedValue({
-      data: { code: 10001, msg: '无权限访问该团队' },
-    } as never);
+    mockedApi.listTeamProjects.mockRejectedValue(new ApiBusinessError(10001, '无权限访问该团队'));
 
     const result = await callTool({ team_id });
     expect(result.isError).toBe(true);
@@ -148,9 +147,7 @@ describe('listTeamProjectsTool', () => {
   });
 
   it('请求错误时返回错误文本', async () => {
-    mockedApi.listTeamProjects.mockResolvedValue({
-      error: new Error('boom'),
-    } as never);
+    mockedApi.listTeamProjects.mockRejectedValue(new Error('boom'));
 
     const result = await callTool({ team_id });
     expect(result.isError).toBe(true);

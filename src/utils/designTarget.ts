@@ -1,9 +1,9 @@
 /**
  * 画板定位：image_id 优先；缺失时按名称在项目画板列表中唯一匹配。
  */
-import { listProjectImages } from '../api';
+import { listProjectImagesOptions } from '../api/@tanstack/react-query.gen';
+import { read } from '../lanhu/api/query-client';
 import { codeBlock, ToolError } from '../tool-result';
-import { unwrap } from './request-result-helpers';
 
 export interface ImageTarget {
   imageId: string;
@@ -37,7 +37,9 @@ export async function resolveImageTarget(params: {
   if (params.image_id) return { imageId: params.image_id };
   if (!params.name) throw new Error('必须传入 image_id 或 name');
 
-  const { data } = unwrap(await listProjectImages({ query: { project_id: params.project_id } }));
+  const { data } = await read(
+    listProjectImagesOptions({ query: { project_id: params.project_id } }),
+  );
 
   const matches = data.images.filter((image) => image.name === params.name);
   if (matches.length === 0) throw new Error(`未找到画板：${params.name}`);

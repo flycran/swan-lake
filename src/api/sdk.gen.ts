@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BatchUpdateCommentAnchorsData, BatchUpdateCommentAnchorsResponses, CreateCommentData, CreateCommentResponses, CreateImageCommentData, CreateImageCommentResponses, DeleteCommentAnchorData, DeleteCommentAnchorResponses, DeleteCommentData, DeleteCommentResponses, DeleteImageCommentData, DeleteImageCommentResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, GetUserDetailData, GetUserDetailResponses, ListCommentAnchorsData, ListCommentAnchorsResponses, ListCommentsByAnchorsData, ListCommentsByAnchorsResponses, ListCommentsByResourcesData, ListCommentsByResourcesResponses, ListImageCommentsData, ListImageCommentsResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, ListProjectUsernamesData, ListProjectUsernamesResponses, ListTeamProjectsData, ListTeamProjectsResponses, ListUserTeamsData, ListUserTeamsResponses, SearchTeamUsersData, SearchTeamUsersResponses, StoreSchemaReviseData, StoreSchemaReviseResponses, UpdateCommentAnchorData, UpdateCommentAnchorResourceData, UpdateCommentAnchorResourceResponses, UpdateCommentAnchorResponses, UpdateCommentData, UpdateCommentResponses, UpdateImageCommentData, UpdateImageCommentResponses } from './types.gen';
+import type { BatchUpdateCommentAnchorsData, BatchUpdateCommentAnchorsResponses, CreateCommentData, CreateCommentResponses, CreateImageCommentData, CreateImageCommentResponses, DeleteCommentAnchorData, DeleteCommentAnchorResponses, DeleteCommentData, DeleteCommentResponses, DeleteImageCommentData, DeleteImageCommentResponses, GetDesignImageInfoData, GetDesignImageInfoErrors, GetDesignImageInfoResponses, GetProjectMultiInfoData, GetProjectMultiInfoResponses, GetUnreadMessageCountData, GetUnreadMessageCountResponses, GetUserDetailData, GetUserDetailResponses, ListCommentAnchorsData, ListCommentAnchorsResponses, ListCommentsByAnchorsData, ListCommentsByAnchorsResponses, ListCommentsByResourcesData, ListCommentsByResourcesResponses, ListImageCommentsData, ListImageCommentsResponses, ListMessagesData, ListMessagesResponses, ListProductDocumentsData, ListProductDocumentsResponses, ListProjectImagesData, ListProjectImagesResponses, ListProjectSectorsData, ListProjectSectorsResponses, ListProjectUsernamesData, ListProjectUsernamesResponses, ListTeamProjectsData, ListTeamProjectsResponses, ListUserTeamsData, ListUserTeamsResponses, MarkMessagesReadData, MarkMessagesReadResponses, SearchTeamUsersData, SearchTeamUsersResponses, StoreSchemaReviseData, StoreSchemaReviseResponses, UpdateCommentAnchorData, UpdateCommentAnchorResourceData, UpdateCommentAnchorResourceResponses, UpdateCommentAnchorResponses, UpdateCommentData, UpdateCommentResponses, UpdateImageCommentData, UpdateImageCommentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -135,6 +135,7 @@ export const deleteImageComment = <ThrowOnError extends boolean = false>(options
  * 前端固定传 `all=true&page=1&pageSize=10000&image_id=`；`pageSize` 较小时会分页（`has_next`/`total`，`total` 是根评论数）。
  * `vid` 参数实测不过滤（仍返回全部评论），前端本地按 `comment.version.version_id` 过滤。
  * 响应没有 `code`/`msg`，直接是 `{has_comment, has_next, total, result}`。
+ * 只有根评论支持已读（回复无法标记已读）；接口返回全部评论树，已读筛选由调用方按根评论的 `read` 字段本地过滤。
  *
  */
 export const listImageComments = <ThrowOnError extends boolean = false>(options: Options<ListImageCommentsData, ThrowOnError>): RequestResult<ListImageCommentsResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListImageCommentsResponses, unknown, ThrowOnError>({
@@ -169,7 +170,7 @@ export const createImageComment = <ThrowOnError extends boolean = false>(options
  * 编辑画板评论或回复的正文；也用于标记已读、移动位置和改角标序号（同一接口，按传的字段区分）。
  * 按 `comment_id` 匹配：必须是 POST 创建时传的 comment_id（= `GET /api/project/comment` 的 `id`）；传 `GET /api/project/image` 的 `id` 会返回 00000 但不生效（实测静默）。
  * 编辑根评论时前端会带原 `position_x/position_y/scale_x/scale_y/width/height`；编辑回复只传正文相关字段。
- * 已读：`{project_id, comment_id, read: true, team_id, update_time: 1}`；移动：`{project_id, comment_id, position_x, position_y, width, height, update_time: 1}`；改序号：`{project_id, comment_id, text: n, team_id, update_time: 1}`。
+ * 已读：`{project_id, comment_id, read: true, team_id, update_time: 1}`（只对根评论有效，回复无法标记已读）；移动：`{project_id, comment_id, position_x, position_y, width, height, update_time: 1}`；改序号：`{project_id, comment_id, text: n, team_id, update_time: 1}`。
  * 响应是 `{code: "00000", msg: "success"}`（字符串 code，没有 result）。
  *
  */
@@ -218,7 +219,7 @@ export const listTeamProjects = <ThrowOnError extends boolean = false>(options: 
  * 当前登录账号的用户信息
  *
  * 当前登录账号的用户信息，payload 在 `result` 下。
- * 可选 `team_id`：传入时返回团队相关字段——`role`、`seats`、`user_in_team_time` 和团队内昵称；不传时 `seats` 为 null、没有 `role`。
+ * 可选 `team_id`：传入时返回团队相关字段——`role`、`seats`、`user_in_team_time` 和团队昵称；不传时 `seats` 为 null、没有 `role`。
  * 实测不存在的 `team_id` 不报错（`code="00000"`），只是不返回 `role`。
  *
  */
@@ -245,7 +246,7 @@ export const listUserTeams = <ThrowOnError extends boolean = false>(options?: Op
 /**
  * 项目成员用户名列表（用户 id → 显示名）
  *
- * 返回项目内成员及其 `id` / `username`（完整名，与 `DesignComment.user.name` 一致）/ `nickname`（团队内昵称），用于把评论的 `create_by` 用户 id 解析成真实显示名。
+ * 返回项目内成员及其 `id` / `username`（用户昵称，与 `DesignComment.user.name` 一致）/ `nickname`（团队昵称，可能为空），用于把评论的 `create_by` 用户 id 解析成作者显示名（优先团队昵称，为空时用用户昵称）。
  * `project_id` 必填、`team_id` 实测可省略（不传也返回同样结果）；响应没有 `code`/`msg`，直接是 `{result: [...]}`。
  *
  */
@@ -261,7 +262,7 @@ export const listProjectUsernames = <ThrowOnError extends boolean = false>(optio
  * 按关键词搜索团队成员，评论里 @ 提及时用它拉候选成员；payload 在 `result` 下。
  * `team_id` 必填（不传返回 `code=30000`「团队信息获取失败」）；`keyword` 省略或为空字符串时返回默认成员列表（实测 3 人）。
  * `page_size` 必传（不传时后端返回 `records` 为 null 而不报错，属异常）；`total` 为命中总数。
- * `records[].user_id` 即评论 `at_list` 和 mention span `data-id` 的值；展示名取 `nickname`（没有就 `username`）。
+ * `records[].user_id` 即评论 `at_list` 和 mention span `data-id` 的值；`username` 是用户昵称、`nickname` 是团队昵称，@ 提及时显示名优先用 `nickname`，为空时用 `username`。
  * 成功时 `msg` 为 `Success`（与其它接口的「成功」不同）。
  *
  */
@@ -453,6 +454,63 @@ export const updateCommentAnchorResource = <ThrowOnError extends boolean = false
 export const batchUpdateCommentAnchors = <ThrowOnError extends boolean = false>(options: Options<BatchUpdateCommentAnchorsData, ThrowOnError>): RequestResult<BatchUpdateCommentAnchorsResponses, unknown, ThrowOnError> => (options.client ?? client).put<BatchUpdateCommentAnchorsResponses, unknown, ThrowOnError>({
     security: [{ name: 'Cookie', type: 'apiKey' }],
     url: '/api/comment/v2/anchor',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 消息中心未读数
+ *
+ * 消息中心未读数，payload 在 `result` 下。
+ * 消息中心里的都是系统通知（文档创建、设计图上传、评论创建/更新/删除等事件都会产生通知），不存在独立的评论通知功能；这里是通知未读数，与评论自身的 `read` 状态无关。
+ * `result` 是以请求的 `source_type` 为 key 的对象：`source_type=all` 返回 `{"all": n}`，`source_type=project` 返回 `{"project": n}`；实测 key 就是传入的 `source_type`（未知值返回 `{"<值>": 0}`）。
+ * `source_type` 观察到 `all` / `team` / `project` / `ts` / `company`，省略时按 `all` 处理。
+ * `tenant_id` / `project_id` 限定统计范围；`source_type=project` 时省略 `project_id` 会变成整个团队的项目维度未读数（实测 93 → 94）。
+ * `template_type` 可按模板过滤（观察到 `all` / `image` / `comment_image` / `product` / `comment_product` / `bookmark`，其中 `comment_image` 为画板评论相关消息），未知值返回 0；`template_sub_type` 样本为 `all`，实测其它值无变化（UNVERIFIED）。
+ *
+ */
+export const getUnreadMessageCount = <ThrowOnError extends boolean = false>(options?: Options<GetUnreadMessageCountData, ThrowOnError>): RequestResult<GetUnreadMessageCountResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetUnreadMessageCountResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/msg_center/server/unread_count',
+    ...options
+});
+
+/**
+ * 消息中心消息列表（分页）
+ *
+ * 分页读取消息中心消息，payload 在 `result` 下（`{has_next, msgs, total}`）。
+ * 消息中心里的都是系统通知（评论的创建、更新、删除也会各产生一条通知），不存在独立的评论通知功能；`is_read` 是通知的已读状态，与评论自身的 `read` 无关。
+ * `state` 和 `source_type` 必填，缺失或非法返回 code=19991 参数校验错误：
+ * `state` 取 `all` / `unread` / `history`（`unread` 只返回 is_read=false 的消息，`history` 只返回 is_read=true 的消息）；
+ * `source_type` 取 `ts` / `team` / `project` / `company`（`all` 不合法）。
+ * `page` 从 1 开始且必须为正整数（0 报 code=19991）；`page_size` 实测 1~100 可用（101 及以上报 code=19991），省略或 0 时默认 10；`page` 省略默认 1。超出末页返回空 `msgs` 且 `has_next=false`，`total` 仍为筛选总数。
+ * `msgs` 按 `create_time` 倒序；`total` 是当前筛选条件下的消息总数（不是本页条数）。
+ * `tenant_id` / `project_id` 限定范围；`about_me` 为布尔筛选，`true` 时只返回与我相关的消息。
+ * `template_type` 可按模板过滤（`image` / `comment_image` / `product` / `comment_product` / `bookmark` 等）；`template_sub_type`、`comment_type` 为附加筛选参数，样本中未观察到效果（UNVERIFIED）。
+ * 跳转参数通常在各 `msg_objs.link_info.*.params`（如评论类消息在 `link_info.comment.params`），部分模板（实测 `project_card_new`）在 `msg_objs.link_addr.params`。
+ *
+ */
+export const listMessages = <ThrowOnError extends boolean = false>(options: Options<ListMessagesData, ThrowOnError>): RequestResult<ListMessagesResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListMessagesResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/msg_center/server/msg_list',
+    ...options
+});
+
+/**
+ * 消息中心标记已读（全部 / 单条）
+ *
+ * 消息中心标记已读。标记消息已读只减少未读通知数，不会把评论标记为已读（评论已读用 `PUT /api/project/comment` 的 `read` 分支，且只对根评论有效）。`read_all=true` 时标记全部已读（可用 `source_type` / `tenant_id` / `project_id` / `template_type` 限定范围）；`read_all=false` 时按 `msg_ids` 标记单条已读。
+ * `source_type` 必填，取值 `ts` / `team` / `project` / `company` / `all` / `banner`（缺失或非法返回 code=19991）。
+ * `read_all=false` 且 `msg_ids` 为空或缺失返回 code=10001「read mark params error」；`msg_ids` 里的未知 id 仍返回成功。
+ * 成功时 `result` 为空字符串 `""`。
+ *
+ */
+export const markMessagesRead = <ThrowOnError extends boolean = false>(options: Options<MarkMessagesReadData, ThrowOnError>): RequestResult<MarkMessagesReadResponses, unknown, ThrowOnError> => (options.client ?? client).post<MarkMessagesReadResponses, unknown, ThrowOnError>({
+    security: [{ name: 'Cookie', type: 'apiKey' }],
+    url: '/api/msg_center/server/mark_read',
     ...options,
     headers: {
         'Content-Type': 'application/json',

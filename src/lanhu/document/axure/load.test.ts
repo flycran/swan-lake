@@ -59,8 +59,8 @@ beforeEach(async () => {
     version: '1',
     mappingUrl: 'https://example.test/mapping',
   } as never);
-  mockedFetchMapping.mockResolvedValue({ data: projectMapping } as never);
-  mockedFetchPage.mockResolvedValue({ data: pageMapping } as never);
+  mockedFetchMapping.mockResolvedValue(projectMapping as never);
+  mockedFetchPage.mockResolvedValue(pageMapping as never);
   mockedBuildIndex.mockReturnValue(new Map([['index.html', 'html-md5']]));
   mockedDownload.mockResolvedValue({
     invalid: ['bad.png：缺少 sign_md5'],
@@ -99,11 +99,9 @@ describe('loadAxureProject', () => {
   });
 
   it('工程 mapping 拉取失败时透传错误', async () => {
-    mockedFetchMapping.mockResolvedValue({ error: new Error('network') } as never);
+    mockedFetchMapping.mockRejectedValue(new Error('network'));
 
-    await expect(loadAxureProject(projectId, docId)).rejects.toThrow(
-      '拉取工程 mapping 失败：Error: network',
-    );
+    await expect(loadAxureProject(projectId, docId)).rejects.toThrow('network');
   });
 });
 
@@ -132,11 +130,9 @@ describe('loadAxurePage', () => {
   });
 
   it('页面 mapping 拉取失败时拒绝', async () => {
-    mockedFetchPage.mockResolvedValue({ error: new Error('network') } as never);
+    mockedFetchPage.mockRejectedValue(new Error('network'));
 
-    await expect(loadAxurePage(project(), 'home.html', storeDir)).rejects.toThrow(
-      '拉取页面 mapping 失败：Error: network',
-    );
+    await expect(loadAxurePage(project(), 'home.html', storeDir)).rejects.toThrow('network');
     expect(mockedDownload).not.toHaveBeenCalled();
   });
 

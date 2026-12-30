@@ -2,10 +2,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvelopeOfUserDetail } from '../../api';
-import { getUserDetail } from '../../api';
+import { getUserDetail } from '../../api/sdk.gen';
+import { ApiBusinessError } from '../../lanhu/api/client-config';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({ getUserDetail: vi.fn() }));
+vi.mock('../../api/sdk.gen', () => ({ getUserDetail: vi.fn() }));
 
 const mockedApi = vi.mocked({ getUserDetail });
 
@@ -54,19 +55,21 @@ describe('getCurrentUserTool', () => {
       name: 'Flycran.星宿',
       nickname: 'Flycran',
     });
-    expect(mockedApi.getUserDetail).toHaveBeenCalledWith({ query: { team_id: undefined } });
+    expect(mockedApi.getUserDetail).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { team_id: undefined } }),
+    );
   });
 
-  it('传 team_id 时透传给接口，返回团队内昵称', async () => {
+  it('传 team_id 时透传给接口，返回团队昵称', async () => {
     await callTool({ team_id });
 
-    expect(mockedApi.getUserDetail).toHaveBeenCalledWith({ query: { team_id } });
+    expect(mockedApi.getUserDetail).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { team_id } }),
+    );
   });
 
   it('接口失败时返回错误信息', async () => {
-    mockedApi.getUserDetail.mockResolvedValue({
-      data: { code: '10001', msg: '未登录', result: null },
-    } as never);
+    mockedApi.getUserDetail.mockRejectedValue(new ApiBusinessError('10001', '未登录'));
 
     const result = await callTool();
 

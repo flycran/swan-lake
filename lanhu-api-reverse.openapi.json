@@ -23,6 +23,9 @@
     },
     {
       "name": "comment"
+    },
+    {
+      "name": "message"
     }
   ],
   "paths": {
@@ -640,7 +643,7 @@
       "get": {
         "summary": "画板评论列表（按画板）",
         "deprecated": false,
-        "description": "查询一张画板的评论树（根评论带嵌套 `replies`）。\n`id` 是编辑/删除/回复用的 `comment_id`；与 `GET /api/project/image` 的 `versions[].comments` 内容相同但不是同一套 id——拿后者的 id 调 `PUT /api/project/comment` 会静默成功但不生效、调 `DELETE` 返回 code=10012。\n前端固定传 `all=true&page=1&pageSize=10000&image_id=`；`pageSize` 较小时会分页（`has_next`/`total`，`total` 是根评论数）。\n`vid` 参数实测不过滤（仍返回全部评论），前端本地按 `comment.version.version_id` 过滤。\n响应没有 `code`/`msg`，直接是 `{has_comment, has_next, total, result}`。\n",
+        "description": "查询一张画板的评论树（根评论带嵌套 `replies`）。\n`id` 是编辑/删除/回复用的 `comment_id`；与 `GET /api/project/image` 的 `versions[].comments` 内容相同但不是同一套 id——拿后者的 id 调 `PUT /api/project/comment` 会静默成功但不生效、调 `DELETE` 返回 code=10012。\n前端固定传 `all=true&page=1&pageSize=10000&image_id=`；`pageSize` 较小时会分页（`has_next`/`total`，`total` 是根评论数）。\n`vid` 参数实测不过滤（仍返回全部评论），前端本地按 `comment.version.version_id` 过滤。\n响应没有 `code`/`msg`，直接是 `{has_comment, has_next, total, result}`。\n只有根评论支持已读（回复无法标记已读）；接口返回全部评论树，已读筛选由调用方按根评论的 `read` 字段本地过滤。\n",
         "operationId": "listImageComments",
         "tags": [
           "comment"
@@ -1002,7 +1005,7 @@
       "put": {
         "summary": "编辑画板评论或回复（也用于已读 / 移动 / 改序号）",
         "deprecated": false,
-        "description": "编辑画板评论或回复的正文；也用于标记已读、移动位置和改角标序号（同一接口，按传的字段区分）。\n按 `comment_id` 匹配：必须是 POST 创建时传的 comment_id（= `GET /api/project/comment` 的 `id`）；传 `GET /api/project/image` 的 `id` 会返回 00000 但不生效（实测静默）。\n编辑根评论时前端会带原 `position_x/position_y/scale_x/scale_y/width/height`；编辑回复只传正文相关字段。\n已读：`{project_id, comment_id, read: true, team_id, update_time: 1}`；移动：`{project_id, comment_id, position_x, position_y, width, height, update_time: 1}`；改序号：`{project_id, comment_id, text: n, team_id, update_time: 1}`。\n响应是 `{code: \"00000\", msg: \"success\"}`（字符串 code，没有 result）。\n",
+        "description": "编辑画板评论或回复的正文；也用于标记已读、移动位置和改角标序号（同一接口，按传的字段区分）。\n按 `comment_id` 匹配：必须是 POST 创建时传的 comment_id（= `GET /api/project/comment` 的 `id`）；传 `GET /api/project/image` 的 `id` 会返回 00000 但不生效（实测静默）。\n编辑根评论时前端会带原 `position_x/position_y/scale_x/scale_y/width/height`；编辑回复只传正文相关字段。\n已读：`{project_id, comment_id, read: true, team_id, update_time: 1}`（只对根评论有效，回复无法标记已读）；移动：`{project_id, comment_id, position_x, position_y, width, height, update_time: 1}`；改序号：`{project_id, comment_id, text: n, team_id, update_time: 1}`。\n响应是 `{code: \"00000\", msg: \"success\"}`（字符串 code，没有 result）。\n",
         "operationId": "updateImageComment",
         "tags": [
           "comment"
@@ -1539,7 +1542,7 @@
       "get": {
         "summary": "当前登录账号的用户信息",
         "deprecated": false,
-        "description": "当前登录账号的用户信息，payload 在 `result` 下。\n可选 `team_id`：传入时返回团队相关字段——`role`、`seats`、`user_in_team_time` 和团队内昵称；不传时 `seats` 为 null、没有 `role`。\n实测不存在的 `team_id` 不报错（`code=\"00000\"`），只是不返回 `role`。\n",
+        "description": "当前登录账号的用户信息，payload 在 `result` 下。\n可选 `team_id`：传入时返回团队相关字段——`role`、`seats`、`user_in_team_time` 和团队昵称；不传时 `seats` 为 null、没有 `role`。\n实测不存在的 `team_id` 不报错（`code=\"00000\"`），只是不返回 `role`。\n",
         "operationId": "getUserDetail",
         "tags": [
           "account"
@@ -1548,7 +1551,7 @@
           {
             "name": "team_id",
             "in": "query",
-            "description": "可选；团队 id。传入时返回该团队相关的 `role`、`seats`、`user_in_team_time` 和团队内昵称。",
+            "description": "可选；团队 id。传入时返回该团队相关的 `role`、`seats`、`user_in_team_time` 和团队昵称。",
             "required": false,
             "example": "{{team_id}}",
             "schema": {
@@ -1730,7 +1733,7 @@
       "get": {
         "summary": "项目成员用户名列表（用户 id → 显示名）",
         "deprecated": false,
-        "description": "返回项目内成员及其 `id` / `username`（完整名，与 `DesignComment.user.name` 一致）/ `nickname`（团队内昵称），用于把评论的 `create_by` 用户 id 解析成真实显示名。\n`project_id` 必填、`team_id` 实测可省略（不传也返回同样结果）；响应没有 `code`/`msg`，直接是 `{result: [...]}`。\n",
+        "description": "返回项目内成员及其 `id` / `username`（用户昵称，与 `DesignComment.user.name` 一致）/ `nickname`（团队昵称，可能为空），用于把评论的 `create_by` 用户 id 解析成作者显示名（优先团队昵称，为空时用用户昵称）。\n`project_id` 必填、`team_id` 实测可省略（不传也返回同样结果）；响应没有 `code`/`msg`，直接是 `{result: [...]}`。\n",
         "operationId": "listProjectUsernames",
         "tags": [
           "account"
@@ -1835,7 +1838,7 @@
       "get": {
         "summary": "搜索团队成员（评论 @ 提及的成员列表）",
         "deprecated": false,
-        "description": "按关键词搜索团队成员，评论里 @ 提及时用它拉候选成员；payload 在 `result` 下。\n`team_id` 必填（不传返回 `code=30000`「团队信息获取失败」）；`keyword` 省略或为空字符串时返回默认成员列表（实测 3 人）。\n`page_size` 必传（不传时后端返回 `records` 为 null 而不报错，属异常）；`total` 为命中总数。\n`records[].user_id` 即评论 `at_list` 和 mention span `data-id` 的值；展示名取 `nickname`（没有就 `username`）。\n成功时 `msg` 为 `Success`（与其它接口的「成功」不同）。\n",
+        "description": "按关键词搜索团队成员，评论里 @ 提及时用它拉候选成员；payload 在 `result` 下。\n`team_id` 必填（不传返回 `code=30000`「团队信息获取失败」）；`keyword` 省略或为空字符串时返回默认成员列表（实测 3 人）。\n`page_size` 必传（不传时后端返回 `records` 为 null 而不报错，属异常）；`total` 为命中总数。\n`records[].user_id` 即评论 `at_list` 和 mention span `data-id` 的值；`username` 是用户昵称、`nickname` 是团队昵称，@ 提及时显示名优先用 `nickname`，为空时用 `username`。\n成功时 `msg` 为 `Success`（与其它接口的「成功」不同）。\n",
         "operationId": "searchTeamUsers",
         "tags": [
           "account"
@@ -3350,6 +3353,462 @@
         "x-apifox-folder": "comment",
         "x-apifox-status": "released"
       }
+    },
+    "/api/msg_center/server/unread_count": {
+      "get": {
+        "summary": "消息中心未读数",
+        "deprecated": false,
+        "description": "消息中心未读数，payload 在 `result` 下。\n消息中心里的都是系统通知（文档创建、设计图上传、评论创建/更新/删除等事件都会产生通知），不存在独立的评论通知功能；这里是通知未读数，与评论自身的 `read` 状态无关。\n`result` 是以请求的 `source_type` 为 key 的对象：`source_type=all` 返回 `{\"all\": n}`，`source_type=project` 返回 `{\"project\": n}`；实测 key 就是传入的 `source_type`（未知值返回 `{\"<值>\": 0}`）。\n`source_type` 观察到 `all` / `team` / `project` / `ts` / `company`，省略时按 `all` 处理。\n`tenant_id` / `project_id` 限定统计范围；`source_type=project` 时省略 `project_id` 会变成整个团队的项目维度未读数（实测 93 → 94）。\n`template_type` 可按模板过滤（观察到 `all` / `image` / `comment_image` / `product` / `comment_product` / `bookmark`，其中 `comment_image` 为画板评论相关消息），未知值返回 0；`template_sub_type` 样本为 `all`，实测其它值无变化（UNVERIFIED）。\n",
+        "operationId": "getUnreadMessageCount",
+        "tags": [
+          "message"
+        ],
+        "parameters": [
+          {
+            "name": "source_type",
+            "in": "query",
+            "description": "统计来源：`all`（默认）/ `team` / `project` / `ts` / `company`。返回对象的 key 与传入值相同。",
+            "required": false,
+            "example": "project",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "description": "团队 id。",
+            "required": false,
+            "example": "{{team_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "项目 id；`source_type=project` 时用于限定到具体项目，省略时统计团队全部项目。",
+            "required": false,
+            "example": "{{project_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "template_type",
+            "in": "query",
+            "description": "消息模板类别：`all` / `image` / `comment_image` / `product` / `comment_product` / `bookmark`；不传等同 `all`，未知值返回 0。",
+            "required": false,
+            "example": "all",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "template_sub_type",
+            "in": "query",
+            "description": "模板子类；样本为 `all`，实测其它值无变化（UNVERIFIED）。",
+            "required": false,
+            "example": "all",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套；payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfUnreadCount"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "message",
+        "x-apifox-status": "released"
+      }
+    },
+    "/api/msg_center/server/msg_list": {
+      "get": {
+        "summary": "消息中心消息列表（分页）",
+        "deprecated": false,
+        "description": "分页读取消息中心消息，payload 在 `result` 下（`{has_next, msgs, total}`）。\n消息中心里的都是系统通知（评论的创建、更新、删除也会各产生一条通知），不存在独立的评论通知功能；`is_read` 是通知的已读状态，与评论自身的 `read` 无关。\n`state` 和 `source_type` 必填，缺失或非法返回 code=19991 参数校验错误：\n`state` 取 `all` / `unread` / `history`（`unread` 只返回 is_read=false 的消息，`history` 只返回 is_read=true 的消息）；\n`source_type` 取 `ts` / `team` / `project` / `company`（`all` 不合法）。\n`page` 从 1 开始且必须为正整数（0 报 code=19991）；`page_size` 实测 1~100 可用（101 及以上报 code=19991），省略或 0 时默认 10；`page` 省略默认 1。超出末页返回空 `msgs` 且 `has_next=false`，`total` 仍为筛选总数。\n`msgs` 按 `create_time` 倒序；`total` 是当前筛选条件下的消息总数（不是本页条数）。\n`tenant_id` / `project_id` 限定范围；`about_me` 为布尔筛选，`true` 时只返回与我相关的消息。\n`template_type` 可按模板过滤（`image` / `comment_image` / `product` / `comment_product` / `bookmark` 等）；`template_sub_type`、`comment_type` 为附加筛选参数，样本中未观察到效果（UNVERIFIED）。\n跳转参数通常在各 `msg_objs.link_info.*.params`（如评论类消息在 `link_info.comment.params`），部分模板（实测 `project_card_new`）在 `msg_objs.link_addr.params`。\n",
+        "operationId": "listMessages",
+        "tags": [
+          "message"
+        ],
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "description": "消息状态：`all` / `unread` / `history`。必填，缺失或非法返回 code=19991。",
+            "required": true,
+            "example": "unread",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source_type",
+            "in": "query",
+            "description": "消息来源：`ts` / `team` / `project` / `company`。必填，缺失或非法（包括 `all`）返回 code=19991。",
+            "required": true,
+            "example": "project",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码，从 1 开始；必须为正整数（0 报 code=19991）；省略默认 1。",
+            "required": false,
+            "example": 1,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "每页条数，实测 1~100 可用（101 及以上报 code=19991）；省略或 0 时默认 10。",
+            "required": false,
+            "example": 20,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "description": "团队 id。",
+            "required": false,
+            "example": "{{team_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "项目 id；`source_type=project` 时限定到该项目。",
+            "required": false,
+            "example": "{{project_id}}",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "about_me",
+            "in": "query",
+            "description": "是否只看与我相关的消息（`true` / `false`）。",
+            "required": false,
+            "example": "false",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "template_type",
+            "in": "query",
+            "description": "按模板类别过滤：`image` / `comment_image` / `product` / `comment_product` / `bookmark` 等；不传返回全部。",
+            "required": false,
+            "example": "comment_image",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "template_sub_type",
+            "in": "query",
+            "description": "模板子类筛选；具体取值未穷举，样本中未见过滤效果（UNVERIFIED）。",
+            "required": false,
+            "example": "all",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "comment_type",
+            "in": "query",
+            "description": "评论类型筛选；样本为 `image`，未见过滤效果（UNVERIFIED）。",
+            "required": false,
+            "example": "image",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套；payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfMessageList"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "message",
+        "x-apifox-status": "released"
+      }
+    },
+    "/api/msg_center/server/mark_read": {
+      "post": {
+        "summary": "消息中心标记已读（全部 / 单条）",
+        "deprecated": false,
+        "description": "消息中心标记已读。标记消息已读只减少未读通知数，不会把评论标记为已读（评论已读用 `PUT /api/project/comment` 的 `read` 分支，且只对根评论有效）。`read_all=true` 时标记全部已读（可用 `source_type` / `tenant_id` / `project_id` / `template_type` 限定范围）；`read_all=false` 时按 `msg_ids` 标记单条已读。\n`source_type` 必填，取值 `ts` / `team` / `project` / `company` / `all` / `banner`（缺失或非法返回 code=19991）。\n`read_all=false` 且 `msg_ids` 为空或缺失返回 code=10001「read mark params error」；`msg_ids` 里的未知 id 仍返回成功。\n成功时 `result` 为空字符串 `\"\"`。\n",
+        "operationId": "markMessagesRead",
+        "tags": [
+          "message"
+        ],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            "schema": {
+              "type": "string",
+              "default": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            }
+          },
+          {
+            "name": "request-from",
+            "in": "header",
+            "description": "",
+            "required": false,
+            "example": "web",
+            "schema": {
+              "type": "string",
+              "default": "web"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source_type": {
+                    "type": "string",
+                    "description": "消息来源：`ts` / `team` / `project` / `company` / `all` / `banner`（服务端校验失败时返回的允许列表）。必填，缺失或非法返回 code=19991。"
+                  },
+                  "read_all": {
+                    "type": "boolean",
+                    "description": "`true` 标记全部已读；`false` 按 `msg_ids` 标记单条已读。"
+                  },
+                  "msg_ids": {
+                    "type": "array",
+                    "description": "要标记已读的消息 id 列表；`read_all=false` 且为空或缺失返回 code=10001「read mark params error」（未知 id 仍返回成功）。",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "tenant_id": {
+                    "type": "string",
+                    "description": "团队 id；用于限定标记范围。"
+                  },
+                  "project_id": {
+                    "type": "string",
+                    "description": "项目 id；用于限定标记范围。"
+                  },
+                  "template_type": {
+                    "type": "string",
+                    "description": "模板类型过滤，如 `image` / `comment` / `bookmark` / `product`（未穷举）。"
+                  }
+                },
+                "required": [
+                  "source_type"
+                ],
+                "x-apifox-orders": [
+                  "source_type",
+                  "read_all",
+                  "msg_ids",
+                  "tenant_id",
+                  "project_id",
+                  "template_type"
+                ],
+                "x-apifox-ignore-properties": []
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "x-apifox-name": "成功",
+            "x-apifox-ordering": 0,
+            "description": "封套；payload 在 `result` 下",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfMessageMarkRead"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "LanhuSessionCookie": [],
+            "x-apifox": {
+              "schemeGroups": [
+                {
+                  "id": "Vv3dHzEvMHmER1CXh_4k6",
+                  "schemeIds": [
+                    "LanhuSessionCookie"
+                  ]
+                }
+              ],
+              "required": true,
+              "use": {
+                "id": "Vv3dHzEvMHmER1CXh_4k6",
+                "configs": {
+                  "LanhuSessionCookie": {
+                    "authConfigs": {
+                      "x-apifox": {
+                        "value": "{{apiKey}}"
+                      }
+                    }
+                  }
+                }
+              },
+              "scopes": {
+                "Vv3dHzEvMHmER1CXh_4k6": {
+                  "LanhuSessionCookie": []
+                }
+              }
+            }
+          }
+        ],
+        "x-apifox-folder": "message",
+        "x-apifox-status": "released"
+      }
     }
   },
   "webhooks": {},
@@ -3374,6 +3833,7 @@
           "code",
           "msg"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "NumberEnvelope": {
@@ -3395,6 +3855,7 @@
           "code",
           "msg"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "ProjectImages": {
@@ -3440,6 +3901,7 @@
           "images",
           "has_next"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfProjectImages": {
@@ -3462,7 +3924,8 @@
               "data"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "ImageSummary": {
         "type": "object",
@@ -3648,6 +4111,7 @@
           "user_id",
           "layout_data"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "ProjectSectors": {
@@ -3703,6 +4167,7 @@
         "x-apifox-orders": [
           "sectors"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfSectors": {
@@ -3725,7 +4190,8 @@
               "data"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "DesignInfo": {
         "type": "object",
@@ -3812,6 +4278,7 @@
           "dds_jump_status",
           "versions"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfDesignInfo": {
@@ -3834,7 +4301,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "ProjectMultiInfo": {
         "type": "object",
@@ -3902,6 +4370,7 @@
           "images",
           "links"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfMultiInfo": {
@@ -3924,7 +4393,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "ProductDocuments": {
         "type": "object",
@@ -3999,6 +4469,7 @@
           "need_group",
           "resources"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": [],
         "required": [
           "doc_can_download",
@@ -4026,7 +4497,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "SchemaRevise": {
         "type": "object",
@@ -4111,6 +4583,7 @@
           "support_frameworks",
           "version_id"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfSchemaRevise": {
@@ -4133,7 +4606,8 @@
               "data"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "AbstractFile": {
         "type": "object",
@@ -4256,13 +4730,15 @@
           "opList",
           "permissionType"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "AbstractFileList": {
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/AbstractFile"
-        }
+        },
+        "x-apifox-folder": "默认数据模型"
       },
       "EnvelopeOfAbstractFileList": {
         "allOf": [
@@ -4284,7 +4760,8 @@
               "data"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "TeamSummary": {
         "type": "object",
@@ -4395,7 +4872,7 @@
           },
           "nickname": {
             "type": "string",
-            "description": "当前用户昵称。"
+            "description": "当前用户在该团队内的团队昵称（未设置团队昵称时为用户昵称）。"
           },
           "color": {
             "type": "string",
@@ -4463,13 +4940,15 @@
           "open_sso",
           "package_level"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "UserTeams": {
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/TeamSummary"
-        }
+        },
+        "x-apifox-folder": "默认数据模型"
       },
       "EnvelopeOfUserTeams": {
         "allOf": [
@@ -4491,7 +4970,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "UserDetail": {
         "type": "object",
@@ -4553,11 +5033,11 @@
           },
           "name": {
             "type": "string",
-            "description": "用户完整名称。"
+            "description": "用户昵称（账号级名称）。"
           },
           "nickname": {
             "type": "string",
-            "description": "用户昵称；传 `team_id` 时返回团队内昵称，不传时与 `name` 相同（样本）。"
+            "description": "团队昵称；传 `team_id` 时返回该团队内的团队昵称，不传时与 `name` 相同（样本）。"
           },
           "notify_type": {
             "type": "string",
@@ -4652,6 +5132,7 @@
           "vip",
           "wechat_nickname"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfUserDetail": {
@@ -4674,7 +5155,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "TeamUser": {
         "type": "object",
@@ -4694,11 +5176,11 @@
           },
           "username": {
             "type": "string",
-            "description": "用户名（样本为完整名称，如 `Flycran.星宿`）。"
+            "description": "用户昵称（样本如 `Flycran.星宿11`）。"
           },
           "nickname": {
             "type": "string",
-            "description": "昵称（样本为团队内昵称，如 `Flycran`）。"
+            "description": "团队昵称（样本如 `Flycran`；可能为空字符串）。"
           },
           "mobile": {
             "type": "string",
@@ -4732,6 +5214,7 @@
           "team_avatar",
           "color"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "TeamUserSearchResult": {
@@ -4757,6 +5240,7 @@
           "records",
           "total"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfTeamUserSearchResult": {
@@ -4779,7 +5263,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "CommentAnchor": {
         "type": "object",
@@ -4867,6 +5352,7 @@
           "resource_id",
           "resource_type"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "CommentAnchorMulti": {
@@ -4891,6 +5377,7 @@
           "anchors",
           "count"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfCommentAnchorMulti": {
@@ -4913,7 +5400,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "CommentItem": {
         "type": "object",
@@ -4985,6 +5473,7 @@
           "update_time",
           "ext_data"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "CommentMulti": {
@@ -5010,6 +5499,7 @@
           "comments",
           "count"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfCommentMulti": {
@@ -5032,7 +5522,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "CommentResourceMulti": {
         "type": "object",
@@ -5066,6 +5557,7 @@
           "comments",
           "count"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfCommentResourceMulti": {
@@ -5088,7 +5580,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "CommentCreated": {
         "type": "object",
@@ -5134,6 +5627,7 @@
           "anchor_uuid",
           "op_status"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfCommentCreated": {
@@ -5156,7 +5650,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "CommentUpdated": {
         "type": "object",
@@ -5178,6 +5673,7 @@
           "comment_id",
           "update_time"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfCommentUpdated": {
@@ -5200,7 +5696,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "CommentAnchorUpdated": {
         "type": "object",
@@ -5252,6 +5749,7 @@
           "update_time",
           "update_by"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "EnvelopeOfCommentAnchorUpdated": {
@@ -5274,7 +5772,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "EnvelopeOfCommentAnchorBatchUpdated": {
         "allOf": [
@@ -5297,7 +5796,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "EnvelopeOfCommentAnchorResourceUpdated": {
         "allOf": [
@@ -5319,7 +5819,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "EnvelopeOfCommentAnchorDeleted": {
         "allOf": [
@@ -5341,7 +5842,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "EnvelopeOfCommentDeleted": {
         "allOf": [
@@ -5363,7 +5865,8 @@
               "result"
             ]
           }
-        ]
+        ],
+        "x-apifox-folder": "默认数据模型"
       },
       "DesignCommentUser": {
         "type": "object",
@@ -5425,11 +5928,11 @@
           },
           "name": {
             "type": "string",
-            "description": "用户完整名称。"
+            "description": "用户昵称（账号级名称）。"
           },
           "nickname": {
             "type": "string",
-            "description": "用户昵称。"
+            "description": "团队昵称（可能为空，为空时显示名用 `name`）。"
           },
           "notify_type": {
             "type": "string",
@@ -5486,6 +5989,7 @@
           "user_in_team_time",
           "wechat_nickname"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "DesignCommentVersion": {
@@ -5514,6 +6018,7 @@
           "version_id",
           "version_info"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "DesignComment": {
@@ -5582,7 +6087,7 @@
           },
           "read": {
             "type": "boolean",
-            "description": "当前用户是否已读。"
+            "description": "当前用户是否已读；只对根评论有效（回复无法标记已读），用于按已读状态筛选根评论。"
           },
           "replies": {
             "type": "array",
@@ -5642,6 +6147,7 @@
           "version",
           "width"
         ],
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "ImageCommentList": {
@@ -5679,7 +6185,7 @@
           "total",
           "result"
         ],
-        "x-apifox-folder": "",
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "ImageCommentCreated": {
@@ -5699,7 +6205,7 @@
         "x-apifox-orders": [
           "result"
         ],
-        "x-apifox-folder": "",
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "ProjectUser": {
@@ -5716,11 +6222,14 @@
           },
           "username": {
             "type": "string",
-            "description": "用户完整名称，如 `Flycran.星宿`（与 `DesignComment.user.name` 一致）。"
+            "description": "用户昵称，如 `Flycran.星宿11`（与 `DesignComment.user.name` 一致）。"
           },
           "nickname": {
-            "type": "string",
-            "description": "团队内昵称，可能为空字符串（未设置团队昵称时可能是账号昵称）；为空时显示名用 `username`。"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "团队昵称，可能为空字符串或 null（未设置时）；为空时显示名用 `username`。"
           },
           "avatar": {
             "type": [
@@ -5746,7 +6255,7 @@
           "color",
           "email"
         ],
-        "x-apifox-folder": "",
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
       },
       "ProjectUsernames": {
@@ -5766,8 +6275,564 @@
         "x-apifox-orders": [
           "result"
         ],
-        "x-apifox-folder": "",
+        "x-apifox-folder": "默认数据模型",
         "x-apifox-ignore-properties": []
+      },
+      "UnreadCount": {
+        "type": "object",
+        "description": "未读数映射：key 为请求的 `source_type`（`all` / `team` / `project` / `ts` / `company`），value 为对应未读数；实测只返回请求的那个 key。",
+        "properties": {
+          "all": {
+            "type": "integer",
+            "description": "`source_type=all` 时的未读总数。"
+          },
+          "team": {
+            "type": "integer",
+            "description": "`source_type=team` 时的未读数。"
+          },
+          "project": {
+            "type": "integer",
+            "description": "`source_type=project` 时的未读数。"
+          },
+          "ts": {
+            "type": "integer",
+            "description": "`source_type=ts` 时的未读数。"
+          },
+          "company": {
+            "type": "integer",
+            "description": "`source_type=company` 时的未读数。"
+          }
+        },
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "x-apifox-orders": [
+          "all",
+          "team",
+          "project",
+          "ts",
+          "company"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "EnvelopeOfUnreadCount": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StringEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "$ref": "#/components/schemas/UnreadCount"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "MessageRef": {
+        "type": "object",
+        "description": "消息模板里的资源引用（id + name）；目标不适用时是 id/name 都为空字符串的占位对象。",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "资源 id；不适用时为空字符串。"
+          },
+          "name": {
+            "type": "string",
+            "description": "资源名称；不适用时为空字符串。"
+          }
+        },
+        "x-apifox-orders": [
+          "id",
+          "name"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageUserRef": {
+        "type": "object",
+        "description": "消息关联的用户信息（操作人 / 被授权人）；不适用时字段为空字符串或 0。",
+        "required": [
+          "action",
+          "avatar",
+          "color",
+          "email",
+          "id",
+          "mobile",
+          "name",
+          "type"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "动作类型编码（如操作人为 `2001`）；语义 UNVERIFIED。"
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "头像 URL；样本为 null 或空字符串。"
+          },
+          "color": {
+            "type": "string",
+            "description": "头像颜色。"
+          },
+          "email": {
+            "type": "string",
+            "description": "邮箱。"
+          },
+          "id": {
+            "type": "string",
+            "description": "用户 id。"
+          },
+          "mobile": {
+            "type": "string",
+            "description": "手机号。"
+          },
+          "name": {
+            "type": "string",
+            "description": "用户显示名。"
+          },
+          "type": {
+            "type": "integer",
+            "description": "用户类型；样本为 0。"
+          }
+        },
+        "x-apifox-orders": [
+          "action",
+          "avatar",
+          "color",
+          "email",
+          "id",
+          "mobile",
+          "name",
+          "type"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageAction": {
+        "type": "object",
+        "description": "动作变更描述（如重命名/移动前后的值）；样本中 desc / value 均为空字符串。",
+        "properties": {
+          "curr": {
+            "type": "object",
+            "properties": {
+              "desc": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "x-apifox-orders": [
+              "desc",
+              "value"
+            ],
+            "x-apifox-ignore-properties": []
+          },
+          "new": {
+            "type": "object",
+            "properties": {
+              "desc": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "x-apifox-orders": [
+              "desc",
+              "value"
+            ],
+            "x-apifox-ignore-properties": []
+          }
+        },
+        "x-apifox-orders": [
+          "curr",
+          "new"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageLinkTarget": {
+        "type": "object",
+        "description": "跳转目标：params 为跳转定位参数（不适用的字段为空字符串），target_id 为目标类型（如 `image`）。",
+        "properties": {
+          "params": {
+            "type": "object",
+            "properties": {
+              "team_id": {
+                "type": "string"
+              },
+              "project_id": {
+                "type": "string"
+              },
+              "image_id": {
+                "type": "string"
+              },
+              "image_type": {
+                "type": "string"
+              },
+              "version_id": {
+                "type": "string"
+              },
+              "comment_id": {
+                "type": "string"
+              },
+              "page_id": {
+                "type": "string"
+              },
+              "folder_id": {
+                "type": "string"
+              }
+            },
+            "x-apifox-orders": [
+              "team_id",
+              "project_id",
+              "image_id",
+              "image_type",
+              "version_id",
+              "comment_id",
+              "page_id",
+              "folder_id"
+            ],
+            "x-apifox-ignore-properties": []
+          },
+          "target_id": {
+            "type": "string",
+            "description": "跳转目标类型，样本观察到 `image`；不适用时为空字符串。"
+          }
+        },
+        "x-apifox-orders": [
+          "params",
+          "target_id"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageLinkInfo": {
+        "type": "object",
+        "description": "按目标类型区分的跳转参数集合；未使用的目标为空字符串占位对象。",
+        "properties": {
+          "approve": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "comment": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "folder": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "image": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "product": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "样本中均为 null。"
+          },
+          "sector": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "target_folder": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "target_image": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "target_sector": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          }
+        },
+        "x-apifox-orders": [
+          "approve",
+          "comment",
+          "folder",
+          "image",
+          "product",
+          "sector",
+          "target_folder",
+          "target_image",
+          "target_sector"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageObjs": {
+        "type": "object",
+        "description": "消息模板的渲染与跳转数据。顶层 key 随 `msg_template` 变化：项目消息通常有 `project` / `user`（以及 `action` / `link_addr` / `link_info` / `team`），团队消息只有 `team` / `user`（如 `team_project_delete`）。",
+        "properties": {
+          "team": {
+            "type": "object",
+            "description": "团队/项目引用。",
+            "properties": {
+              "curr": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "folder": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "project": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "target_folder": {
+                "$ref": "#/components/schemas/MessageRef"
+              }
+            },
+            "x-apifox-orders": [
+              "curr",
+              "folder",
+              "project",
+              "target_folder"
+            ],
+            "x-apifox-ignore-properties": []
+          },
+          "project": {
+            "type": "object",
+            "description": "项目及其下资源的引用（`curr` 为当前项目）。",
+            "properties": {
+              "bookmark": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "comment": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "curr": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "image": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "product": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "样本中均为 null。"
+              },
+              "sector": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "target_image": {
+                "$ref": "#/components/schemas/MessageRef"
+              },
+              "target_sector": {
+                "$ref": "#/components/schemas/MessageRef"
+              }
+            },
+            "x-apifox-orders": [
+              "bookmark",
+              "comment",
+              "curr",
+              "image",
+              "product",
+              "sector",
+              "target_image",
+              "target_sector"
+            ],
+            "x-apifox-ignore-properties": []
+          },
+          "user": {
+            "type": "object",
+            "description": "消息关联的用户：`operator` 为操作人，`grantee` 为被授权人（部分模板不存在）。",
+            "properties": {
+              "operator": {
+                "$ref": "#/components/schemas/MessageUserRef"
+              },
+              "grantee": {
+                "$ref": "#/components/schemas/MessageUserRef"
+              }
+            },
+            "x-apifox-orders": [
+              "operator",
+              "grantee"
+            ],
+            "x-apifox-ignore-properties": []
+          },
+          "action": {
+            "$ref": "#/components/schemas/MessageAction"
+          },
+          "link_addr": {
+            "$ref": "#/components/schemas/MessageLinkTarget"
+          },
+          "link_info": {
+            "$ref": "#/components/schemas/MessageLinkInfo"
+          }
+        },
+        "x-apifox-orders": [
+          "team",
+          "project",
+          "user",
+          "action",
+          "link_addr",
+          "link_info"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageItem": {
+        "type": "object",
+        "required": [
+          "create_time",
+          "is_read",
+          "msg_custom",
+          "msg_id",
+          "msg_objs",
+          "msg_template"
+        ],
+        "properties": {
+          "create_time": {
+            "type": "integer",
+            "description": "创建时间，Unix 毫秒（13 位时间戳，与评论接口的 Unix 秒不同）。"
+          },
+          "is_read": {
+            "type": "boolean",
+            "description": "消息本身的已读状态（消息中心系统通知的已读），与评论的 `read` 无关；`state=unread` 时均为 false，`state=history` 时均为 true。"
+          },
+          "msg_custom": {
+            "type": "object",
+            "description": "自定义扩展字段；样本均为空对象 `{}`。",
+            "additionalProperties": true
+          },
+          "msg_id": {
+            "type": "string",
+            "description": "消息 id（UUID）。"
+          },
+          "msg_template": {
+            "type": "string",
+            "description": "消息模板名，决定消息文案和跳转；样本观察到 `project_comment_new` / `project_comment_reply` / `project_comment_update` / `project_comment_del` / `project_image_new` / `project_image_del` / `project_card_new` / `project_sector_del` / `team_project_delete`，完整取值未穷举。"
+          },
+          "msg_objs": {
+            "$ref": "#/components/schemas/MessageObjs"
+          },
+          "project_id": {
+            "type": "string",
+            "description": "消息关联的项目 id；project / team 来源的样本均携带。"
+          },
+          "project_name": {
+            "type": "string",
+            "description": "消息关联的项目名称；project / team 来源的样本均携带。"
+          },
+          "tenant_name": {
+            "type": "string",
+            "description": "团队名称；project 样本为团队名，team 样本为空字符串。"
+          },
+          "username": {
+            "type": "string",
+            "description": "消息触发人的显示名；样本均携带。"
+          }
+        },
+        "x-apifox-orders": [
+          "create_time",
+          "is_read",
+          "msg_custom",
+          "msg_id",
+          "msg_objs",
+          "msg_template",
+          "project_id",
+          "project_name",
+          "tenant_name",
+          "username"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "MessageList": {
+        "type": "object",
+        "required": [
+          "has_next",
+          "msgs",
+          "total"
+        ],
+        "properties": {
+          "has_next": {
+            "type": "boolean",
+            "description": "是否还有下一页。"
+          },
+          "msgs": {
+            "type": "array",
+            "description": "消息列表，按 `create_time` 倒序。",
+            "items": {
+              "$ref": "#/components/schemas/MessageItem"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "当前筛选条件下的消息总数（不是本页条数）。"
+          }
+        },
+        "x-apifox-orders": [
+          "has_next",
+          "msgs",
+          "total"
+        ],
+        "x-apifox-folder": "默认数据模型",
+        "x-apifox-ignore-properties": []
+      },
+      "EnvelopeOfMessageList": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StringEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "$ref": "#/components/schemas/MessageList"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
+      },
+      "EnvelopeOfMessageMarkRead": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StringEnvelope"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "description": "固定为空字符串 `\"\"`。"
+              }
+            },
+            "x-apifox-orders": [
+              "result"
+            ],
+            "x-apifox-ignore-properties": [],
+            "required": [
+              "result"
+            ]
+          }
+        ],
+        "x-apifox-folder": "默认数据模型"
       }
     },
     "responses": {},

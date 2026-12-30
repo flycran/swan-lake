@@ -7,10 +7,10 @@ import type {
   EnvelopeOfCommentResourceMulti,
   EnvelopeOfCommentUpdated,
 } from '../../api';
-import { getUserDetail, listCommentsByResources, updateComment } from '../../api';
+import { getUserDetail, listCommentsByResources, updateComment } from '../../api/sdk.gen';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({
+vi.mock('../../api/sdk.gen', () => ({
   getUserDetail: vi.fn(),
   listCommentsByResources: vi.fn(),
   updateComment: vi.fn(),
@@ -98,6 +98,7 @@ describe('updateBoardCommentTool', () => {
       update_time: 123,
     });
     expect(mockedApi.updateComment).toHaveBeenCalledWith({
+      throwOnError: true,
       body: {
         comment_id: 'comment-1',
         comment_text:

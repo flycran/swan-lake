@@ -2,10 +2,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvelopeOfTeamUserSearchResult } from '../../api';
-import { searchTeamUsers } from '../../api';
+import { searchTeamUsers } from '../../api/sdk.gen';
+import { ApiBusinessError } from '../../lanhu/api/client-config';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({ searchTeamUsers: vi.fn() }));
+vi.mock('../../api/sdk.gen', () => ({ searchTeamUsers: vi.fn() }));
 
 const mockedApi = vi.mocked({ searchTeamUsers });
 
@@ -64,9 +65,11 @@ describe('searchTeamUsersTool', () => {
       total: 1,
       users: [{ user_id: 'u1', username: 'Flycran.星宿', nickname: 'Flycran' }],
     });
-    expect(mockedApi.searchTeamUsers).toHaveBeenCalledWith({
-      query: { team_id, keyword: undefined, page_num: 1, page_size: 20 },
-    });
+    expect(mockedApi.searchTeamUsers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: { team_id, keyword: undefined, page_num: 1, page_size: 20 },
+      }),
+    );
   });
 
   it('透传关键词与 limit', async () => {
@@ -77,15 +80,15 @@ describe('searchTeamUsersTool', () => {
     const payload = payloadOf(await callTool({ team_id, keyword: 'Fly', limit: 5 }));
 
     expect(payload).toEqual({ total: 0, users: [] });
-    expect(mockedApi.searchTeamUsers).toHaveBeenCalledWith({
-      query: { team_id, keyword: 'Fly', page_num: 1, page_size: 5 },
-    });
+    expect(mockedApi.searchTeamUsers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: { team_id, keyword: 'Fly', page_num: 1, page_size: 5 },
+      }),
+    );
   });
 
   it('业务失败时返回错误信息', async () => {
-    mockedApi.searchTeamUsers.mockResolvedValue({
-      data: { code: 30000, msg: '团队信息获取失败', result: null },
-    } as never);
+    mockedApi.searchTeamUsers.mockRejectedValue(new ApiBusinessError(30000, '团队信息获取失败'));
 
     const result = await callTool({ team_id });
     expect(result.isError).toBe(true);

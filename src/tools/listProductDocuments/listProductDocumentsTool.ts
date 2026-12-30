@@ -1,9 +1,9 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod/v4';
-import { listProductDocuments } from '../../api';
+import { listProductDocumentsOptions } from '../../api/@tanstack/react-query.gen';
+import { read } from '../../lanhu/api/query-client';
 import { toolWrap } from '../../tool-result';
 import { paginateSlice } from '../../utils';
-import { unwrap } from '../../utils/request-result-helpers';
 import {
   limit,
   no_cache,
@@ -42,7 +42,7 @@ export function listProductDocumentsTool(server: McpServer) {
       inputSchema,
     },
     toolWrap(async ({ team_id, project_id, limit, offset, search }) => {
-      const body = unwrap(await listProductDocuments({ query: { team_id, project_id } }));
+      const body = await read(listProductDocumentsOptions({ query: { team_id, project_id } }));
       const documents = body.result.resources;
       const matched = search ? documents.filter((doc) => doc.name.includes(search)) : documents;
 

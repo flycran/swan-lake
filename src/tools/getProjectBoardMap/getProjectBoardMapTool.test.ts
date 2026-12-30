@@ -17,10 +17,11 @@ import {
   listProjectImages,
   listProjectSectors,
   listProjectUsernames,
-} from '../../api';
+} from '../../api/sdk.gen';
+import { ApiBusinessError } from '../../lanhu/api/client-config';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({
+vi.mock('../../api/sdk.gen', () => ({
   listProjectImages: vi.fn(),
   getProjectMultiInfo: vi.fn(),
   getUserDetail: vi.fn(),
@@ -220,14 +221,14 @@ function mockSuccess(): void {
     data: {
       code: '00000',
       msg: 'success',
-      result: { id: 'user-id', name: '张三', nickname: '张三' },
+      result: { id: 'user-id', name: '张三.星宿', nickname: '张三.星宿' },
     },
   } as never);
   mockedApi.listProjectUsernames.mockResolvedValue({
     data: {
       result: [
-        { id: 'user-id', username: '张三', nickname: '张三' },
-        { id: 'user-2', username: '李四', nickname: '李四' },
+        { id: 'user-id', username: '张三.星宿', nickname: '张三' },
+        { id: 'user-2', username: '李四.太白', nickname: '李四' },
       ],
     },
   } as never);
@@ -266,24 +267,26 @@ describe('getProjectBoardMapTool', () => {
     const text = textOf(await callTool({ project_id }));
 
     expect(mockedApi.getProjectMultiInfo).toHaveBeenCalledTimes(1);
-    expect(mockedApi.getProjectMultiInfo).toHaveBeenCalledWith({
-      query: { project_id, detach: '1', links: '1' },
-    });
+    expect(mockedApi.getProjectMultiInfo).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { project_id, detach: '1', links: '1' } }),
+    );
     expect(mockedApi.listCommentsByResources).toHaveBeenCalledTimes(1);
-    expect(mockedApi.listCommentsByResources).toHaveBeenCalledWith({
-      body: {
-        resources: [
-          {
-            resource_id: project_id,
-            resource_type: 7,
-            group_id: project_id,
-            group_type: 7,
-          },
-        ],
-        per_page: Number.MAX_SAFE_INTEGER,
-        page_num: 1,
-      },
-    });
+    expect(mockedApi.listCommentsByResources).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: {
+          resources: [
+            {
+              resource_id: project_id,
+              resource_type: 7,
+              group_id: project_id,
+              group_type: 7,
+            },
+          ],
+          per_page: Number.MAX_SAFE_INTEGER,
+          page_num: 1,
+        },
+      }),
+    );
     expect(text).toContain('- from: login to: detail');
     expect(text).toContain('间距不对');
   });
@@ -310,15 +313,17 @@ describe('getProjectBoardMapTool', () => {
     );
     expect(text).not.toContain('创建时的正文快照');
     expect(text).not.toContain('游离评论');
-    expect(mockedApi.listProjectImages).toHaveBeenCalledWith({
-      query: {
-        project_id,
-        dds_status: '1',
-        position: '1',
-        show_cb_src: '1',
-        comment: '1',
-      },
-    });
+    expect(mockedApi.listProjectImages).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: {
+          project_id,
+          dds_status: '1',
+          position: '1',
+          show_cb_src: '1',
+          comment: '1',
+        },
+      }),
+    );
   });
 
   it('在总看板行中给支持设计图转代码的画板添加 codegen 标志', async () => {
@@ -380,9 +385,9 @@ describe('getProjectBoardMapTool', () => {
     expect(text).toContain('## G1');
     expect(text).not.toContain('## G2');
     expect(text).toContain('{"name":"首页","id":"home","x":110,"y":0,"width":100,"height":100}');
-    expect(mockedApi.listProjectSectors).toHaveBeenCalledWith({
-      query: { project_id },
-    });
+    expect(mockedApi.listProjectSectors).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { project_id } }),
+    );
   });
 
   it('image_id 和组编号精确筛选', async () => {
@@ -450,9 +455,7 @@ describe('getProjectBoardMapTool', () => {
   });
 
   it('业务码非 00000 时报错，正文为 msg', async () => {
-    mockedApi.listProjectImages.mockResolvedValue({
-      data: { code: '10009', msg: '画板不存在' },
-    } as never);
+    mockedApi.listProjectImages.mockRejectedValue(new ApiBusinessError('10009', '画板不存在'));
 
     const result = await callTool({ project_id });
     expect(result.isError).toBe(true);

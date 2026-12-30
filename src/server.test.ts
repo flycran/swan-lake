@@ -38,6 +38,8 @@ describe('server 服务端', () => {
       'getProductDocumentPage',
       'getCurrentUser',
       'searchTeamUsers',
+      'getUnreadMessageCount',
+      'listMessages',
     ]);
   });
 
@@ -52,6 +54,8 @@ describe('server 服务端', () => {
         'createImageComment',
         'updateImageComment',
         'deleteImageComment',
+        'markCommentRead',
+        'markAllMessagesRead',
       ]),
     );
   });

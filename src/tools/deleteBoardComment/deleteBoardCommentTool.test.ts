@@ -7,10 +7,10 @@ import type {
   EnvelopeOfCommentDeleted,
   EnvelopeOfCommentResourceMulti,
 } from '../../api';
-import { deleteComment, getUserDetail, listCommentsByResources } from '../../api';
+import { deleteComment, getUserDetail, listCommentsByResources } from '../../api/sdk.gen';
 import { createServer } from '../../server';
 
-vi.mock('../../api', () => ({
+vi.mock('../../api/sdk.gen', () => ({
   deleteComment: vi.fn(),
   getUserDetail: vi.fn(),
   listCommentsByResources: vi.fn(),
@@ -87,6 +87,7 @@ describe('deleteBoardCommentTool', () => {
     expect(result.isError).toBeUndefined();
     expect(JSON.parse(result.content[0].text)).toEqual({ deleted: true, comment_id: 'comment-1' });
     expect(mockedApi.deleteComment).toHaveBeenCalledWith({
+      throwOnError: true,
       body: { comment_id: 'comment-1', resource_id: 'version-1', resource_type: 3 },
     });
   });
