@@ -5,7 +5,7 @@ import { z } from 'zod/v4';
 import { loadAxurePage, loadAxureProject } from '../../lanhu/document/axure/load';
 import { buildPageHtml, styleSources } from '../../lanhu/document/axure/vdom';
 import { renderDocumentPage } from '../../lanhu/document/browser/render';
-import { documentStoreDir } from '../../lanhu/document/store';
+import { documentFileLocation, documentStoreDir } from '../../lanhu/document/store';
 import { ToolResult, toolWrap } from '../../tool-result';
 import { BrowserMissingError } from '../../utils/browser';
 import { doc_id, no_cache, output, page_file, project_id, textOutput } from '../../utils/schema';
@@ -15,7 +15,7 @@ export const page_format = z
   .enum(['screenshot', 'html', 'preview'])
   .default('screenshot')
   .describe(
-    '页面返回格式：preview 返回页面 mapping JSON 路径，可用于启动交互预览；screenshot 渲染整页截图；html 返回样式内联后的页面 HTML，不需要浏览器',
+    '页面返回格式：preview 返回页面 mapping 地址（stdio 是本地路径，HTTP 是下载 URL），可用于 axure-server 启动交互预览；screenshot 渲染整页截图；html 返回样式内联后的页面 HTML，不需要浏览器',
   );
 
 const inputSchema = z.object({
@@ -51,7 +51,7 @@ export function getProductDocumentPageTool(server: McpServer) {
       }
 
       if (format === 'preview') {
-        ToolResult.text(loaded.mappingPath);
+        ToolResult.text(documentFileLocation(loaded.mappingPath));
         return;
       }
 

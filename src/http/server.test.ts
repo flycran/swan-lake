@@ -1,8 +1,11 @@
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadDesignImage } from '../lanhu/asset/download';
 import { loadDesignTree } from '../lanhu/design/load';
+import { documentStoreDir } from '../lanhu/document/store';
 import { disableHttpFileOutput, enableHttpFileOutput } from '../tool-result';
 import { type HttpServerHandle, startHttpServer } from './server';
 
@@ -119,6 +122,7 @@ describe('startHttpServer', () => {
 
   it('配置 token 时要求 Authorization: Bearer', async () => {
     handle = await startHttpServer({ port: 0, token: 'secret' });
+    const baseUrl = handle.url.replace(/\/mcp$/, '');
 
     const unauthorized = await fetch(handle.url, {
       method: 'POST',
@@ -128,9 +132,58 @@ describe('startHttpServer', () => {
     expect(unauthorized.status).toBe(401);
     expect(unauthorized.headers.get('www-authenticate')).toBe('Bearer');
 
+    const fileWithoutToken = await fetch(`${baseUrl}/files/${crypto.randomUUID()}.png`);
+    expect(fileWithoutToken.status).toBe(401);
+
     const connected = await connect(handle.url, { Authorization: 'Bearer secret' });
     const { tools } = await connected.listTools();
     expect(tools.length).toBeGreaterThan(0);
+
+    const fileWithToken = await fetch(`${baseUrl}/files/${crypto.randomUUID()}.png`, {
+      headers: { Authorization: 'Bearer secret' },
+    });
+    expect(fileWithToken.status).toBe(404);
+  });
+
+  it('/axure/* 托管文档缓存目录', async () => {
+    const name = `${crypto.randomUUID()}.json`;
+    await mkdir(documentStoreDir(), { recursive: true });
+    await writeFile(path.join(documentStoreDir(), name), '{"ok":true}');
+    handle = await startHttpServer({ port: 0 });
+    const baseUrl = handle.url.replace(/\/mcp$/, '');
+
+    try {
+      const response = await fetch(`${baseUrl}/axure/${name}`);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe('{"ok":true}');
+      expect(response.headers.get('content-security-policy')).toBe("script-src 'none'");
+
+      const missing = await fetch(`${baseUrl}/axure/${crypto.randomUUID()}.json`);
+      expect(missing.status).toBe(404);
+    } finally {
+      await rm(path.join(documentStoreDir(), name), { force: true });
+    }
+  });
+
+  it('配置 token 时 /axure/* 同样需要 Authorization: Bearer', async () => {
+    const name = `${crypto.randomUUID()}.json`;
+    await mkdir(documentStoreDir(), { recursive: true });
+    await writeFile(path.join(documentStoreDir(), name), '{"ok":true}');
+    handle = await startHttpServer({ port: 0, token: 'secret' });
+    const baseUrl = handle.url.replace(/\/mcp$/, '');
+
+    try {
+      const unauthorized = await fetch(`${baseUrl}/axure/${name}`);
+      expect(unauthorized.status).toBe(401);
+
+      const authorized = await fetch(`${baseUrl}/axure/${name}`, {
+        headers: { Authorization: 'Bearer secret' },
+      });
+      expect(authorized.status).toBe(200);
+      expect(await authorized.text()).toBe('{"ok":true}');
+    } finally {
+      await rm(path.join(documentStoreDir(), name), { force: true });
+    }
   });
 
   it('--no-cookie 且没有可用 Cookie 时报错提示客户端在请求头中携带', async () => {

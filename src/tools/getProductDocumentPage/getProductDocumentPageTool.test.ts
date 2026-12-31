@@ -6,7 +6,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAxurePage, loadAxureProject } from '../../lanhu/document/axure/load';
 import { renderDocumentPage } from '../../lanhu/document/browser/render';
-import { documentStoreDir } from '../../lanhu/document/store';
+import { documentFileLocation, documentStoreDir } from '../../lanhu/document/store';
 import { createServer } from '../../server';
 import { BrowserMissingError } from '../../utils/browser';
 
@@ -15,12 +15,16 @@ vi.mock('../../lanhu/document/axure/load', () => ({
   loadAxurePage: vi.fn(),
 }));
 vi.mock('../../lanhu/document/browser/render', () => ({ renderDocumentPage: vi.fn() }));
-vi.mock('../../lanhu/document/store', () => ({ documentStoreDir: vi.fn() }));
+vi.mock('../../lanhu/document/store', () => ({
+  documentStoreDir: vi.fn(),
+  documentFileLocation: vi.fn(),
+}));
 
 const mockedProject = vi.mocked(loadAxureProject);
 const mockedPage = vi.mocked(loadAxurePage);
 const mockedRender = vi.mocked(renderDocumentPage);
 const mockedStoreDir = vi.mocked(documentStoreDir);
+const mockedFileLocation = vi.mocked(documentFileLocation);
 
 const projectId = '00000000-0000-4000-8000-000000000001';
 const docId = '00000000-0000-4000-8000-000000000002';
@@ -77,6 +81,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   storeDir = await mkdtemp(path.join(tmpdir(), 'swan-lake-page-'));
   mockedStoreDir.mockReturnValue(storeDir);
+  mockedFileLocation.mockImplementation((filePath) => filePath);
   mockedProject.mockResolvedValue(project() as never);
   mockedPage.mockResolvedValue(loadedPage() as never);
   mockedRender.mockResolvedValue({
@@ -93,16 +98,25 @@ afterEach(async () => {
 });
 
 describe('getProductDocumentPageTool', () => {
-  it('preview 返回页面 mapping 路径，并透传资源问题', async () => {
+  it('preview 返回页面 mapping 地址，并透传资源问题', async () => {
     mockedPage.mockResolvedValue(loadedPage({ resourceIssues: ['bad.png：下载失败'] }) as never);
 
     const result = await callTool({ format: 'preview' });
 
+    expect(mockedFileLocation).toHaveBeenCalledWith(path.join(storeDir, 'mapping.json'));
     expect(result.content[0]).toEqual({
       type: 'text',
       text: path.join(storeDir, 'mapping.json'),
     });
     expect(textOf(result)).toContain('bad.png：下载失败');
+  });
+
+  it('preview 在 HTTP 模式下返回 mapping 的下载 URL', async () => {
+    mockedFileLocation.mockReturnValue('http://127.0.0.1:3000/axure/mapping.json');
+
+    const result = await callTool({ format: 'preview' });
+
+    expect(textOf(result)).toContain('http://127.0.0.1:3000/axure/mapping.json');
   });
 
   it('html 读取本地入口和样式并返回内联 HTML', async () => {

@@ -1,4 +1,6 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -57,7 +59,7 @@ describe('startAxurePreviewServer', () => {
       mappingPath,
       JSON.stringify({ html: { src: '首页.html', sign_md5: 'page.html' } }),
     );
-    const preview = await startAxurePreviewServer({ mappingPath });
+    const preview = await startAxurePreviewServer({ mapping: mappingPath });
 
     try {
       const html = await fetch(preview.url);
@@ -76,7 +78,7 @@ describe('startAxurePreviewServer', () => {
       mappingPath,
       JSON.stringify({ url: 'bad.html', html: { src: 'bad.html', sign_md5: '../evil' } }),
     );
-    const preview = await startAxurePreviewServer({ mappingPath, host: '127.0.0.1' });
+    const preview = await startAxurePreviewServer({ mapping: mappingPath, host: '127.0.0.1' });
 
     try {
       const response = await fetch(new URL('bad.html', preview.url));
@@ -89,7 +91,7 @@ describe('startAxurePreviewServer', () => {
   it('动态 prepare HTML 并按原始路径返回 md5 资源', async () => {
     const mappingPath = path.join(cacheDir, 'page.mapping.json');
     await writeFile(mappingPath, JSON.stringify(mapping));
-    const preview = await startAxurePreviewServer({ mappingPath, host: '127.0.0.1' });
+    const preview = await startAxurePreviewServer({ mapping: mappingPath, host: '127.0.0.1' });
 
     try {
       const html = await fetch(preview.url);
@@ -109,6 +111,78 @@ describe('startAxurePreviewServer', () => {
       expect(missing.status).toBe(404);
     } finally {
       preview.server.close();
+    }
+  });
+});
+
+describe('startAxurePreviewServer 远程 mapping', () => {
+  const remoteFiles: Record<string, string> = {
+    '/axure/mapping.json': JSON.stringify(mapping),
+    '/axure/page.html': '<body data-src="x"></body>',
+    '/axure/cached.css': 'body{}',
+  };
+
+  async function startRemote(token?: string) {
+    const server = createServer((request, response) => {
+      if (token && request.headers.authorization !== `Bearer ${token}`) {
+        response.statusCode = 401;
+        response.end('Unauthorized');
+        return;
+      }
+      const body = remoteFiles[request.url ?? ''];
+      if (!body) {
+        response.statusCode = 404;
+        response.end('Not Found');
+        return;
+      }
+      response.end(body);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address() as AddressInfo;
+    return { server, base: `http://127.0.0.1:${address.port}/axure/` };
+  }
+
+  it('从远程 mapping URL 读取页面并代理同目录资源', async () => {
+    const remote = await startRemote();
+    const preview = await startAxurePreviewServer({ mapping: `${remote.base}mapping.json` });
+
+    try {
+      const html = await fetch(preview.url);
+      expect(html.status).toBe(200);
+      expect(await html.text()).toContain('src="x"');
+
+      const css = await fetch(new URL('data/styles.css', preview.url));
+      expect(css.status).toBe(200);
+      expect(await css.text()).toBe('body{}');
+
+      const missing = await fetch(new URL('images/missing.png', preview.url));
+      expect(missing.status).toBe(404);
+    } finally {
+      preview.server.close();
+      remote.server.close();
+    }
+  });
+
+  it('远程服务要求 token 时通过 token 访问，缺失时提示 SWAN_LAKE_TOKEN', async () => {
+    const remote = await startRemote('secret');
+
+    try {
+      await expect(
+        startAxurePreviewServer({ mapping: `${remote.base}mapping.json` }),
+      ).rejects.toThrow('SWAN_LAKE_TOKEN');
+
+      const preview = await startAxurePreviewServer({
+        mapping: `${remote.base}mapping.json`,
+        token: 'secret',
+      });
+      try {
+        const html = await fetch(preview.url);
+        expect(html.status).toBe(200);
+      } finally {
+        preview.server.close();
+      }
+    } finally {
+      remote.server.close();
     }
   });
 });

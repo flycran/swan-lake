@@ -88,8 +88,12 @@ const LOCAL_FILE_DIR = path.join(tmpdir(), TEMP_NAMESPACE, 'file');
 /** HTTP 模式的文件目录，通过 /files/* 提供下载 */
 export const HTTP_FILE_DIR = path.join(tmpdir(), TEMP_NAMESPACE, 'http-file');
 
-/** HTTP 模式的文件 URL 前缀；undefined 表示 stdio 本地文件模式 */
 let httpBaseUrl: string | undefined;
+
+/** HTTP 模式的文件 URL 基准地址；undefined 表示 stdio 本地文件模式 */
+export function getHttpBaseUrl(): string | undefined {
+  return httpBaseUrl;
+}
 
 /**
  * 启用 HTTP 文件输出：文件写入 HTTP 文件目录，返回 `<base>/files/<name>`。

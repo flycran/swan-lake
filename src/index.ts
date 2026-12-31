@@ -114,7 +114,10 @@ const noCookieOption = rootCommand.options.find((option) => option.negated);
 if (noCookieOption) noCookieOption.config.default = undefined;
 
 cli
-  .command('axure serve <mapping>', '启动 Axure 页面交互预览服务')
+  .command(
+    'axure-server <mapping>',
+    '启动 Axure 页面交互预览服务，mapping 可以是本地文件路径，或 HTTP 模式返回的 URL',
+  )
   .option('--host <host>', '监听地址，默认 127.0.0.1')
   .option('--port <port>', '监听端口，默认随机分配')
   .action(async (mapping: string, options: { host?: string; port?: string }) => {
@@ -125,11 +128,12 @@ cli
       }
 
       const server = await startAxurePreviewServer({
-        mappingPath: mapping,
+        mapping,
         host: options.host,
         port,
+        token: process.env.SWAN_LAKE_TOKEN || undefined,
       });
-      console.log(`axure serve run on ${server.url}`);
+      console.log(`Axure 预览已启动：${server.url}`);
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));
       process.exitCode = 1;

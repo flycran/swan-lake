@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 import type { AxurePageMapping } from './model';
@@ -37,17 +37,56 @@ export function buildAxurePreviewRoutes(mapping: AxurePageMapping): AxurePreview
   return { routes, htmlSources };
 }
 
-function safeCachePath(cacheDir: string, signMd5: string): string {
-  if (!signMd5 || signMd5.includes('/') || signMd5.includes('\\')) {
+/** sign_md5 是 md5 存储目录下的文件名，不能携带路径 */
+function assertSafeSignMd5(signMd5: string): void {
+  if (!signMd5 || signMd5 === '.' || signMd5 === '..' || /[\\/]/.test(signMd5)) {
     throw new Error(`非法 sign_md5：${signMd5}`);
   }
-  return path.join(cacheDir, signMd5);
+}
+
+/** mapping 的读取来源：本地缓存目录，或 HTTP 模式托管 axure 目录的 mapping URL */
+interface AxureMappingSource {
+  readMappingText(): Promise<string>;
+  readAsset(signMd5: string): Promise<Buffer>;
+}
+
+function localMappingSource(mappingPath: string): AxureMappingSource {
+  const cacheDir = path.dirname(mappingPath);
+  return {
+    readMappingText: () => readFile(mappingPath, 'utf8'),
+    readAsset: (signMd5) => readFile(path.join(cacheDir, signMd5)),
+  };
+}
+
+/** 远程资源与 mapping 同目录，mapping URL 相对解析即可 */
+async function fetchRemote(url: URL, token: string | undefined): Promise<Response> {
+  const response = await fetch(url, {
+    headers: token ? { authorization: `Bearer ${token}` } : undefined,
+  });
+  if (response.status === 401) {
+    throw new Error(`${url} 返回 401：请用环境变量 SWAN_LAKE_TOKEN 提供 token`);
+  }
+  if (!response.ok) throw new Error(`${url} 返回 ${response.status}`);
+  return response;
+}
+
+function remoteMappingSource(mappingUrl: URL, token: string | undefined): AxureMappingSource {
+  return {
+    readMappingText: async () => (await fetchRemote(mappingUrl, token)).text(),
+    readAsset: async (signMd5) => {
+      const response = await fetchRemote(new URL(signMd5, mappingUrl), token);
+      return Buffer.from(await response.arrayBuffer());
+    },
+  };
 }
 
 export interface AxurePreviewServerOptions {
-  mappingPath: string;
+  /** 本地 mapping 文件路径，或 HTTP 模式下 axure 目录里的 mapping URL */
+  mapping: string;
   host?: string;
   port?: number;
+  /** 访问远程 mapping 与资源的 token，对应服务端的 SWAN_LAKE_TOKEN */
+  token?: string;
 }
 
 export interface AxurePreviewServer {
@@ -60,9 +99,10 @@ export interface AxurePreviewServer {
 export async function startAxurePreviewServer(
   options: AxurePreviewServerOptions,
 ): Promise<AxurePreviewServer> {
-  const mappingPath = path.resolve(options.mappingPath);
-  const cacheDir = path.dirname(mappingPath);
-  const mapping = JSON.parse(await readFile(mappingPath, 'utf8')) as AxurePageMapping;
+  const mappingSource = /^https?:\/\//i.test(options.mapping)
+    ? remoteMappingSource(new URL(options.mapping), options.token)
+    : localMappingSource(path.resolve(options.mapping));
+  const mapping = JSON.parse(await mappingSource.readMappingText()) as AxurePageMapping;
   const { routes, htmlSources } = buildAxurePreviewRoutes(mapping);
   const host = options.host ?? '127.0.0.1';
   const requestedPort = options.port ?? 0;
@@ -81,17 +121,17 @@ export async function startAxurePreviewServer(
         return;
       }
 
-      const file = safeCachePath(cacheDir, signMd5);
-      await stat(file);
+      assertSafeSignMd5(signMd5);
+      const asset = await mappingSource.readAsset(signMd5);
       if (htmlSources.has(routeSource) || entrySources.has(routeSource)) {
         response.setHeader('Content-Type', contentTypeOf('x.html'));
-        response.end(prepareForRender(await readFile(file, 'utf8')));
+        response.end(prepareForRender(asset.toString('utf8')));
         return;
       }
 
       response.setHeader('Content-Type', contentTypeOf(source));
       response.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
-      response.end(await readFile(file));
+      response.end(asset);
     } catch (error) {
       console.error('[axure preview]', error);
       response.statusCode = 404;

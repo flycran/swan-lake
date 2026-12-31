@@ -72,6 +72,7 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 
 - 图片默认作为 MCP image 内容返回，Agent 直接看。
 - `output: "path"` 以文件形式返回：stdio 模式写入系统临时目录 `swan-lake/file/` 并返回绝对路径；HTTP 模式写入 `swan-lake/http-file/` 并返回下载 URL（未配置 `--public-url` 时为 `<server-url>/files/<name>` 占位符）。
+- `getProductDocumentPage` 的 `preview` 返回 Axure 页面 mapping 地址：stdio 是本地路径，HTTP 模式是托管在 `swan-lake/axure-file/` 的下载 URL（未配置 `--public-url` 时为 `<server-url>/axure/<name>.json`），用于 `axure-server <mapping>` 启动本地预览。
 - `output: "resource"` 返回 MCP 资源内容块（blob），依赖客户端支持；文本工具对应 `textOutput: "inline" | "file" | "resource"`。
 - 批量导出时单个图层失败不影响其它图层，失败项以文本列出。
 - 响应超长被客户端拒绝时，`text_offset` 可以跳过开头 N 个字符重试；JSON 结构会被破坏，所以只作为兜底。
@@ -79,16 +80,17 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 
 ## 运行模式
 
-默认 stdio。`--http` 开启 HTTP 模式，同一个进程提供两个路由：
+默认 stdio。`--http` 开启 HTTP 模式，同一个进程提供三个路由：
 
 - `/mcp`：MCP Streamable HTTP，由 `@modelcontextprotocol/server` 的 `createMcpHandler` 处理，每个请求创建一个无状态的 server 实例。
 - `/files/*`：用 `@hono/node-server` 的 `serveStatic` 托管 `swan-lake/http-file/`。Content-Type、Content-Length、HEAD、Range 和目录穿越防护都由它处理；响应统一附加 `Content-Security-Policy: script-src 'none'`，导出文件与 `/mcp` 同源，页面里的脚本不能执行。
+- `/axure/*`：用同样的方式托管 `swan-lake/axure-file/`（Axure 页面资源与 mapping JSON），响应同样附加 CSP。`getProductDocumentPage` 的 `preview` 在 HTTP 模式下返回该目录下的 mapping URL，客户端用 `axure-server <url>` 在本地起预览服务：CLI 只代理这份 mapping 引用的 md5 资源，不转发任意路径，浏览器也只在本地 CLI 端口上执行页面脚本。
 
 参数与行为：
 
 - `--host` 默认 `127.0.0.1`，`--port` 默认 3000；`--host 0.0.0.0` 是正常的远程部署方式。
 - `--public-url`：文件 URL 的基准地址，可带端口或路径前缀；不传时用 `<server-url>` 占位符，由客户端替换。不从请求头或监听地址推导。
-- `SWAN_LAKE_TOKEN` 环境变量：`/mcp` 需要 `Authorization: Bearer <token>`；不设置则依赖网络边界或反向代理。
+- `SWAN_LAKE_TOKEN` 环境变量：设置后 `/mcp` 与静态托管（`/files/*`、`/axure/*`）都需要 `Authorization: Bearer <token>`；远程 `axure-server <url>` 用同名环境变量提供 token。不设置则依赖网络边界或反向代理。
 - `--no-cookie`：启动时不要求 `LANHU_COOKIE`，每次请求从 `X-Lanhu-Cookie` 请求头读取 Cookie（优先于环境变量）；都没有时返回面向客户端的错误，提示在请求头里补充。普通 HTTP 模式使用服务端 `LANHU_COOKIE`。
 - 文件不过期、不内置清理：随机文件名就是地址，文件存在就能访问，清理交给使用方。
 
@@ -112,7 +114,7 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 
 项目里的 PRD / 原型分两类：
 
-- **Axure**：可以读页面目录、页面 HTML（样式内联，不需要浏览器）和整页截图。Agent 一般先看目录，再按页读截图或 HTML。
+- **Axure**：可以读页面目录、页面 HTML（样式内联，不需要浏览器）、整页截图，或拿 `preview` 返回的 mapping 地址用 `axure-server <mapping>` 在本地起可交互的预览服务。Agent 一般先看目录，再按页读截图或 HTML。
 - **PDF / Word / PPT / Excel**：只下载源文件（stdio 返回本地路径，HTTP 返回下载 URL），内容解析交给本地工具。
 
 页面截图需要 Chromium。Swan Lake 不自动探测系统浏览器，只使用 Playwright 管理的 Chromium 或用户显式指定的浏览器：自动探测带来的版本和行为不确定性，比省下的一次配置更麻烦。浏览器不可用时，`output: "html"` 是无浏览器路径。
