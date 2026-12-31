@@ -15,6 +15,8 @@ function mdText(): Plugin {
 
 export default defineConfig({
   test: {
+    // 版本检测会真实请求 npm registry，单测里关掉，避免结果取决于外部版本发布时间
+    env: { SWAN_LAKE_DISABLE_UPDATE_CHECK: '1' },
     pool: 'threads',
     include: ['tests/**/*.test.ts', 'src/**/*.test.ts', 'scripts/**/*.test.ts'],
     typecheck: {

@@ -1,6 +1,7 @@
 /**
  * 新版本检测：工具入口 kickUpdateCheck 唤起，后台取 npm registry，成功后进入冷却期。
  * getNewerVersion 只读返回待提示的新版本；预览服务通过 getUpdateCheckResult 读取完整状态。
+ * 设置环境变量 SWAN_LAKE_DISABLE_UPDATE_CHECK 后 kickUpdateCheck 不发起查询，工具结果里也不会出现新版本提示。
  * 异常在本模块内转化为失败状态，不传播到调用方。
  */
 import packageJson from '../package.json';
@@ -32,6 +33,7 @@ export function getNewerVersion(): string | undefined {
  * 方法即刻返回，不阻塞
  */
 export function kickUpdateCheck(): void {
+  if (process.env.SWAN_LAKE_DISABLE_UPDATE_CHECK) return;
   if (inFlight || Date.now() < nextFetchAt) return;
   void startCheck();
 }

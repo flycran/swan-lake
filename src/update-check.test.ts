@@ -17,6 +17,8 @@ async function loadUpdateCheck() {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+  // vitest.config.ts 默认关掉了版本检测，这里要测真实行为
+  vi.stubEnv('SWAN_LAKE_DISABLE_UPDATE_CHECK', '');
   fetchMock = vi.fn<typeof fetch>();
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -24,6 +26,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
@@ -125,6 +128,18 @@ describe('getUpdateCheckResult', () => {
 });
 
 describe('kickUpdateCheck', () => {
+  it('设置 SWAN_LAKE_DISABLE_UPDATE_CHECK 后不发起查询', async () => {
+    vi.stubEnv('SWAN_LAKE_DISABLE_UPDATE_CHECK', '1');
+    fetchMock.mockImplementation(async () => registryResponse('9.9.9'));
+    const { getNewerVersion, kickUpdateCheck } = await loadUpdateCheck();
+
+    kickUpdateCheck();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(getNewerVersion()).toBeUndefined();
+  });
+
   it('后台查询并保留冷却与新版本快照语义', async () => {
     fetchMock.mockImplementation(async () => registryResponse('9.9.9'));
     const { getNewerVersion, kickUpdateCheck } = await loadUpdateCheck();
