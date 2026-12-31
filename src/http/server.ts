@@ -52,6 +52,12 @@ export function startHttpServer(options: HttpServerOptions = {}): Promise<HttpSe
     return runWithRequestCookie(cookie, () => mcpHandler.fetch(c.req.raw));
   });
 
+  app.use('/files/*', async (c, next) => {
+    await next();
+    // 导出文件与 /mcp 同源，禁止页面里的任何脚本执行
+    c.res.headers.set('Content-Security-Policy', "script-src 'none'");
+  });
+
   app.on(
     ['GET', 'HEAD'],
     '/files/*',

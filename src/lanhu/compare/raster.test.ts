@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cropSchema } from './cropInput';
 import {
   clampDesignRect,
+  configureScreenshotAllowlist,
   cropToDesignRect,
   cropTopRows,
   cropToScreenshotRect,
@@ -53,6 +54,7 @@ async function makeTempDir(): Promise<string> {
 
 afterEach(async () => {
   vi.unstubAllGlobals();
+  configureScreenshotAllowlist();
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
@@ -131,13 +133,105 @@ describe('readScreenshotSource', () => {
     const fetchMock = vi.fn(async () => new Response(new Uint8Array(png)));
     vi.stubGlobal('fetch', fetchMock);
 
-    const source = await readScreenshotSource({ url: 'https://example.com/shot.png' });
+    const source = await readScreenshotSource({ url: 'http://127.0.0.1/shot.png' });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      new URL('https://example.com/shot.png'),
-      expect.objectContaining({ signal: expect.anything() }),
+      new URL('http://127.0.0.1/shot.png'),
+      expect.objectContaining({ signal: expect.anything(), redirect: 'manual' }),
     );
     expect(source).toMatchObject({ width: 6, height: 7, format: 'png', source: 'url' });
+  });
+
+  it('默认只允许本机主机', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(readScreenshotSource({ url: 'https://example.com/shot.png' })).rejects.toThrow(
+      '不允许访问主机',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('默认放行 localhost 与回环 IP', async () => {
+    const png = await solidPng(2, 2);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new Uint8Array(png))),
+    );
+
+    for (const url of [
+      'http://localhost/shot.png',
+      'http://127.0.0.1/shot.png',
+      'http://[::1]/shot.png',
+    ]) {
+      await expect(readScreenshotSource({ url })).resolves.toMatchObject({ source: 'url' });
+    }
+  });
+
+  it('按 --screenshot-allow 放行域名/IP', async () => {
+    configureScreenshotAllowlist('example.com, 10.0.0.8');
+    const png = await solidPng(2, 2);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new Uint8Array(png))),
+    );
+
+    await expect(
+      readScreenshotSource({ url: 'https://example.com/shot.png' }),
+    ).resolves.toMatchObject({ source: 'url' });
+    await expect(readScreenshotSource({ url: 'https://10.0.0.8/shot.png' })).resolves.toMatchObject(
+      {
+        source: 'url',
+      },
+    );
+    await expect(readScreenshotSource({ url: 'https://other.com/shot.png' })).rejects.toThrow(
+      '不允许访问主机',
+    );
+  });
+
+  it('白名单传 * 时放行全部主机', async () => {
+    configureScreenshotAllowlist('*');
+    const png = await solidPng(2, 2);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new Uint8Array(png))),
+    );
+
+    await expect(
+      readScreenshotSource({ url: 'https://example.com/shot.png' }),
+    ).resolves.toMatchObject({ source: 'url' });
+  });
+
+  it('重定向到白名单外的主机被拒绝', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(null, {
+          status: 302,
+          headers: { location: 'https://evil.example/shot.png' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(readScreenshotSource({ url: 'http://127.0.0.1/shot.png' })).rejects.toThrow(
+      '不允许访问主机',
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('重定向到白名单内的地址继续跟随', async () => {
+    const png = await solidPng(3, 3);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(null, { status: 302, headers: { location: '/next.png' } }),
+      )
+      .mockResolvedValueOnce(new Response(new Uint8Array(png)));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const source = await readScreenshotSource({ url: 'http://127.0.0.1/shot.png' });
+
+    expect(source).toMatchObject({ width: 3, height: 3, source: 'url' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('拒绝非 http/https 的 url', async () => {
@@ -152,7 +246,7 @@ describe('readScreenshotSource', () => {
       'fetch',
       vi.fn(async () => new Response('nope', { status: 404 })),
     );
-    await expect(readScreenshotSource({ url: 'https://example.com/shot.png' })).rejects.toThrow(
+    await expect(readScreenshotSource({ url: 'http://localhost/shot.png' })).rejects.toThrow(
       'HTTP 404',
     );
 
@@ -160,7 +254,7 @@ describe('readScreenshotSource', () => {
       'fetch',
       vi.fn(async () => new Response('<html></html>', { status: 200 })),
     );
-    await expect(readScreenshotSource({ url: 'https://example.com/shot.png' })).rejects.toThrow();
+    await expect(readScreenshotSource({ url: 'http://localhost/shot.png' })).rejects.toThrow();
   });
 
   it('拒绝同时传 url 和 base64', async () => {

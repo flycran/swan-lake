@@ -4,6 +4,7 @@ import cac from 'cac';
 import packageJson from '../package.json';
 import { startHttpServer } from './http/server';
 import { configureCacheTtl, LANHU_COOKIE_HEADER } from './lanhu/api/client-config';
+import { configureScreenshotAllowlist } from './lanhu/compare/raster';
 import { startAxurePreviewServer } from './lanhu/document/axure/preview-server';
 import { createServer } from './server';
 import { enableHttpFileOutput } from './tool-result';
@@ -20,7 +21,7 @@ interface RootOptions {
   host?: string;
   port?: string;
   publicUrl?: string;
-  token?: string;
+  screenshotAllow?: string;
   /** cac 把 --no-cookie 解析成 cookie=false */
   cookie?: boolean;
 }
@@ -46,7 +47,10 @@ rootCommand
     '--public-url <url>',
     '文件下载 URL 的基准地址（可含端口，不再拼接 --port）；不传时使用 <server-url> 占位符',
   )
-  .option('--token <secret>', 'HTTP 模式下 /mcp 的 Bearer 鉴权令牌')
+  .option(
+    '--screenshot-allow <hosts>',
+    'screenshot_url 允许访问的域名/IP，逗号分隔；默认只允许本机，* 表示全部放行（不推荐）',
+  )
   .option(
     '--no-cookie',
     `不要求服务端 LANHU_COOKIE，改为从请求头 ${LANHU_COOKIE_HEADER} 读取 Cookie`,
@@ -61,6 +65,7 @@ rootCommand
       return;
     }
     configureCacheTtl(ttlMs);
+    configureScreenshotAllowlist(options.screenshotAllow);
 
     const noCookie = options.cookie === false;
     if (!options.http) {
@@ -71,35 +76,36 @@ rootCommand
       }
       void serveStdio(() => createServer(options.nameSuffix));
       console.error('swan-lake MCP server running on stdio');
-      return;
-    }
+    } else {
+      let port: number;
+      try {
+        port = parsePort(options.port);
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+        return;
+      }
 
-    let port: number;
-    try {
-      port = parsePort(options.port);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-      return;
-    }
+      enableHttpFileOutput(options.publicUrl);
+      if (noCookie && !process.env.LANHU_COOKIE) {
+        console.error(`未设置 LANHU_COOKIE：客户端必须在请求头中携带 ${LANHU_COOKIE_HEADER}`);
+      }
 
-    enableHttpFileOutput(options.publicUrl);
-    if (noCookie && !process.env.LANHU_COOKIE) {
-      console.error(`未设置 LANHU_COOKIE：客户端必须在请求头中携带 ${LANHU_COOKIE_HEADER}`);
-    }
+      const token = process.env.SWAN_LAKE_TOKEN || undefined;
 
-    try {
-      const server = await startHttpServer({
-        nameSuffix: options.nameSuffix,
-        host: options.host,
-        port,
-        token: options.token,
-        noCookie,
-      });
-      console.error(`swan-lake MCP server listening on ${server.url}`);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
+      try {
+        const server = await startHttpServer({
+          nameSuffix: options.nameSuffix,
+          host: options.host,
+          port,
+          token,
+          noCookie,
+        });
+        console.error(`swan-lake MCP server listening on ${server.url}`);
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+      }
     }
   });
 

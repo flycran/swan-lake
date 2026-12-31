@@ -208,7 +208,7 @@ describe('compareDesignImageTool', () => {
     const result = await callTool({
       project_id: projectId,
       image_id: imageId,
-      screenshot_url: 'https://example.com/shot.png',
+      screenshot_url: 'http://127.0.0.1/shot.png',
     });
 
     expect(textOf(result)).toContain('来源 url');

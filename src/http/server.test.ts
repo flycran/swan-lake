@@ -82,6 +82,7 @@ describe('startHttpServer', () => {
     const response = await fetch(fileUrl);
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('image/png');
+    expect(response.headers.get('content-security-policy')).toBe("script-src 'none'");
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
 
     const head = await fetch(fileUrl, { method: 'HEAD' });

@@ -82,17 +82,19 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 默认 stdio。`--http` 开启 HTTP 模式，同一个进程提供两个路由：
 
 - `/mcp`：MCP Streamable HTTP，由 `@modelcontextprotocol/server` 的 `createMcpHandler` 处理，每个请求创建一个无状态的 server 实例。
-- `/files/*`：用 `@hono/node-server` 的 `serveStatic` 托管 `swan-lake/http-file/`。Content-Type、Content-Length、HEAD、Range 和目录穿越防护都由它处理，不附加自定义响应头。
+- `/files/*`：用 `@hono/node-server` 的 `serveStatic` 托管 `swan-lake/http-file/`。Content-Type、Content-Length、HEAD、Range 和目录穿越防护都由它处理；响应统一附加 `Content-Security-Policy: script-src 'none'`，导出文件与 `/mcp` 同源，页面里的脚本不能执行。
 
 参数与行为：
 
 - `--host` 默认 `127.0.0.1`，`--port` 默认 3000；`--host 0.0.0.0` 是正常的远程部署方式。
 - `--public-url`：文件 URL 的基准地址，可带端口或路径前缀；不传时用 `<server-url>` 占位符，由客户端替换。不从请求头或监听地址推导。
-- `--token`：`/mcp` 需要 `Authorization: Bearer <token>`；不配则依赖网络边界或反向代理。
+- `SWAN_LAKE_TOKEN` 环境变量：`/mcp` 需要 `Authorization: Bearer <token>`；不设置则依赖网络边界或反向代理。
 - `--no-cookie`：启动时不要求 `LANHU_COOKIE`，每次请求从 `X-Lanhu-Cookie` 请求头读取 Cookie（优先于环境变量）；都没有时返回面向客户端的错误，提示在请求头里补充。普通 HTTP 模式使用服务端 `LANHU_COOKIE`。
 - 文件不过期、不内置清理：随机文件名就是地址，文件存在就能访问，清理交给使用方。
 
 截图对比的 `screenshot_url` 只接受 http/https 的图片地址，服务端下载到内存后立即对比，不落盘不缓存；`screenshot_path` 是服务端路径，HTTP 模式下会报错提示改用 `screenshot_url` 或 `screenshot_base64`。
+
+`screenshot_url` 的主机受白名单限制：默认只允许本机（`localhost`、`127.0.0.1`、`::1`），用 `--screenshot-allow <域名/IP,...>` 放行其他主机，`*` 表示全部放行（不推荐）。白名单按 URL 的主机名精确匹配；跟随重定向时每一跳都会重新校验，域名解析到哪个 IP 不参与判断。
 
 ## 产品资料
 
