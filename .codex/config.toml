@@ -5,3 +5,6 @@ args = ["serve", "--mcp"]
 [mcp_servers.swan-lake-dev]
 command = "node"
 args = ["--env-file=.env", "./dist/index.js"]
+
+[mcp_servers.swan-lake-http]
+url = "http://127.0.0.1:3000/mcp"

@@ -10,6 +10,10 @@
       "type": "stdio",
       "command": "node",
       "args": ["--env-file=.env", "./dist/index.js"]
+    },
+    "swan-lake-http": {
+      "type": "http",
+      "url": "http://127.0.0.1:3000/mcp"
     }
   }
 }
