@@ -365,6 +365,24 @@ describe('downloadDesignSliceTool', () => {
     }
   });
 
+  it('output=resource 时每个切图返回一个资源内容块', async () => {
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      lids: ['a', 'b'],
+      output: 'resource',
+    });
+
+    const labels = result.content
+      .filter((block: { type: string }) => block.type === 'text')
+      .map((block: { text: string }) => block.text);
+    const resources = result.content.filter((block: { type: string }) => block.type === 'resource');
+    expect(labels).toEqual(['a', 'b']);
+    expect(resources).toHaveLength(2);
+    expect(resources[0].resource.mimeType).toBe('image/png');
+    expect(resources[1].resource.mimeType).toBe('image/svg+xml');
+  });
+
   it('output=path 时写入临时文件并返回本地路径', async () => {
     const result = await callTool({
       project_id: projectId,

@@ -75,8 +75,8 @@ describe('downloadDesignImageTool', () => {
     );
 
     const text = result.content[0].text as string;
-    expect(text).toMatch(/^插入一个文件: /);
-    const filePath = text.slice('插入一个文件: '.length);
+    expect(text).toMatch(/^已生成文件: /);
+    const filePath = text.slice('已生成文件: '.length);
     expect(filePath).toMatch(/[/\\]swan-lake[/\\]file[/\\][0-9a-f-]+\.png$/);
 
     try {
@@ -84,6 +84,24 @@ describe('downloadDesignImageTool', () => {
     } finally {
       await rm(filePath, { force: true });
     }
+  });
+
+  it('output=resource 时返回 MCP 资源内容块', async () => {
+    const result = await callTool(
+      { project_id: projectId, image_id: imageId, output: 'resource' },
+      client,
+    );
+
+    expect(result.content).toEqual([
+      {
+        type: 'resource',
+        resource: {
+          uri: expect.stringMatching(/^swan-lake:\/\/resource\//),
+          mimeType: 'image/png',
+          blob: Buffer.from([1, 2, 3]).toString('base64'),
+        },
+      },
+    ]);
   });
 
   it('画板缺少原图 URL 时返回错误文本', async () => {

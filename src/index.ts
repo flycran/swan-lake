@@ -2,18 +2,56 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import cac from 'cac';
 import packageJson from '../package.json';
-import { configureCacheTtl } from './lanhu/api/client-config';
+import { enableHttpFileOutput } from './file-output';
+import { startHttpServer } from './http-server';
+import { configureCacheTtl, LANHU_COOKIE_HEADER } from './lanhu/api/client-config';
 import { startAxurePreviewServer } from './lanhu/document/axure/preview-server';
 import { createServer } from './server';
 import { parseCacheTtlMs } from './utils/cache';
 
 const cli = cac('swan-lake');
 
-cli
-  .command('')
+const DEFAULT_HTTP_PORT = 3000;
+
+interface RootOptions {
+  nameSuffix?: string;
+  cacheTtl?: string | number;
+  http?: boolean;
+  host?: string;
+  port?: string;
+  publicUrl?: string;
+  token?: string;
+  /** cac 把 --no-cookie 解析成 cookie=false */
+  cookie?: boolean;
+}
+
+function parsePort(raw: string | undefined): number {
+  if (raw === undefined) return DEFAULT_HTTP_PORT;
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error(`无效的 --port：${raw}`);
+  }
+  return port;
+}
+
+const rootCommand = cli.command('');
+
+rootCommand
   .option('--name-suffix <suffix>', 'serverInfo.name 后缀，最终名称为 swan-lake-<suffix>')
   .option('--cache-ttl <seconds>', '响应缓存时长（秒），0 表示禁用缓存，默认 600')
-  .action((options: { nameSuffix?: string; cacheTtl?: string | number }) => {
+  .option('--http', '启用 HTTP 模式（MCP Streamable HTTP），默认 stdio')
+  .option('--host <host>', 'HTTP 监听地址，默认 127.0.0.1')
+  .option('--port <port>', `HTTP 监听端口，默认 ${DEFAULT_HTTP_PORT}；0 表示随机端口`)
+  .option(
+    '--public-url <url>',
+    '文件下载 URL 的基准地址（可含端口，不再拼接 --port）；不传时使用 <server-url> 占位符',
+  )
+  .option('--token <secret>', 'HTTP 模式下 /mcp 的 Bearer 鉴权令牌')
+  .option(
+    '--no-cookie',
+    `不要求服务端 LANHU_COOKIE，改为从请求头 ${LANHU_COOKIE_HEADER} 读取 Cookie`,
+  )
+  .action(async (options: RootOptions) => {
     let ttlMs: number;
     try {
       ttlMs = parseCacheTtlMs(options.cacheTtl);
@@ -24,9 +62,50 @@ cli
     }
     configureCacheTtl(ttlMs);
 
-    void serveStdio(() => createServer(options.nameSuffix));
-    console.error('swan-lake MCP server running on stdio');
+    const noCookie = options.cookie === false;
+    if (!options.http) {
+      if (noCookie) {
+        console.error('--no-cookie 仅在 --http 模式下可用');
+        process.exitCode = 1;
+        return;
+      }
+      void serveStdio(() => createServer(options.nameSuffix));
+      console.error('swan-lake MCP server running on stdio');
+      return;
+    }
+
+    let port: number;
+    try {
+      port = parsePort(options.port);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+      return;
+    }
+
+    enableHttpFileOutput(options.publicUrl);
+    if (noCookie && !process.env.LANHU_COOKIE) {
+      console.error(`未设置 LANHU_COOKIE：客户端必须在请求头中携带 ${LANHU_COOKIE_HEADER}`);
+    }
+
+    try {
+      const server = await startHttpServer({
+        nameSuffix: options.nameSuffix,
+        host: options.host,
+        port,
+        token: options.token,
+        noCookie,
+      });
+      console.error(`swan-lake MCP server listening on ${server.url}`);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    }
   });
+
+// cac 会给 --no-* 选项补上 default:true，help 里显示 (default: true) 容易误解成默认开启，这里去掉
+const noCookieOption = rootCommand.options.find((option) => option.negated);
+if (noCookieOption) noCookieOption.config.default = undefined;
 
 cli
   .command('axure serve <mapping>', '启动 Axure 页面交互预览服务')

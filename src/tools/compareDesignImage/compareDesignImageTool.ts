@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import sharp from 'sharp';
 import { z } from 'zod/v4';
+import { isHttpMode } from '../../file-output';
 import { designRectToPixelRect, type PixelRect } from '../../lanhu/asset/crop';
 import { downloadDesignImage } from '../../lanhu/asset/download';
 import { attributeRegion, collectLayerRects, type LayerHit } from '../../lanhu/compare/attribute';
@@ -45,7 +46,14 @@ const inputSchema = z.object({
     .string()
     .min(1)
     .optional()
-    .describe('待对比截图的 base64 或 data URL；与 screenshot_path 二选一'),
+    .describe('待对比截图的 base64 或 data URL；与 screenshot_path、screenshot_url 三选一'),
+  screenshot_url: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      '待对比截图的 http/https 图片地址；服务端下载到内存后立即对比，不缓存；与 screenshot_path、screenshot_base64 三选一',
+    ),
   design_crop: cropSchema
     .optional()
     .describe(
@@ -241,6 +249,11 @@ async function renderDiffImage(design: RawImage, result: PixelCompareResult): Pr
 }
 
 async function handle(params: compareDesignImageParams): Promise<void> {
+  if (params.screenshot_path && isHttpMode()) {
+    throw new Error(
+      'HTTP 模式下无法访问服务端本地路径，请使用 screenshot_url 或 screenshot_base64',
+    );
+  }
   const target = await resolveImageTarget({
     project_id: params.project_id,
     image_id: params.image_id,
@@ -260,6 +273,7 @@ async function handle(params: compareDesignImageParams): Promise<void> {
   const screenshot = await readScreenshotSource({
     path: params.screenshot_path,
     base64: params.screenshot_base64,
+    url: params.screenshot_url,
   });
 
   const designCropDesign = clampDesignRect(
@@ -346,6 +360,10 @@ async function handle(params: compareDesignImageParams): Promise<void> {
   const diffImage = await renderDiffImage(designRaw, result);
   if (params.output === 'path') {
     await ToolResult.file(diffImage, 'image/png', true);
+    return;
+  }
+  if (params.output === 'resource') {
+    ToolResult.resource(diffImage, 'image/png');
     return;
   }
   ToolResult.image(diffImage, 'image/png');

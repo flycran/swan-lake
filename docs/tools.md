@@ -70,10 +70,29 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 
 ## 输出约定
 
-- 图片默认作为 MCP image 内容返回，Agent 直接看；`output: "path"` 写入系统临时目录的 `swan-lake/file/` 并返回绝对路径，适合让用户打开或给其它工具用。
+- 图片默认作为 MCP image 内容返回，Agent 直接看。
+- `output: "path"` 以文件形式返回：stdio 模式写入系统临时目录 `swan-lake/file/` 并返回绝对路径；HTTP 模式写入 `swan-lake/http-file/` 并返回下载 URL（未配置 `--public-url` 时为 `<server-url>/files/<name>` 占位符）。
+- `output: "resource"` 返回 MCP 资源内容块（blob），依赖客户端支持；文本工具对应 `textOutput: "inline" | "file" | "resource"`。
 - 批量导出时单个图层失败不影响其它图层，失败项以文本列出。
 - 响应超长被客户端拒绝时，`text_offset` 可以跳过开头 N 个字符重试；JSON 结构会被破坏，所以只作为兜底。
 - 所有工具都接受通用入参 `no_cache`：传 `no_cache: true` 时本次调用跳过响应缓存读取，直接请求上游并用新响应刷新缓存；不传时正常命中缓存（GET 与读型 POST 默认缓存 10 分钟）。
+
+## 运行模式
+
+默认 stdio。`--http` 开启 HTTP 模式，同一个进程提供两个路由：
+
+- `/mcp`：MCP Streamable HTTP，由 `@modelcontextprotocol/server` 的 `createMcpHandler` 处理，每个请求创建一个无状态的 server 实例。
+- `/files/*`：用 `@hono/node-server` 的 `serveStatic` 托管 `swan-lake/http-file/`。Content-Type、Content-Length、HEAD、Range 和目录穿越防护都由它处理，不附加自定义响应头。
+
+参数与行为：
+
+- `--host` 默认 `127.0.0.1`，`--port` 默认 3000；`--host 0.0.0.0` 是正常的远程部署方式。
+- `--public-url`：文件 URL 的基准地址，可带端口或路径前缀；不传时用 `<server-url>` 占位符，由客户端替换。不从请求头或监听地址推导。
+- `--token`：`/mcp` 需要 `Authorization: Bearer <token>`；不配则依赖网络边界或反向代理。
+- `--no-cookie`：启动时不要求 `LANHU_COOKIE`，每次请求从 `X-Lanhu-Cookie` 请求头读取 Cookie（优先于环境变量）；都没有时返回面向客户端的错误，提示在请求头里补充。普通 HTTP 模式使用服务端 `LANHU_COOKIE`。
+- 文件不过期、不内置清理：随机文件名就是地址，文件存在就能访问，清理交给使用方。
+
+截图对比的 `screenshot_url` 只接受 http/https 的图片地址，服务端下载到内存后立即对比，不落盘不缓存；`screenshot_path` 是服务端路径，HTTP 模式下会报错提示改用 `screenshot_url` 或 `screenshot_base64`。
 
 ## 产品资料
 
@@ -92,7 +111,7 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 项目里的 PRD / 原型分两类：
 
 - **Axure**：可以读页面目录、页面 HTML（样式内联，不需要浏览器）和整页截图。Agent 一般先看目录，再按页读截图或 HTML。
-- **PDF / Word / PPT / Excel**：只下载源文件到临时目录，内容解析交给本地工具。
+- **PDF / Word / PPT / Excel**：只下载源文件（stdio 返回本地路径，HTTP 返回下载 URL），内容解析交给本地工具。
 
 页面截图需要 Chromium。Swan Lake 不自动探测系统浏览器，只使用 Playwright 管理的 Chromium 或用户显式指定的浏览器：自动探测带来的版本和行为不确定性，比省下的一次配置更麻烦。浏览器不可用时，`output: "html"` 是无浏览器路径。
 

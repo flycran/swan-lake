@@ -20,3 +20,8 @@
 - 查看和还原设计图：`getDesignVdom` 拿底图、虚拟 DOM 和评论；需要精确数值或筛选时用 `runDesignRuntime`；整图用 `downloadDesignImage`，切图用 `downloadDesignSlice`，任意节点截图用 `getDesignNodeImage`。
 - 生成设计图代码： `listProjectImages` / `getProjectBoardMap` 的 `codegen: true` 表示支持转代码功能，使用 `generateDesignCode` 生成 HTML / CSS 或 Tailwind 代码。
 - 还原后视觉走查：`compareDesignImage`。
+
+## 文件地址
+
+- 工具返回的文件地址可能是本地绝对路径（stdio 模式），也可能是 HTTP 下载链接（HTTP 模式）。HTTP 模式下未配置 `--public-url` 时地址形如 `<server-url>/files/<id>.<ext>`，把 `<server-url>` 替换成 MCP server 的地址即可用任意 HTTP 客户端下载。
+- `output` / `textOutput` 传 `resource` 时，服务端返回 MCP 资源内容块（blob），需要客户端支持；不支持时请改用 `path` / `file`。

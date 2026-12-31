@@ -28,7 +28,7 @@ export interface NormalizedImage {
 }
 
 export interface ScreenshotSource extends NormalizedImage {
-  source: 'path' | 'base64';
+  source: 'path' | 'base64' | 'url';
 }
 
 export interface RawImage {
@@ -164,23 +164,71 @@ async function readScreenshotPath(filePath: string): Promise<ScreenshotSource> {
   return { ...image, source: 'path' };
 }
 
-/**
- * 读取待对比截图：本地绝对路径或 base64/data URL，二选一。
- *
- * 不发起网络请求；路径会解析真实路径并限制大小与危险目录。
- */
+const SCREENSHOT_URL_TIMEOUT_MS = 30_000;
+
+/** 读取待对比截图：本地绝对路径、base64/data URL 或 http(s) 图片地址，三选一 */
 export async function readScreenshotSource(input: {
   path?: string;
   base64?: string;
+  url?: string;
 }): Promise<ScreenshotSource> {
-  if (Boolean(input.path) === Boolean(input.base64)) {
-    throw new Error('必须且只能传入 screenshot_path 或 screenshot_base64 之一');
+  const provided = [input.path, input.base64, input.url].filter(Boolean).length;
+  if (provided !== 1) {
+    throw new Error('必须且只能传入 screenshot_path、screenshot_base64 或 screenshot_url 之一');
   }
   if (input.path) return readScreenshotPath(input.path);
+  if (input.url) return readScreenshotUrl(input.url);
 
   const { data, declaredMime } = decodeBase64(input.base64 as string);
   const image = await normalizeImage(data, declaredMime);
   return { ...image, source: 'base64' };
+}
+
+/**
+ * 下载远程截图到内存并解码：只接受 http/https，响应大小受限，不写入磁盘。
+ */
+async function readScreenshotUrl(rawUrl: string): Promise<ScreenshotSource> {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    throw new Error(`screenshot_url 不是合法 URL：${rawUrl}`);
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error('screenshot_url 只支持 http/https 协议');
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(SCREENSHOT_URL_TIMEOUT_MS) });
+  } catch (error) {
+    throw new Error(`下载截图失败：${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (!response.ok) throw new Error(`下载截图失败（HTTP ${response.status}）：${rawUrl}`);
+
+  const data = await readLimitedBody(response, MAX_SCREENSHOT_BYTES);
+  const image = await normalizeImage(data);
+  return { ...image, source: 'url' };
+}
+
+/** 读取响应体，超过上限立即中止 */
+async function readLimitedBody(response: Response, maxBytes: number): Promise<Buffer> {
+  const reader = response.body?.getReader();
+  if (!reader) return Buffer.alloc(0);
+
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new Error(`截图超过 ${Math.round(maxBytes / 1024 / 1024)} MiB 限制`);
+    }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks);
 }
 
 /** 解码为 RGBA 原始像素；先裁剪再缩放，尺寸相同时不重采样 */

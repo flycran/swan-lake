@@ -35,6 +35,10 @@ export function downloadDesignImageTool(server: McpServer) {
         await ToolResult.file(asset.data, asset.mimeType, true);
         return;
       }
+      if (output === 'resource') {
+        ToolResult.resource(asset.data, asset.mimeType);
+        return;
+      }
       ToolResult.image(asset.data, asset.mimeType);
     }),
   );

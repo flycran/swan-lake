@@ -81,6 +81,10 @@ export function getProductDocumentPageTool(server: McpServer) {
           ToolResult.text(filePath);
           return;
         }
+        if (textOutput === 'resource') {
+          ToolResult.resource(new TextEncoder().encode(pageHtml), 'text/html');
+          return;
+        }
         ToolResult.code(pageHtml, 'html');
         return;
       }
@@ -105,6 +109,10 @@ export function getProductDocumentPageTool(server: McpServer) {
 
       if (output === 'path') {
         await ToolResult.file(screenshot, 'image/png', true);
+        return;
+      }
+      if (output === 'resource') {
+        ToolResult.resource(screenshot, 'image/png');
         return;
       }
       ToolResult.image(screenshot, 'image/png');

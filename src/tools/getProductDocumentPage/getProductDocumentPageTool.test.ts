@@ -140,6 +140,16 @@ describe('getProductDocumentPageTool', () => {
     expect(await readFile(filePath, 'utf8')).toContain('<p>保存</p>');
   });
 
+  it('html 配合 textOutput=resource 返回资源内容块', async () => {
+    await writeFile(path.join(storeDir, 'html-md5'), '<html><body><p>资源</p></body></html>');
+
+    const result = await callTool({ format: 'html', textOutput: 'resource' });
+    const resource = result.content.find((block: { type: string }) => block.type === 'resource');
+
+    expect(resource.resource.mimeType).toBe('text/html');
+    expect(Buffer.from(resource.resource.blob, 'base64').toString('utf8')).toContain('<p>资源</p>');
+  });
+
   it('screenshot 默认返回图片', async () => {
     const result = await callTool({ format: 'screenshot' });
 
@@ -163,7 +173,22 @@ describe('getProductDocumentPageTool', () => {
   it('screenshot 配合 output=path 返回本地文件', async () => {
     const result = await callTool({ format: 'screenshot', output: 'path' });
 
-    expect(textOf(result)).toMatch(/^插入一个文件: .+[/\\]swan-lake[/\\]file[/\\][0-9a-f-]+\.png$/);
+    expect(textOf(result)).toMatch(/^已生成文件: .+[/\\]swan-lake[/\\]file[/\\][0-9a-f-]+\.png$/);
+  });
+
+  it('screenshot 配合 output=resource 返回资源内容块', async () => {
+    const result = await callTool({ format: 'screenshot', output: 'resource' });
+
+    expect(result.content).toEqual([
+      {
+        type: 'resource',
+        resource: {
+          uri: expect.stringMatching(/^swan-lake:\/\/resource\//),
+          mimeType: 'image/png',
+          blob: Buffer.from([1, 2, 3]).toString('base64'),
+        },
+      },
+    ]);
   });
 
   it('页面不存在时直接报错', async () => {

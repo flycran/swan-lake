@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cropSchema } from './cropInput';
 import {
   clampDesignRect,
@@ -52,6 +52,7 @@ async function makeTempDir(): Promise<string> {
 }
 
 afterEach(async () => {
+  vi.unstubAllGlobals();
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
@@ -123,6 +124,49 @@ describe('readScreenshotSource', () => {
   it('拒绝损坏图片', async () => {
     const base64 = Buffer.from('not an image').toString('base64');
     await expect(readScreenshotSource({ base64 })).rejects.toThrow();
+  });
+
+  it('读取 http(s) 图片地址，不落盘', async () => {
+    const png = await solidPng(6, 7);
+    const fetchMock = vi.fn(async () => new Response(new Uint8Array(png)));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const source = await readScreenshotSource({ url: 'https://example.com/shot.png' });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      new URL('https://example.com/shot.png'),
+      expect.objectContaining({ signal: expect.anything() }),
+    );
+    expect(source).toMatchObject({ width: 6, height: 7, format: 'png', source: 'url' });
+  });
+
+  it('拒绝非 http/https 的 url', async () => {
+    await expect(readScreenshotSource({ url: 'file:///tmp/shot.png' })).rejects.toThrow(
+      '只支持 http/https',
+    );
+    await expect(readScreenshotSource({ url: 'not-a-url' })).rejects.toThrow('不是合法 URL');
+  });
+
+  it('下载失败或内容不是图片时报错', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('nope', { status: 404 })),
+    );
+    await expect(readScreenshotSource({ url: 'https://example.com/shot.png' })).rejects.toThrow(
+      'HTTP 404',
+    );
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html></html>', { status: 200 })),
+    );
+    await expect(readScreenshotSource({ url: 'https://example.com/shot.png' })).rejects.toThrow();
+  });
+
+  it('拒绝同时传 url 和 base64', async () => {
+    await expect(
+      readScreenshotSource({ url: 'https://example.com/a.png', base64: 'aGVsbG8=' }),
+    ).rejects.toThrow('只能传入');
   });
 });
 

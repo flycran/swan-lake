@@ -2,14 +2,12 @@
  * 工具返回的统一装配管线。
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import type { CallToolResult, ContentBlock } from '@modelcontextprotocol/server';
 import { v4 } from 'uuid';
 import packageJson from '../package.json';
+import { writeOutputFile } from './file-output';
 import { getNewerVersion, kickUpdateCheck, releaseUrl } from './update-check';
-import { type AppMimeType, extractExt, TEMP_NAMESPACE, toBuffer } from './utils/assetOutput';
+import { type AppMimeType, toBuffer } from './utils/assetOutput';
 import { runWithoutCacheRead } from './utils/cache';
 
 /** 工具异常 */
@@ -83,25 +81,22 @@ function resource(data: ArrayBuffer | Uint8Array, mimeType: AppMimeType) {
 }
 
 /**
- * 本地缓存文件
+ * 输出文件
  *
- * 默认不会自动插入上下文，返回文件路径
+ * 返回给 Agent 的文件定位：stdio 模式是本地绝对路径，HTTP 模式是下载 URL
  */
 async function file(
   data: ArrayBuffer | Uint8Array,
   mimeType: AppMimeType,
   insert = false,
-  dir = path.join(tmpdir(), TEMP_NAMESPACE, 'file'),
-) {
-  await mkdir(dir, { recursive: true });
-  const filePath = path.join(dir, `${v4()}.${extractExt(mimeType)}`);
-  await writeFile(filePath, toBuffer(data));
+): Promise<string> {
+  const location = await writeOutputFile(data, mimeType);
 
   if (insert) {
-    pushText(`插入一个文件: ${filePath}`);
+    pushText(`已生成文件: ${location}`);
   }
 
-  return filePath;
+  return location;
 }
 
 /** 生成 Markdown 代码块文本 */
