@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { isSuccessResult } from '../../../utils/request-result-helpers';
 import { fetchAxureMapping, fetchAxurePageMapping } from '../../api/fetch';
@@ -35,7 +35,7 @@ export interface LoadedAxurePage {
   index: Map<string, string>;
   /** 无法下载或不符合 mapping 形状的资源 */
   resourceIssues: string[];
-  /** 页面 mapping JSON 缓存路径，可直接交给 axure serve */
+  /** 页面 mapping JSON 缓存路径，可直接交给 axure-server 启动预览 */
   mappingPath: string;
 }
 
@@ -60,6 +60,7 @@ export async function loadAxurePage(
 
   const page = res.data;
   const mappingPath = mappingCachePath(storeDir, entry.mapping_md5);
+  await mkdir(storeDir, { recursive: true });
   await writeFile(mappingPath, JSON.stringify(page));
   const stats = await downloadPageAssets(page, { destDir: storeDir });
   return {
