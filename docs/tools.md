@@ -96,7 +96,7 @@ Agent 根据任务选择其中一组工具，组内按需深入：
 
 截图对比的 `screenshot_url` 只接受 http/https 的图片地址，服务端下载到内存后立即对比，不落盘不缓存；`screenshot_path` 是服务端路径，HTTP 模式下会报错提示改用 `screenshot_url` 或 `screenshot_base64`。
 
-`screenshot_url` 的主机受白名单限制：默认只允许本机（`localhost`、`127.0.0.1`、`::1`），用 `--screenshot-allow <域名/IP,...>` 放行其他主机，`*` 表示全部放行（不推荐）。白名单按 URL 的主机名精确匹配；跟随重定向时每一跳都会重新校验，域名解析到哪个 IP 不参与判断。
+`screenshot_url` 的主机受白名单限制：默认不允许访问任何主机，用 `--screenshot-allow <域名/IP,...>` 指定可访问的域名/IP（本机也要写出来，如 `localhost,127.0.0.1,::1`），`*` 表示全部放行（不推荐）。白名单按 URL 的主机名精确匹配；跟随重定向时每一跳都会重新校验，域名解析到哪个 IP 不参与判断。
 
 ## 产品资料
 

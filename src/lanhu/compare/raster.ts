@@ -166,9 +166,8 @@ async function readScreenshotPath(filePath: string): Promise<ScreenshotSource> {
 
 const SCREENSHOT_URL_TIMEOUT_MS = 30_000;
 const MAX_SCREENSHOT_REDIRECTS = 3;
-/** 默认只允许本机地址，避免 screenshot_url 变成任意地址的 SSRF 入口 */
-const DEFAULT_SCREENSHOT_ALLOWLIST = ['localhost', '127.0.0.1', '::1'];
-let screenshotAllowlist: string[] = [...DEFAULT_SCREENSHOT_ALLOWLIST];
+/** 默认不允许访问任何主机，避免 screenshot_url 变成任意地址的 SSRF 入口 */
+let screenshotAllowlist: string[] = [];
 
 function normalizeHost(value: string): string {
   const host = value.trim().toLowerCase();
@@ -177,18 +176,21 @@ function normalizeHost(value: string): string {
 
 /**
  * 设置 screenshot_url 允许访问的域名/IP 白名单（逗号分隔）。
- * 传 `*` 表示全部放行（不推荐）；不传或传空时恢复默认的本地白名单。
+ * 传 `*` 表示全部放行（不推荐）；不传或传空时不允许访问任何主机。
+ * 接受 number 是因为 cac 会把纯数字参数值解析成 number。
  */
-export function configureScreenshotAllowlist(raw?: string): void {
-  const entries = (raw ?? '').split(',').map(normalizeHost).filter(Boolean);
-  screenshotAllowlist = entries.length > 0 ? entries : [...DEFAULT_SCREENSHOT_ALLOWLIST];
+export function configureScreenshotAllowlist(raw?: string | number): void {
+  screenshotAllowlist = String(raw ?? '')
+    .split(',')
+    .map(normalizeHost)
+    .filter(Boolean);
 }
 
 function assertAllowedScreenshotHost(hostname: string): void {
   const host = normalizeHost(hostname);
   if (screenshotAllowlist.some((entry) => entry === '*' || entry === host)) return;
   throw new Error(
-    `screenshot_url 不允许访问主机 ${hostname}：默认只允许本机，可用 --screenshot-allow 配置域名/IP 白名单（* 表示全部放行）`,
+    `screenshot_url 不允许访问主机 ${hostname}：默认不允许访问任何主机，需用 --screenshot-allow 配置域名/IP 白名单（* 表示全部放行）`,
   );
 }
 

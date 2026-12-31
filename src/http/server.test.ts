@@ -3,10 +3,16 @@ import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  configureCacheTtl,
+  configureHeaderCookieMode,
+  LANHU_COOKIE_HEADER,
+} from '../lanhu/api/client-config';
 import { downloadDesignImage } from '../lanhu/asset/download';
 import { loadDesignTree } from '../lanhu/design/load';
 import { documentStoreDir } from '../lanhu/document/store';
 import { disableHttpFileOutput, enableHttpFileOutput } from '../tool-result';
+import { DEFAULT_CACHE_TTL_MS } from '../utils/cache';
 import { type HttpServerHandle, startHttpServer } from './server';
 
 vi.mock('../lanhu/design/load', () => ({ loadDesignTree: vi.fn() }));
@@ -46,19 +52,52 @@ afterEach(async () => {
   await handle?.close();
   handle = undefined;
   disableHttpFileOutput();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
+  configureCacheTtl(DEFAULT_CACHE_TTL_MS);
+  configureHeaderCookieMode(false);
   if (savedCookie === undefined) delete process.env.LANHU_COOKIE;
   else process.env.LANHU_COOKIE = savedCookie;
 });
 
-async function connect(url: string, headers?: Record<string, string>): Promise<Client> {
+async function connectRaw(url: string, headers?: Record<string, string>): Promise<Client> {
   const transport = new StreamableHTTPClientTransport(new URL(url), {
     requestInit: headers ? { headers } : undefined,
   });
   const connected = new Client({ name: 'test-client', version: '0.0.0' });
   await connected.connect(transport);
-  client = connected;
   return connected;
+}
+
+async function connect(url: string, headers?: Record<string, string>): Promise<Client> {
+  client = await connectRaw(url, headers);
+  return client;
+}
+
+function teamsResponse(team: { id: string; name: string }): Response {
+  return new Response(JSON.stringify({ code: '00000', msg: 'success', result: [team] }), {
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+/** 只拦截蓝湖 API 请求，MCP 客户端访问本地 server 的请求继续走真实 fetch */
+function stubLanhuFetch(handler: (request: Request) => Promise<Response> | Response) {
+  const realFetch = globalThis.fetch.bind(globalThis);
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    if (new URL(request.url).hostname !== 'lanhuapp.com') return realFetch(input, init);
+    return handler(request);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function lanhuRequests(fetchMock: ReturnType<typeof vi.fn>): Request[] {
+  return fetchMock.mock.calls
+    .map(([input, init]) =>
+      input instanceof Request ? input : new Request(input as RequestInfo, init as RequestInit),
+    )
+    .filter((request) => new URL(request.url).hostname === 'lanhuapp.com');
 }
 
 async function callDownload(output: 'path' | 'resource'): Promise<any> {
@@ -194,5 +233,53 @@ describe('startHttpServer', () => {
 
     expect(result.isError).toBe(true);
     expect((result.content[0] as { text: string }).text).toContain('X-Lanhu-Cookie');
+  });
+
+  it('--no-cookie 时 X-Lanhu-Cookie 透传为工具请求的 Cookie 头', async () => {
+    const fetchMock = stubLanhuFetch(() => teamsResponse({ id: 'team-a', name: '团队A' }));
+    configureCacheTtl(0);
+    handle = await startHttpServer({ port: 0, noCookie: true });
+    await connect(handle.url, { [LANHU_COOKIE_HEADER]: 'cookie-a' });
+
+    const result: any = await client!.callTool({ name: 'listTeams', arguments: {} });
+
+    expect(result.isError).not.toBe(true);
+    expect(result.content[0].text).toContain('团队A');
+    expect(lanhuRequests(fetchMock)[0]?.headers.get('cookie')).toBe('cookie-a');
+  });
+
+  it('--no-cookie 并发请求各用各的 Cookie，互不串号', async () => {
+    const fetchMock = stubLanhuFetch(async (request) => {
+      const cookie = request.headers.get('cookie');
+      // 先发的请求后返回，确保响应交错时仍各自隔离
+      await new Promise((resolve) => setTimeout(resolve, cookie === 'cookie-a' ? 30 : 5));
+      return teamsResponse(
+        cookie === 'cookie-a' ? { id: 'team-a', name: '团队A' } : { id: 'team-b', name: '团队B' },
+      );
+    });
+    configureCacheTtl(0);
+    handle = await startHttpServer({ port: 0, noCookie: true });
+
+    const [clientA, clientB] = await Promise.all([
+      connectRaw(handle.url, { [LANHU_COOKIE_HEADER]: 'cookie-a' }),
+      connectRaw(handle.url, { [LANHU_COOKIE_HEADER]: 'cookie-b' }),
+    ]);
+    try {
+      const [resultA, resultB] = await Promise.all([
+        clientA.callTool({ name: 'listTeams', arguments: {} }),
+        clientB.callTool({ name: 'listTeams', arguments: {} }),
+      ]);
+
+      expect((resultA as any).content[0].text).toContain('团队A');
+      expect((resultB as any).content[0].text).toContain('团队B');
+      expect(
+        lanhuRequests(fetchMock)
+          .map((request) => request.headers.get('cookie'))
+          .sort(),
+      ).toEqual(['cookie-a', 'cookie-b']);
+    } finally {
+      await clientA.close();
+      await clientB.close();
+    }
   });
 });

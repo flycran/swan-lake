@@ -164,7 +164,7 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 
 响应缓存默认 600 秒，可在 `args` 里追加 `--cache-ttl <秒>` 调整（如 `["-y", "@swan-lake/mcp@latest", "--cache-ttl", "60"]`），`--cache-ttl 0` 表示禁用缓存。
 
-`compareDesignImage` 的 `screenshot_url` 默认只允许本机地址（`localhost`、`127.0.0.1`、`::1`）；需要访问其他主机时用 `--screenshot-allow <域名/IP,逗号分隔>` 放行，`*` 表示全部放行（不推荐）。
+`compareDesignImage` 的 `screenshot_url` 默认不允许访问任何主机；用 `--screenshot-allow <域名/IP,逗号分隔>` 指定可访问的域名或 IP（本机也要写出来，如 `localhost,127.0.0.1,::1`），`*` 表示全部放行（不推荐）。
 
 ### 3. HTTP 模式（可选）
 

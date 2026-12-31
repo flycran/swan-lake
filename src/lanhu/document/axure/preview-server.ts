@@ -58,10 +58,33 @@ function localMappingSource(mappingPath: string): AxureMappingSource {
   };
 }
 
+const REMOTE_TIMEOUT_MS = 30_000;
+
+/** 远程请求整体受 timeout 限制：超时要覆盖到响应体读完，避免对端不回包时一直挂住 */
+async function withRemoteTimeout<T>(
+  url: URL,
+  request: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const signal = AbortSignal.timeout(REMOTE_TIMEOUT_MS);
+  try {
+    return await request(signal);
+  } catch (error) {
+    if (signal.aborted) {
+      throw new Error(`${url} 请求超时（${REMOTE_TIMEOUT_MS / 1000}s）`);
+    }
+    throw error;
+  }
+}
+
 /** 远程资源与 mapping 同目录，mapping URL 相对解析即可 */
-async function fetchRemote(url: URL, token: string | undefined): Promise<Response> {
+async function fetchRemote(
+  url: URL,
+  token: string | undefined,
+  signal: AbortSignal,
+): Promise<Response> {
   const response = await fetch(url, {
     headers: token ? { authorization: `Bearer ${token}` } : undefined,
+    signal,
   });
   if (response.status === 401) {
     throw new Error(`${url} 返回 401：请用环境变量 SWAN_LAKE_TOKEN 提供 token`);
@@ -72,10 +95,16 @@ async function fetchRemote(url: URL, token: string | undefined): Promise<Respons
 
 function remoteMappingSource(mappingUrl: URL, token: string | undefined): AxureMappingSource {
   return {
-    readMappingText: async () => (await fetchRemote(mappingUrl, token)).text(),
-    readAsset: async (signMd5) => {
-      const response = await fetchRemote(new URL(signMd5, mappingUrl), token);
-      return Buffer.from(await response.arrayBuffer());
+    readMappingText: () =>
+      withRemoteTimeout(mappingUrl, async (signal) =>
+        (await fetchRemote(mappingUrl, token, signal)).text(),
+      ),
+    readAsset: (signMd5) => {
+      const url = new URL(signMd5, mappingUrl);
+      return withRemoteTimeout(url, async (signal) => {
+        const response = await fetchRemote(url, token, signal);
+        return Buffer.from(await response.arrayBuffer());
+      });
     },
   };
 }

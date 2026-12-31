@@ -129,6 +129,7 @@ describe('readScreenshotSource', () => {
   });
 
   it('读取 http(s) 图片地址，不落盘', async () => {
+    configureScreenshotAllowlist('127.0.0.1');
     const png = await solidPng(6, 7);
     const fetchMock = vi.fn(async () => new Response(new Uint8Array(png)));
     vi.stubGlobal('fetch', fetchMock);
@@ -142,17 +143,23 @@ describe('readScreenshotSource', () => {
     expect(source).toMatchObject({ width: 6, height: 7, format: 'png', source: 'url' });
   });
 
-  it('默认只允许本机主机', async () => {
+  it('默认拒绝任何主机（本机也不放行）', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(readScreenshotSource({ url: 'https://example.com/shot.png' })).rejects.toThrow(
-      '不允许访问主机',
-    );
+    for (const url of [
+      'http://localhost/shot.png',
+      'http://127.0.0.1/shot.png',
+      'http://[::1]/shot.png',
+      'https://example.com/shot.png',
+    ]) {
+      await expect(readScreenshotSource({ url })).rejects.toThrow('默认不允许访问任何主机');
+    }
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('默认放行 localhost 与回环 IP', async () => {
+  it('显式放行后允许访问 localhost 与回环 IP', async () => {
+    configureScreenshotAllowlist('localhost,127.0.0.1,::1');
     const png = await solidPng(2, 2);
     vi.stubGlobal(
       'fetch',
@@ -166,6 +173,22 @@ describe('readScreenshotSource', () => {
     ]) {
       await expect(readScreenshotSource({ url })).resolves.toMatchObject({ source: 'url' });
     }
+  });
+
+  it('纯数字或空字符串参数不抛错，按主机名处理', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    configureScreenshotAllowlist(10);
+    await expect(readScreenshotSource({ url: 'http://localhost/shot.png' })).rejects.toThrow(
+      '不允许访问主机',
+    );
+
+    configureScreenshotAllowlist('');
+    await expect(readScreenshotSource({ url: 'http://localhost/shot.png' })).rejects.toThrow(
+      '默认不允许访问任何主机',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('按 --screenshot-allow 放行域名/IP', async () => {
@@ -203,6 +226,7 @@ describe('readScreenshotSource', () => {
   });
 
   it('重定向到白名单外的主机被拒绝', async () => {
+    configureScreenshotAllowlist('127.0.0.1');
     const fetchMock = vi.fn(
       async () =>
         new Response(null, {
@@ -219,6 +243,7 @@ describe('readScreenshotSource', () => {
   });
 
   it('重定向到白名单内的地址继续跟随', async () => {
+    configureScreenshotAllowlist('127.0.0.1');
     const png = await solidPng(3, 3);
     const fetchMock = vi
       .fn()
@@ -242,6 +267,7 @@ describe('readScreenshotSource', () => {
   });
 
   it('下载失败或内容不是图片时报错', async () => {
+    configureScreenshotAllowlist('localhost');
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('nope', { status: 404 })),

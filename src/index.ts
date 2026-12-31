@@ -19,14 +19,14 @@ interface RootOptions {
   cacheTtl?: string | number;
   http?: boolean;
   host?: string;
-  port?: string;
+  port?: string | number;
   publicUrl?: string;
-  screenshotAllow?: string;
+  screenshotAllow?: string | number;
   /** cac 把 --no-cookie 解析成 cookie=false */
   cookie?: boolean;
 }
 
-function parsePort(raw: string | undefined): number {
+function parsePort(raw: string | number | undefined): number {
   if (raw === undefined) return DEFAULT_HTTP_PORT;
   const port = Number(raw);
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
@@ -49,7 +49,7 @@ rootCommand
   )
   .option(
     '--screenshot-allow <hosts>',
-    'screenshot_url 允许访问的域名/IP，逗号分隔；默认只允许本机，* 表示全部放行（不推荐）',
+    'screenshot_url 允许访问的域名/IP，逗号分隔；默认不允许任何主机，* 表示全部放行（不推荐）',
   )
   .option(
     '--no-cookie',

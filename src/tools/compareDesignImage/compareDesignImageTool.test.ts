@@ -6,6 +6,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadDesignImage } from '../../lanhu/asset/download';
+import { configureScreenshotAllowlist } from '../../lanhu/compare/raster';
 import { loadDesignTree } from '../../lanhu/design/load';
 import type { SketchLayerNode } from '../../lanhu/design/tree';
 import { createServer } from '../../server';
@@ -120,6 +121,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllGlobals();
+  configureScreenshotAllowlist();
   disableHttpFileOutput();
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
@@ -198,6 +200,7 @@ describe('compareDesignImageTool', () => {
   });
 
   it('读取远程 URL 截图并标记来源 url', async () => {
+    configureScreenshotAllowlist('127.0.0.1');
     mockDesign(await png(200, 100, () => WHITE));
     const shot = await accentPng(100, 50);
     vi.stubGlobal(

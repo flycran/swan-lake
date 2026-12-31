@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildAxurePreviewRoutes, startAxurePreviewServer } from './preview-server';
 
 const mapping = {
@@ -160,6 +160,40 @@ describe('startAxurePreviewServer 远程 mapping', () => {
     } finally {
       preview.server.close();
       remote.server.close();
+    }
+  });
+
+  it('远程响应体读取超时，超时覆盖到响应体读完', async () => {
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal);
+    let requestArrived!: () => void;
+    const arrived = new Promise<void>((resolve) => {
+      requestArrived = resolve;
+    });
+    const remote = createServer((_request, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      // 只写一半响应体就停住，模拟对端回包后卡住
+      response.write('{');
+      requestArrived();
+    });
+    await new Promise<void>((resolve) => remote.listen(0, '127.0.0.1', resolve));
+    const address = remote.address() as AddressInfo;
+
+    try {
+      const starting = startAxurePreviewServer({
+        mapping: `http://127.0.0.1:${address.port}/axure/mapping.json`,
+      });
+      const rejection = expect(starting).rejects.toThrow('请求超时');
+      await arrived;
+      controller.abort(
+        new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+      );
+      await rejection;
+      expect(timeout).toHaveBeenCalledWith(30_000);
+    } finally {
+      timeout.mockRestore();
+      remote.closeAllConnections();
+      remote.close();
     }
   });
 

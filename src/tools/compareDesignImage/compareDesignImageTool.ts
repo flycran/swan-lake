@@ -40,7 +40,9 @@ const inputSchema = z.object({
     .string()
     .min(1)
     .optional()
-    .describe('待对比截图的本地绝对路径；与 screenshot_base64 二选一'),
+    .describe(
+      '待对比截图的本地绝对路径；与 screenshot_base64、screenshot_url 三选一；HTTP 模式下不可用',
+    ),
   screenshot_base64: z
     .string()
     .min(1)
