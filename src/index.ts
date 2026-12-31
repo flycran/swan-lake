@@ -2,11 +2,11 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import cac from 'cac';
 import packageJson from '../package.json';
-import { enableHttpFileOutput } from './file-output';
-import { startHttpServer } from './http-server';
+import { startHttpServer } from './http/server';
 import { configureCacheTtl, LANHU_COOKIE_HEADER } from './lanhu/api/client-config';
 import { startAxurePreviewServer } from './lanhu/document/axure/preview-server';
 import { createServer } from './server';
+import { enableHttpFileOutput } from './tool-result';
 import { parseCacheTtlMs } from './utils/cache';
 
 const cli = cac('swan-lake');

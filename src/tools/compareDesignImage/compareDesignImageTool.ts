@@ -1,7 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import sharp from 'sharp';
 import { z } from 'zod/v4';
-import { isHttpMode } from '../../file-output';
 import { designRectToPixelRect, type PixelRect } from '../../lanhu/asset/crop';
 import { downloadDesignImage } from '../../lanhu/asset/download';
 import { attributeRegion, collectLayerRects, type LayerHit } from '../../lanhu/compare/attribute';
@@ -28,7 +27,7 @@ import {
   toRawRgba,
 } from '../../lanhu/compare/raster';
 import { loadDesignTree } from '../../lanhu/design/load';
-import { ToolResult, toolWrap } from '../../tool-result';
+import { isHttpMode, ToolResult, toolWrap } from '../../tool-result';
 import { resolveImageTarget } from '../../utils/designTarget';
 import { image_id, name, no_cache, output, project_id } from '../../utils/schema';
 import compareDesignImageDescription from './compareDesignImage.md' with { type: 'text' };

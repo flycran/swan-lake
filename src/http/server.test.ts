@@ -1,13 +1,13 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { disableHttpFileOutput, enableHttpFileOutput } from './file-output';
-import { type HttpServerHandle, startHttpServer } from './http-server';
-import { downloadDesignImage } from './lanhu/asset/download';
-import { loadDesignTree } from './lanhu/design/load';
+import { downloadDesignImage } from '../lanhu/asset/download';
+import { loadDesignTree } from '../lanhu/design/load';
+import { disableHttpFileOutput, enableHttpFileOutput } from '../tool-result';
+import { type HttpServerHandle, startHttpServer } from './server';
 
-vi.mock('./lanhu/design/load', () => ({ loadDesignTree: vi.fn() }));
-vi.mock('./lanhu/asset/download', () => ({ downloadDesignImage: vi.fn() }));
+vi.mock('../lanhu/design/load', () => ({ loadDesignTree: vi.fn() }));
+vi.mock('../lanhu/asset/download', () => ({ downloadDesignImage: vi.fn() }));
 
 const mockedLoad = vi.mocked(loadDesignTree);
 const mockedDownload = vi.mocked(downloadDesignImage);

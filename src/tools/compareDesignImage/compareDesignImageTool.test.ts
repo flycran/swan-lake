@@ -5,11 +5,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { disableHttpFileOutput, enableHttpFileOutput } from '../../file-output';
 import { downloadDesignImage } from '../../lanhu/asset/download';
 import { loadDesignTree } from '../../lanhu/design/load';
 import type { SketchLayerNode } from '../../lanhu/design/tree';
 import { createServer } from '../../server';
+import { disableHttpFileOutput, enableHttpFileOutput } from '../../tool-result';
 
 vi.mock('../../lanhu/design/load', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lanhu/design/load')>();

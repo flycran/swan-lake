@@ -3,13 +3,13 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
-import { HTTP_FILE_DIR } from './file-output';
 import {
   configureHeaderCookieMode,
   LANHU_COOKIE_HEADER,
   runWithRequestCookie,
-} from './lanhu/api/client-config';
-import { createServer } from './server';
+} from '../lanhu/api/client-config';
+import { createServer } from '../server';
+import { HTTP_FILE_DIR } from '../tool-result';
 
 export interface HttpServerOptions {
   nameSuffix?: string;
