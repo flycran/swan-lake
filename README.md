@@ -164,7 +164,24 @@ claude mcp add swan-lake -e LANHU_COOKIE=<your-cookie> -- npx -y @swan-lake/mcp@
 
 响应缓存默认 600 秒，可在 `args` 里追加 `--cache-ttl <秒>` 调整（如 `["-y", "@swan-lake/mcp@latest", "--cache-ttl", "60"]`），`--cache-ttl 0` 表示禁用缓存。
 
-### 3. 开始使用
+`compareDesignImage` 的 `screenshot_url` 默认不允许访问任何主机；用 `--screenshot-allow <域名/IP,逗号分隔>` 指定可访问的域名或 IP（本机也要写出来，如 `localhost,127.0.0.1,::1`），`*` 表示全部放行（不推荐）。
+
+### 3. HTTP 模式（可选）
+
+默认以 stdio 运行。需要远程访问或共享一个 server 时，用 `--http` 开启 MCP Streamable HTTP：
+
+```bash
+LANHU_COOKIE=<your-cookie> npx -y @swan-lake/mcp@latest --http --host 0.0.0.0 --port 3000
+```
+
+- MCP 端点是 `http://<host>:<port>/mcp`，客户端配置 `"url": "http://127.0.0.1:3000/mcp"`（支持 HTTP 的 MCP 客户端，或经反代转发）。
+- 工具输出的文件不再返回本地路径，而是 `http://<host>:<port>/files/<id>.<ext>` 下载地址。`--public-url https://example.com:8443` 可以指定对外基准地址（可含端口）；不传时返回 `<server-url>/files/<id>.<ext>` 占位符，由 Agent 或客户端替换成 server 地址。
+- Axure 文档资源（页面图片、JS 等）托管在 `http://<host>:<port>/axure/<id>`，`getProductDocumentPage` 的 `preview` 在 HTTP 模式下返回其中的 mapping 地址；拿着这个地址执行 `npx -y @swan-lake/mcp@latest axure-server <url>` 会在本地起预览服务，只代理该 mapping 引用的资源。
+- `--no-cookie`：不要求服务端配置 `LANHU_COOKIE`，每次请求从 `X-Lanhu-Cookie` 请求头读取 Cookie（适合多人各自使用自己的蓝湖账号）；两者都没有时工具会报错提示客户端在请求头里补 Cookie。
+- `SWAN_LAKE_TOKEN` 环境变量：设置后 `/mcp` 与静态托管（`/files/*`、`/axure/*`）都要求 `Authorization: Bearer <token>`，远程 `axure-server <url>` 用同名环境变量提供 token；不设置则依赖网络边界或反向代理等部署层。
+- 下载链接不过期、不自动清理：工具导出的文件放在系统临时目录 `swan-lake/http-file/`，Axure 文档资源在 `swan-lake/axure-file/`，需要时自行清理。
+
+### 4. 开始使用
 
 直接把蓝湖链接发给 Agent，或者用自然语言描述需求即可：
 

@@ -48,6 +48,9 @@ export function getDesignNodeImageTool(server: McpServer) {
         if (output === 'path') {
           const filePath = await ToolResult.file(cropped.data, cropped.mimeType);
           ToolResult.text(`${cropped.lid}: ${filePath}`);
+        } else if (output === 'resource') {
+          ToolResult.text(cropped.lid);
+          ToolResult.resource(cropped.data, cropped.mimeType);
         } else {
           ToolResult.image(cropped.data, cropped.mimeType);
         }

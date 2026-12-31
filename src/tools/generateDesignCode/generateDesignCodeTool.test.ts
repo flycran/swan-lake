@@ -158,7 +158,7 @@ describe('generateDesignCodeTool', () => {
     expect(blocks).toHaveLength(2);
 
     const paths = blocks.map((block) => {
-      const match = /^插入一个文件: (.+)$/.exec(block);
+      const match = /^已生成文件: (.+)$/.exec(block);
       if (!match?.[1]) throw new Error(`缺少文件路径：${block}`);
       return match[1];
     });
@@ -173,6 +173,18 @@ describe('generateDesignCodeTool', () => {
     } finally {
       await Promise.all(paths.map((filePath) => rm(filePath, { force: true })));
     }
+  });
+
+  it('textOutput=resource 时返回 HTML 和 CSS 两个资源内容块', async () => {
+    const result = await callGenerateDesignCode(client, { textOutput: 'resource' });
+    const resources = result.content.filter((block: { type: string }) => block.type === 'resource');
+
+    expect(
+      resources.map((block: { resource: { mimeType: string } }) => block.resource.mimeType),
+    ).toEqual(['text/html', 'text/css']);
+    expect(Buffer.from(resources[0].resource.blob, 'base64').toString('utf8')).toContain(
+      '<div class="lanhu-root">',
+    );
   });
 
   it('画板未开启设计图转代码或 schema 不可用时返回错误', async () => {

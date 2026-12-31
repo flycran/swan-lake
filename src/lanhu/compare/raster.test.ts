@@ -2,10 +2,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cropSchema } from './cropInput';
 import {
   clampDesignRect,
+  configureScreenshotAllowlist,
   cropToDesignRect,
   cropTopRows,
   cropToScreenshotRect,
@@ -52,6 +53,8 @@ async function makeTempDir(): Promise<string> {
 }
 
 afterEach(async () => {
+  vi.unstubAllGlobals();
+  configureScreenshotAllowlist();
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
@@ -123,6 +126,167 @@ describe('readScreenshotSource', () => {
   it('拒绝损坏图片', async () => {
     const base64 = Buffer.from('not an image').toString('base64');
     await expect(readScreenshotSource({ base64 })).rejects.toThrow();
+  });
+
+  it('读取 http(s) 图片地址，不落盘', async () => {
+    configureScreenshotAllowlist('127.0.0.1');
+    const png = await solidPng(6, 7);
+    const fetchMock = vi.fn(async () => new Response(new Uint8Array(png)));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const source = await readScreenshotSource({ url: 'http://127.0.0.1/shot.png' });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      new URL('http://127.0.0.1/shot.png'),
+      expect.objectContaining({ signal: expect.anything(), redirect: 'manual' }),
+    );
+    expect(source).toMatchObject({ width: 6, height: 7, format: 'png', source: 'url' });
+  });
+
+  it('默认拒绝任何主机（本机也不放行）', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    for (const url of [
+      'http://localhost/shot.png',
+      'http://127.0.0.1/shot.png',
+      'http://[::1]/shot.png',
+      'https://example.com/shot.png',
+    ]) {
+      await expect(readScreenshotSource({ url })).rejects.toThrow('默认不允许访问任何主机');
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('显式放行后允许访问 localhost 与回环 IP', async () => {
+    configureScreenshotAllowlist('localhost,127.0.0.1,::1');
+    const png = await solidPng(2, 2);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new Uint8Array(png))),
+    );
+
+    for (const url of [
+      'http://localhost/shot.png',
+      'http://127.0.0.1/shot.png',
+      'http://[::1]/shot.png',
+    ]) {
+      await expect(readScreenshotSource({ url })).resolves.toMatchObject({ source: 'url' });
+    }
+  });
+
+  it('纯数字或空字符串参数不抛错，按主机名处理', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    configureScreenshotAllowlist(10);
+    await expect(readScreenshotSource({ url: 'http://localhost/shot.png' })).rejects.toThrow(
+      '不允许访问主机',
+    );
+
+    configureScreenshotAllowlist('');
+    await expect(readScreenshotSource({ url: 'http://localhost/shot.png' })).rejects.toThrow(
+      '默认不允许访问任何主机',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('按 --screenshot-allow 放行域名/IP', async () => {
+    configureScreenshotAllowlist('example.com, 10.0.0.8');
+    const png = await solidPng(2, 2);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new Uint8Array(png))),
+    );
+
+    await expect(
+      readScreenshotSource({ url: 'https://example.com/shot.png' }),
+    ).resolves.toMatchObject({ source: 'url' });
+    await expect(readScreenshotSource({ url: 'https://10.0.0.8/shot.png' })).resolves.toMatchObject(
+      {
+        source: 'url',
+      },
+    );
+    await expect(readScreenshotSource({ url: 'https://other.com/shot.png' })).rejects.toThrow(
+      '不允许访问主机',
+    );
+  });
+
+  it('白名单传 * 时放行全部主机', async () => {
+    configureScreenshotAllowlist('*');
+    const png = await solidPng(2, 2);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new Uint8Array(png))),
+    );
+
+    await expect(
+      readScreenshotSource({ url: 'https://example.com/shot.png' }),
+    ).resolves.toMatchObject({ source: 'url' });
+  });
+
+  it('重定向到白名单外的主机被拒绝', async () => {
+    configureScreenshotAllowlist('127.0.0.1');
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(null, {
+          status: 302,
+          headers: { location: 'https://evil.example/shot.png' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(readScreenshotSource({ url: 'http://127.0.0.1/shot.png' })).rejects.toThrow(
+      '不允许访问主机',
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('重定向到白名单内的地址继续跟随', async () => {
+    configureScreenshotAllowlist('127.0.0.1');
+    const png = await solidPng(3, 3);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(null, { status: 302, headers: { location: '/next.png' } }),
+      )
+      .mockResolvedValueOnce(new Response(new Uint8Array(png)));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const source = await readScreenshotSource({ url: 'http://127.0.0.1/shot.png' });
+
+    expect(source).toMatchObject({ width: 3, height: 3, source: 'url' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('拒绝非 http/https 的 url', async () => {
+    await expect(readScreenshotSource({ url: 'file:///tmp/shot.png' })).rejects.toThrow(
+      '只支持 http/https',
+    );
+    await expect(readScreenshotSource({ url: 'not-a-url' })).rejects.toThrow('不是合法 URL');
+  });
+
+  it('下载失败或内容不是图片时报错', async () => {
+    configureScreenshotAllowlist('localhost');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('nope', { status: 404 })),
+    );
+    await expect(readScreenshotSource({ url: 'http://localhost/shot.png' })).rejects.toThrow(
+      'HTTP 404',
+    );
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html></html>', { status: 200 })),
+    );
+    await expect(readScreenshotSource({ url: 'http://localhost/shot.png' })).rejects.toThrow();
+  });
+
+  it('拒绝同时传 url 和 base64', async () => {
+    await expect(
+      readScreenshotSource({ url: 'https://example.com/a.png', base64: 'aGVsbG8=' }),
+    ).rejects.toThrow('只能传入');
   });
 });
 

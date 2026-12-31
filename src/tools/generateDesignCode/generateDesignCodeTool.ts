@@ -46,6 +46,8 @@ export function generateDesignCodeTool(server: McpServer) {
       for (const output of outputs) {
         if (textOutput === 'file') {
           await ToolResult.file(new TextEncoder().encode(output.content), output.mimeType, true);
+        } else if (textOutput === 'resource') {
+          ToolResult.resource(new TextEncoder().encode(output.content), output.mimeType);
         } else {
           ToolResult.code(output.content, output.language);
         }

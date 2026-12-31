@@ -6,9 +6,11 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadDesignImage } from '../../lanhu/asset/download';
+import { configureScreenshotAllowlist } from '../../lanhu/compare/raster';
 import { loadDesignTree } from '../../lanhu/design/load';
 import type { SketchLayerNode } from '../../lanhu/design/tree';
 import { createServer } from '../../server';
+import { disableHttpFileOutput, enableHttpFileOutput } from '../../tool-result';
 
 vi.mock('../../lanhu/design/load', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lanhu/design/load')>();
@@ -118,6 +120,9 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.unstubAllGlobals();
+  configureScreenshotAllowlist();
+  disableHttpFileOutput();
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
@@ -194,6 +199,53 @@ describe('compareDesignImageTool', () => {
     expect(imageOf(result).type).toBe('image');
   });
 
+  it('读取远程 URL 截图并标记来源 url', async () => {
+    configureScreenshotAllowlist('127.0.0.1');
+    mockDesign(await png(200, 100, () => WHITE));
+    const shot = await accentPng(100, 50);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new Uint8Array(shot))),
+    );
+
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      screenshot_url: 'http://127.0.0.1/shot.png',
+    });
+
+    expect(textOf(result)).toContain('来源 url');
+    expect(imageOf(result).type).toBe('image');
+  });
+
+  it('HTTP 模式下 screenshot_path 运行时拦截并报错', async () => {
+    mockDesign(await png(200, 100, () => WHITE));
+    enableHttpFileOutput();
+
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      screenshot_path: '/tmp/shot.png',
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('screenshot_url');
+    expect(result.content[0].text).toContain('screenshot_base64');
+  });
+
+  it('output=resource 时返回 MCP 资源内容块', async () => {
+    mockDesign(await png(200, 100, () => WHITE));
+
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      screenshot_base64: (await accentPng(100, 50)).toString('base64'),
+      output: 'resource',
+    });
+
+    expect(result.content.some((block: { type: string }) => block.type === 'resource')).toBe(true);
+  });
+
   it('output=path 时写入临时文件并返回路径', async () => {
     mockDesign(await png(200, 100, () => WHITE));
 
@@ -206,9 +258,9 @@ describe('compareDesignImageTool', () => {
 
     const text = result.content
       .map((block: { text?: string }) => block.text ?? '')
-      .find((value: string) => value.startsWith('插入一个文件: '));
+      .find((value: string) => value.startsWith('已生成文件: '));
     if (!text) throw new Error('未返回文件路径');
-    const filePath = text.slice('插入一个文件: '.length);
+    const filePath = text.slice('已生成文件: '.length);
     expect(filePath).toMatch(/[/\\]swan-lake[/\\]file[/\\][0-9a-f-]+\.png$/);
 
     try {
@@ -232,7 +284,7 @@ describe('compareDesignImageTool', () => {
     expect(result.isError).toBe(true);
     expect(result.content[0]).toEqual({
       type: 'text',
-      text: '# 工具执行异常\n\n必须且只能传入 screenshot_path 或 screenshot_base64 之一',
+      text: '# 工具执行异常\n\n必须且只能传入 screenshot_path、screenshot_base64 或 screenshot_url 之一',
     });
   });
 

@@ -105,6 +105,9 @@ export function downloadDesignSliceTool(server: McpServer) {
         if (output === 'path') {
           const filePath = await ToolResult.file(result.asset.data, result.asset.mimeType);
           ToolResult.text(`${result.lid}: ${filePath}`);
+        } else if (output === 'resource') {
+          ToolResult.text(result.lid);
+          ToolResult.resource(result.asset.data, result.asset.mimeType);
         } else if (isSvg) {
           const svg = Buffer.from(result.asset.data).toString('utf8');
           ToolResult.text(result.lid);

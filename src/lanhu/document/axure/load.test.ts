@@ -49,11 +49,14 @@ function project(mappingMd5 = 'page-md5'): LoadedAxureProject {
   };
 }
 
+let tempRoot: string;
+/** 不预先创建，验证 loadAxurePage 自己会建目录 */
 let storeDir: string;
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  storeDir = await mkdtemp(path.join(tmpdir(), 'swan-lake-load-'));
+  tempRoot = await mkdtemp(path.join(tmpdir(), 'swan-lake-load-'));
+  storeDir = path.join(tempRoot, 'axure-file');
   mockedMeta.mockResolvedValue({
     type: 'axure',
     version: '1',
@@ -69,7 +72,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await rm(storeDir, { recursive: true, force: true });
+  await rm(tempRoot, { recursive: true, force: true });
 });
 
 describe('loadAxureProject', () => {

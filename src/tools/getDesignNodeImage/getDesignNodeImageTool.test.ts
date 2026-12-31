@@ -254,6 +254,21 @@ describe('getDesignNodeImageTool', () => {
     expect(mockedCrop).toHaveBeenCalledWith(expect.any(Buffer), tree, [nodeId], 1);
   });
 
+  it('output=resource 时返回资源内容块', async () => {
+    const result = await callTool({
+      project_id: projectId,
+      image_id: imageId,
+      lids: [nodeId],
+      output: 'resource',
+    });
+
+    const resource = result.content.find((block: { type: string }) => block.type === 'resource');
+    expect(resource.resource).toMatchObject({
+      mimeType: 'image/png',
+      blob: Buffer.from([1, 2, 3]).toString('base64'),
+    });
+  });
+
   it('output=path 时写入临时文件并返回本地路径', async () => {
     const result = await callTool({
       project_id: projectId,
